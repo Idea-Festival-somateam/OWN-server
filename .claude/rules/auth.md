@@ -15,14 +15,19 @@ paths:
 - 닉네임 2~12자, 중복 불가 (`NICKNAME_DUPLICATED`).
 - 이메일 인증코드: 6자리, 5분 만료 (`CODE_EXPIRED`), 재전송은 1분 뒤부터 (`CODE_RESEND_TOO_SOON`), 5번 틀리면 새 코드 (`CODE_ATTEMPTS_EXCEEDED`). 인증 뒤 30분 안에 가입해야 한다.
 - 로그인 실패 횟수에 따른 잠금은 없다 (BR-14). 잠금을 만들지 않는다.
-- JWT: Access 30분, Refresh 14일. 재발급마다 Refresh도 새로 준다. 이미 쓴 Refresh가 다시 오면 그 사용자의 토큰을 모두 폐기한다.
-- 만료된 Access 토큰은 `TOKEN_EXPIRED`, 없거나 잘못된 토큰은 `UNAUTHORIZED`.
 - 공개 API 목록은 `SecurityConfig`에 있고 기준은 contracts 각 페이지의 '권한' 열이다.
+
+## JWT (원문: `docs/contracts/jwt.md`, Nest와 같은 약속)
+
+- RS256. 개인 키 `JWT_PRIVATE_KEY`, 공개 키 `JWT_PUBLIC_KEY`, 키 이름 `JWT_KEY_ID`(헤더 `kid`)는 환경 변수로 받는다.
+- Access 30분, Refresh 14일. 클레임은 `iss`=own-spring, `aud`=own, `sub`=userId(문자열), `token_use`, `jti`, `iat`, `exp`만. Refresh에는 `fam`(묶음 ID)이 더 있다.
+- 검증 6가지(alg, kid·서명, iss·aud, token_use=access, sub 숫자, exp)를 모두 확인한다. **시간 허용 오차는 0이다.** Spring Security의 기본 시간 검증은 60초 여유가 있으니 0으로 바꾼다.
+- 1~5번 실패나 토큰 없음은 `UNAUTHORIZED`, 서명이 맞고 만료만 된 경우만 `TOKEN_EXPIRED`.
+- Refresh는 Redis에 기록하고 '사용함'과 쓴 시각을 원자적으로 남긴다. 재사용이 쓴 지 10초 안이면 그 묶음만, 넘으면 그 사용자의 묶음 전부를 폐기한다. 응답은 모두 `REFRESH_TOKEN_INVALID`.
+- 로그아웃은 항상 204. 서명이 맞고 `sub`가 요청한 사용자와 같을 때만 그 묶음을 폐기한다. Access 토큰은 막지 않는다.
 
 ## 미정 (구현 전에 사용자에게 묻는다)
 
-- JWT 서명 알고리즘, 클레임 이름, 키 공유 방식 (contracts/README.md '아직 없는 계약'). Nest와 같이 검증하므로 own-docs에 `jwt.md`가 생겨야 한다.
-- 로그아웃 시 기존 Access 토큰 무효화 (PRD 13장)
 - 로그인·인증코드 요청 속도 제한 (PRD 13장)
 
 ## 항상
