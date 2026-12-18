@@ -1,0 +1,56 @@
+# OWN Spring 서버
+
+OWN(운동 메이트) Spring 메인 서버. Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy), 패키지 `com.example.own`.
+
+## 처음 받았을 때
+
+1. JDK 21이 필요하다 (`build.gradle`의 toolchain). 없으면 IntelliJ의 Project Structure > SDK에서 21을 받는다. IntelliJ에서 열면 Gradle이 의존성을 받는다.
+2. 공통 문서(own-docs)를 `docs/`에 붙인다. GitHub에 own-docs를 올린 뒤:
+
+   ```bash
+   git submodule add <own-docs 주소> docs
+   ```
+
+   이미 붙어 있는 레포를 받을 때는 `git clone --recurse-submodules <주소>` 또는 `git submodule update --init`.
+3. 테스트: `./gradlew test` (PowerShell은 `.\gradlew.bat test`). MySQL·Redis 없이 H2로 돈다.
+
+## 실행
+
+```bash
+DB_URL=jdbc:mysql://localhost:3306/own DB_USERNAME=own DB_PASSWORD=... \
+REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
+```
+
+| 환경 변수 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `DB_URL` | `jdbc:mysql://localhost:3306/own` | MySQL 주소 |
+| `DB_USERNAME` | `own` | DB 사용자 |
+| `DB_PASSWORD` | (없음) | DB 비밀번호 |
+| `JPA_DDL_AUTO` | `validate` | 로컬에서 테이블을 자동으로 만들려면 `update` |
+| `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Redis |
+| `PORT` | `8080` | 서버 포트 |
+
+## 구조
+
+```
+src/main/java/com/example/own/
+├── global/            공통 에러 형식(ErrorCode, BusinessException), 보안 설정
+├── auth/ user/ follow/ block/ post/ participation/
+├── recommendation/ ai/ notification/ mypage/
+├── internal/          Nest 전용 내부 API
+└── event/             Redis 이벤트 발행
+```
+
+각 패키지의 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다. 아직 기능 코드는 없고, 공통 에러 형식과 공개 API 목록(SecurityConfig)만 있다.
+
+## Claude Code 하네스
+
+| 위치 | 하는 일 |
+| --- | --- |
+| `CLAUDE.md` | 레포 역할, 명령, 꼭 지킬 것, 완료 기준 |
+| `.claude/rules/` | 해당 폴더 파일을 만질 때만 읽히는 규칙 (참가, 모집글, 이벤트, 인증, 팔로우·차단, API 계약) |
+| `.claude/skills/` | `/implement FR-ID`, `/concurrency-test`, `/audit` |
+| `.claude/agents/` | `prd-checker`, `backend-reviewer` (읽기 전용 검토) |
+| `.claude/settings.json` | `docs/` 수정 막기, 끝낼 때 `./gradlew test`, 대화 압축 뒤 핵심 규칙 다시 넣기, `.env` 읽기 막기 |
+
+훅은 bash로 돈다. Windows에서는 Git Bash가 있어야 한다. 파일 수정 뒤 포매터는 아직 정하지 않아서 넣지 않았다.
