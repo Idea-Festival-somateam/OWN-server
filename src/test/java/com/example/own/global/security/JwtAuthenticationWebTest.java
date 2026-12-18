@@ -135,15 +135,15 @@ class JwtAuthenticationWebTest {
                 "TOKEN_EXPIRED");
     }
 
-    // 아래 두 테스트는 지금 동작을 기록한다. 인증 API 밖의 공개 API에 잘못된 토큰이 왔을 때의 처리는 계약에 없어서 팀 결정을 기다린다.
+    // jwt.md '공개 API에 토큰을 보냈을 때': 공개 API도 잘못된 토큰이면 401 (비회원으로 처리하지 않는다)
     @Test
-    void 현재_동작_공개_API에_만료된_토큰을_보내면_TOKEN_EXPIRED() throws Exception {
+    void 공개_API도_만료된_토큰을_보내면_TOKEN_EXPIRED() throws Exception {
         expect401(mockMvc.perform(get("/v1/posts").header("Authorization", "Bearer " + expiredAccessToken())),
                 "TOKEN_EXPIRED");
     }
 
     @Test
-    void 현재_동작_공개_API에_위조된_토큰을_보내면_UNAUTHORIZED() throws Exception {
+    void 공개_API도_위조된_토큰을_보내면_UNAUTHORIZED() throws Exception {
         JwtKeys other = JwtTestSupport.newKeys(keys.keyId());
         String forged = JwtTestSupport.signRs256(other.privateKey(), keys.keyId(),
                 JwtTestSupport.validAccessClaims(7, Instant.now()).build());

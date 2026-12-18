@@ -18,7 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * 로그인은 Authorization: Bearer {accessToken}로 확인한다 (docs/contracts/jwt.md). 토큰은 헤더로만 받는다 (OwnBearerTokenResolver).
  * 01-auth의 공개 API(가입, 로그인, 재발급 등)는 Access 토큰 헤더를 무시한다.
- * 그 밖의 공개 API에 틀리거나 만료된 토큰이 오면 지금은 401이다. 계약에 정해지지 않은 부분이라 팀 결정을 기다린다.
+ * 그 밖의 공개 API도 틀리거나 만료된 토큰이면 401이다 (jwt.md '공개 API에 토큰을 보냈을 때').
  *
  * 내부 API용 X-Internal-Token 필터는 아직 없다. 만들 때는 이 체인에 필터만 더하지 말고,
  * securityMatcher("/internal/**")를 건 SecurityFilterChain을 따로 만들어 @Order로 앞에 둔다.
