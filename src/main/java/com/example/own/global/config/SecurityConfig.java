@@ -1,27 +1,35 @@
 package com.example.own.global.config;
 
 import com.example.own.global.error.ErrorCode;
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import com.example.own.global.security.OwnBearerTokenResolver;
+import com.example.own.global.security.SecurityErrorWriter;
+import com.example.own.global.security.TokenAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * 어떤 API를 로그인 없이 쓸 수 있는지 정한다. 기준은 docs/contracts/api 각 페이지의 '권한' 열이다.
- * JWT 검증 필터와 내부 API용 X-Internal-Token 필터는 아직 없다. 만들면 여기에 붙인다.
+ *
+ * 로그인은 Authorization: Bearer {accessToken}로 확인한다 (docs/contracts/jwt.md). 토큰은 헤더로만 받는다 (OwnBearerTokenResolver).
+ * 01-auth의 공개 API(가입, 로그인, 재발급 등)는 Access 토큰 헤더를 무시한다.
+ * 그 밖의 공개 API에 틀리거나 만료된 토큰이 오면 지금은 401이다. 계약에 정해지지 않은 부분이라 팀 결정을 기다린다.
+ *
+ * 내부 API용 X-Internal-Token 필터는 아직 없다. 만들 때는 이 체인에 필터만 더하지 말고,
+ * securityMatcher("/internal/**")를 건 SecurityFilterChain을 따로 만들어 @Order로 앞에 둔다.
+ * 그래야 Bearer 인증이 내부 API에 섞이지 않는다.
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
+                                           TokenAuthenticationEntryPoint entryPoint) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -48,23 +56,17 @@ public class SecurityConfig {
                         .requestMatchers("/internal/**").denyAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint((request, response, e) ->
-                                writeError(response, ErrorCode.UNAUTHORIZED))
+                .oauth2ResourceServer(resource -> resource
+                        .bearerTokenResolver(new OwnBearerTokenResolver())
+                        .jwt(jwt -> jwt.decoder(jwtDecoder))
+                        .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler((request, response, e) ->
-                                writeError(response, ErrorCode.FORBIDDEN)));
+                                SecurityErrorWriter.write(response, ErrorCode.FORBIDDEN)))
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler((request, response, e) ->
+                                SecurityErrorWriter.write(response, ErrorCode.FORBIDDEN)));
         return http.build();
     }
 
-    /**
-     * 필터 단계에서 나는 401·403은 컨트롤러 밖이라 GlobalExceptionHandler가 못 잡는다.
-     * 그래서 공통 에러 형식을 여기서 직접 쓴다. 코드와 문구는 ErrorCode 값이라 따옴표가 없다.
-     */
-    private static void writeError(HttpServletResponse response, ErrorCode code) throws IOException {
-        response.setStatus(code.status());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(
-                "{\"code\":\"" + code.name() + "\",\"message\":\"" + code.message() + "\",\"details\":[]}");
-    }
 }

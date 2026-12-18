@@ -29,6 +29,11 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `JPA_DDL_AUTO` | `validate` | 로컬에서 테이블을 자동으로 만들려면 `update` |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Redis |
 | `PORT` | `8080` | 서버 포트 |
+| `JWT_PRIVATE_KEY` | (없음, 필수) | JWT 서명용 RSA 개인 키 PEM (PKCS#8). Spring에만 둔다 |
+| `JWT_PUBLIC_KEY` | (없음, 필수) | JWT 검증용 RSA 공개 키 PEM. Nest도 같은 값 |
+| `JWT_KEY_ID` | (없음, 필수) | 토큰 헤더 kid. Nest도 같은 값 |
+
+JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 줄바꿈 대신 `\n`을 넣어 한 줄로 넣어도 된다.
 
 ## 구조
 

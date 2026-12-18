@@ -14,12 +14,13 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 
 - 빌드: `./gradlew build` (PowerShell은 `.\gradlew.bat build`)
 - 테스트: `./gradlew test` · 동시성 테스트: `./gradlew concurrencyTest`
-- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`)
+- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`)
 
 ## 구조
 
 - `com.example.own.<도메인>`: auth, user, follow, block, post, participation, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
-- `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정
+- `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
+- 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.
 
 ## 꼭 지킬 것
 
