@@ -39,7 +39,7 @@ paths:
 - 상태 변경은 엔티티의 메서드 한곳에서만 하고, 이 표에 없는 전이는 예외를 던진다.
 - 마감·종료는 서버 시간으로 판단한다. 시간은 주입받은 `Clock`으로 구해서 테스트할 수 있게 한다.
 - 자동 마감·종료 작업이 실패해도 신청·조회 시점에 서버 시간으로 다시 검증한다.
-- **자동 처리 방식과 중복 실행 방지는 PRD 13장에서 미정이다.** 스케줄러 등을 만들기 전에 사용자에게 묻는다.
+- **자동 마감·종료는 `@Scheduled`로 1분마다 처리한다 (PRD 13장).** 모집글 행을 잠그고 상태를 다시 확인한 뒤 바꿔서, 두 번 돌아도 한 번만 처리되게 한다. 서버 1대 기준이라 분산 락은 쓰지 않는다.
 - 일정 변경 시 재모집 여부가 필요한데 요청에 없으면 `REOPEN_DECISION_REQUIRED`를 던진다 (BR-05).
 - 정원은 2~50 (`INVALID_CAPACITY`), 확정 인원보다 적게 줄일 수 없다 (`CAPACITY_BELOW_CONFIRMED`).
 - 시간 규칙 위반은 `INVALID_SCHEDULE`이고 details의 reason에 START_IN_PAST, START_TOO_FAR, END_BEFORE_START, DEADLINE_AFTER_START 중 하나를 넣는다.
