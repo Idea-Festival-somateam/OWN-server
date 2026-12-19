@@ -4,6 +4,7 @@ import com.example.own.auth.domain.EmailCodePolicy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
@@ -115,6 +116,15 @@ public class EmailCodeStore {
             return new VerifyResult(VerifyStatus.MISMATCH, remaining);
         }
         return new VerifyResult(VerifyStatus.valueOf(result), 0);
+    }
+
+    /** 인증을 마친 이메일. 토큰이 틀렸거나 30분이 지났으면 비어 있다. */
+    public Optional<String> findVerifiedEmail(String verificationToken) {
+        return Optional.ofNullable(redis.opsForValue().get(VERIFICATION_KEY + verificationToken));
+    }
+
+    public void deleteVerification(String verificationToken) {
+        redis.delete(VERIFICATION_KEY + verificationToken);
     }
 
     private static String epochSecond(Instant instant) {

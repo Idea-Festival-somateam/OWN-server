@@ -19,6 +19,7 @@ import com.example.own.auth.repository.EmailCodeStore.IssueResult;
 import com.example.own.auth.repository.EmailCodeStore.VerifyResult;
 import com.example.own.auth.repository.EmailCodeStore.VerifyStatus;
 import com.example.own.auth.service.VerificationMailSender;
+import com.example.own.support.UserRows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,8 +78,7 @@ class EmailVerificationControllerTest {
 
     @Test
     void 이미_가입된_이메일은_대소문자가_달라도_409() throws Exception {
-        jdbc.update("insert into users (email, nickname, nickname_key) values (?, ?, ?)",
-                "user@example.com", "셔틀콕", "셔틀콕");
+        UserRows.insert(jdbc, "user@example.com", "셔틀콕");
 
         expectError(send("{\"email\":\"User@Example.com\"}"), 409, "EMAIL_ALREADY_REGISTERED");
         verifyNoInteractions(codeStore, mailSender);

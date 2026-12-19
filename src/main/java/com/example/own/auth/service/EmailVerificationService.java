@@ -13,7 +13,6 @@ import com.example.own.global.error.ErrorResponse;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -54,8 +53,8 @@ public class EmailVerificationService {
             case ISSUED -> sendMail(email, code, now);
         }
         return new EmailCodeResponse(
-                toSeoul(now.plus(EmailCodePolicy.CODE_TTL)),
-                toSeoul(now.plus(EmailCodePolicy.RESEND_INTERVAL)));
+                ClockConfig.toSeoul(now.plus(EmailCodePolicy.CODE_TTL)),
+                ClockConfig.toSeoul(now.plus(EmailCodePolicy.RESEND_INTERVAL)));
     }
 
     public EmailCodeVerifyResponse verifyCode(String rawEmail, String code) {
@@ -66,7 +65,7 @@ public class EmailVerificationService {
         VerifyResult result = codeStore.verify(email, code, verificationToken, now);
         return switch (result.status()) {
             case VERIFIED -> new EmailCodeVerifyResponse(
-                    verificationToken, toSeoul(now.plus(EmailCodePolicy.VERIFICATION_TTL)));
+                    verificationToken, ClockConfig.toSeoul(now.plus(EmailCodePolicy.VERIFICATION_TTL)));
             case MISMATCH -> throw mismatch(result.remainingAttempts());
             case EXPIRED -> throw new BusinessException(ErrorCode.CODE_EXPIRED);
             case ATTEMPTS_EXCEEDED -> throw new BusinessException(ErrorCode.CODE_ATTEMPTS_EXCEEDED);
@@ -96,9 +95,5 @@ public class EmailVerificationService {
     /** 응답과 저장에 같은 값을 쓰려고 초 단위로 자른다. */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.SECONDS);
-    }
-
-    private static OffsetDateTime toSeoul(Instant instant) {
-        return instant.atZone(ClockConfig.SEOUL).toOffsetDateTime();
     }
 }

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.own.support.UserRows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +49,7 @@ class NicknameControllerTest {
 
     @Test
     void 이미_쓰는_닉네임이면_대소문자가_달라도_false() throws Exception {
-        insertUser("a@example.com", "Own_셔틀", "own_셔틀");
+        UserRows.insert(jdbc, "a@example.com", "Own_셔틀");
 
         check("Own_셔틀").andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
         check("oWN_셔틀").andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
@@ -57,9 +58,9 @@ class NicknameControllerTest {
 
     @Test
     void 대소문자만_다른_닉네임은_DB에도_두_번_저장되지_않는다() {
-        insertUser("a@example.com", "Own", "own");
+        UserRows.insert(jdbc, "a@example.com", "Own");
 
-        assertThatThrownBy(() -> insertUser("b@example.com", "OWN", "own"))
+        assertThatThrownBy(() -> UserRows.insert(jdbc, "b@example.com", "OWN"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -82,9 +83,5 @@ class NicknameControllerTest {
 
     private ResultActions check(String nickname) throws Exception {
         return mockMvc.perform(get("/v1/auth/nicknames/availability").param("nickname", nickname));
-    }
-
-    private void insertUser(String email, String nickname, String nicknameKey) {
-        jdbc.update("insert into users (email, nickname, nickname_key) values (?, ?, ?)", email, nickname, nicknameKey);
     }
 }

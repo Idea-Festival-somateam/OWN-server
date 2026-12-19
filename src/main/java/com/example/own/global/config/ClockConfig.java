@@ -1,6 +1,8 @@
 package com.example.own.global.config;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +15,11 @@ import org.springframework.context.annotation.Configuration;
 public class ClockConfig {
 
     public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+    /** API 응답에 넣는 시각. 예: 2026-12-13T14:00:00+09:00 */
+    public static OffsetDateTime toSeoul(Instant instant) {
+        return instant.atZone(SEOUL).toOffsetDateTime();
+    }
 
     @Bean
     Clock clock() {
