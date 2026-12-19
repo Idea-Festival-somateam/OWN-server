@@ -39,6 +39,8 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `TERMS_SERVICE_URL` | (없음) | 서비스 이용약관 전문 주소. `GET /v1/terms`가 그대로 준다 |
 | `TERMS_PRIVACY_URL` | (없음) | 개인정보 수집·이용 동의 전문 주소 |
 
+프록시(nginx, 로드밸런서) 뒤에서 돌릴 때는 프록시가 `X-Forwarded-For` 헤더를 붙여야 한다. 안 붙이면 로그인 속도 제한(IP당 1분 30번)에 모든 사용자가 한 사람처럼 묶인다.
+
 JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 줄바꿈 대신 `\n`을 넣어 한 줄로 넣어도 된다.
 
 ## 구조
