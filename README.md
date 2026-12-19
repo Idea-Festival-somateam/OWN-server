@@ -12,7 +12,7 @@ OWN(운동 메이트) Spring 메인 서버. Java 21, Spring Boot 4.2, Gradle 9.9
    ```
 
    이미 붙어 있는 레포를 받을 때는 `git clone --recurse-submodules <주소>` 또는 `git submodule update --init`.
-3. 테스트: `./gradlew test` (PowerShell은 `.\gradlew.bat test`). MySQL·Redis 없이 H2로 돈다.
+3. 테스트: `./gradlew test` (PowerShell은 `.\gradlew.bat test`). MySQL·Redis 없이 H2로 돈다. Redis 스크립트 테스트는 Redis를 켜고 `./gradlew redisTest`로 따로 돌린다.
 
 ## 실행
 
@@ -32,6 +32,10 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `JWT_PRIVATE_KEY` | (없음, 필수) | JWT 서명용 RSA 개인 키 PEM (PKCS#8). Spring에만 둔다 |
 | `JWT_PUBLIC_KEY` | (없음, 필수) | JWT 검증용 RSA 공개 키 PEM. Nest도 같은 값 |
 | `JWT_KEY_ID` | (없음, 필수) | 토큰 헤더 kid. Nest도 같은 값 |
+| `MAIL_USERNAME` | (없음) | 인증코드를 보내는 Gmail 주소. 없으면 서버는 뜨지만 인증코드 발송이 실패한다 |
+| `MAIL_PASSWORD` | (없음) | Gmail 앱 비밀번호 (Google 계정 비밀번호가 아니다) |
+| `MAIL_FROM` | `MAIL_USERNAME` 값 | 보내는 사람 주소 |
+| `MAIL_HOST`, `MAIL_PORT` | `smtp.gmail.com`, `587` | SMTP 서버 |
 
 JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 줄바꿈 대신 `\n`을 넣어 한 줄로 넣어도 된다.
 
@@ -46,7 +50,7 @@ src/main/java/com/example/own/
 └── event/             Redis 이벤트 발행
 ```
 
-각 패키지의 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다. 아직 기능 코드는 없고, 공통 에러 형식과 공개 API 목록(SecurityConfig)만 있다.
+각 패키지의 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다. 지금 있는 기능은 이메일 인증(FR-AUTH-02)이다.
 
 ## Claude Code 하네스
 

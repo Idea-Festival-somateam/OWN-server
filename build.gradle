@@ -25,6 +25,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
     runtimeOnly 'com.mysql:mysql-connector-j'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -33,10 +34,10 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// 평소 테스트(Stop 훅도 이것을 돌린다). 동시성 테스트는 오래 걸려서 뺀다.
+// 평소 테스트(Stop 훅도 이것을 돌린다). 동시성 테스트는 오래 걸려서, Redis 테스트는 Redis가 있어야 해서 뺀다.
 tasks.named('test') {
     useJUnitPlatform {
-        excludeTags 'concurrency'
+        excludeTags 'concurrency', 'redis'
     }
 }
 
@@ -48,5 +49,16 @@ tasks.register('concurrencyTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'concurrency'
+    }
+}
+
+// Redis 스크립트 테스트만: ./gradlew redisTest  (@Tag("redis")가 붙은 테스트. REDIS_HOST, REDIS_PORT의 Redis를 쓴다)
+tasks.register('redisTest', Test) {
+    description = 'Redis가 필요한 테스트만 실행한다'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'redis'
     }
 }

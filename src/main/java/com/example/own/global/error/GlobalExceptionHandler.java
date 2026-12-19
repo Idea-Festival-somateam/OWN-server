@@ -23,7 +23,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         ErrorCode code = e.errorCode();
-        return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, e.details()));
+        return ResponseEntity.status(code.status())
+                .body(new ErrorResponse(code.name(), e.userMessage(), e.details()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
