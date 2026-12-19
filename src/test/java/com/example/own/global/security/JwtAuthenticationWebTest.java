@@ -119,12 +119,9 @@ class JwtAuthenticationWebTest {
     @Test
     void 재발급_로그인_같은_인증_공개_API는_만료된_Access_토큰_헤더를_무시한다() throws Exception {
         // 무시하지 않으면 재발급 요청이 TOKEN_EXPIRED로 막혀 앱이 재발급을 끝없이 반복한다.
-        // 아직 컨트롤러가 없는 API는 404지만, 인증 단계에서 막히지(401) 않는다는 것을 본다
+        // 본문이 없어서 400이지만, 인증 단계에서 막히지(401) 않는다는 것을 본다
         String expired = expiredAccessToken();
-        mockMvc.perform(post("/v1/auth/reissue").header("Authorization", "Bearer " + expired))
-                .andExpect(status().isNotFound());
-        // 본문이 없어서 400이다
-        for (String path : java.util.List.of("/v1/auth/login", "/v1/auth/signup")) {
+        for (String path : java.util.List.of("/v1/auth/reissue", "/v1/auth/login", "/v1/auth/signup")) {
             mockMvc.perform(post(path).header("Authorization", "Bearer " + expired))
                     .andExpect(status().isBadRequest());
         }
