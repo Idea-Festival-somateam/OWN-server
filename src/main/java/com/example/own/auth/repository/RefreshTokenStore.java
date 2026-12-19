@@ -69,6 +69,12 @@ public class RefreshTokenStore {
             return 'ROTATED'
             """, String.class);
 
+    // KEYS: 묶음, 사용자의 묶음 목록 / ARGV: 묶음
+    private static final RedisScript<Long> REVOKE_FAMILY = RedisScript.of("""
+            redis.call('ZREM', KEYS[2], ARGV[1])
+            return redis.call('DEL', KEYS[1])
+            """, Long.class);
+
     private final StringRedisTemplate redis;
 
     public RefreshTokenStore(StringRedisTemplate redis) {
@@ -101,6 +107,11 @@ public class RefreshTokenStore {
                 String.valueOf(newExpiresAt.getEpochSecond()),
                 secondsBetween(now, newExpiresAt),
                 FAMILY_KEY));
+    }
+
+    /** 묶음 하나(기기 하나의 로그인)를 폐기한다. 이미 폐기됐으면 아무 일도 하지 않는다. */
+    public void revokeFamily(long userId, String familyId) {
+        redis.execute(REVOKE_FAMILY, List.of(FAMILY_KEY + familyId, USER_FAMILIES_KEY + userId), familyId);
     }
 
     private static String secondsBetween(Instant now, Instant expiresAt) {

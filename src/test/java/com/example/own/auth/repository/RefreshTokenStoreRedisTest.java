@@ -145,6 +145,20 @@ class RefreshTokenStoreRedisTest {
     }
 
     @Test
+    void 묶음을_폐기하면_그_기기의_토큰만_못_쓰고_두_번_폐기해도_괜찮다() {
+        loginOnTwoDevices();
+        rotate(jti, nextJti, NOW);
+
+        store.revokeFamily(userId, family);
+        store.revokeFamily(userId, family);
+
+        assertThat(rotate(nextJti, otherJti(), NOW.plusSeconds(1))).isEqualTo(RotateResult.NOT_FOUND);
+        assertThat(rotate(jti, otherJti(), NOW.plusSeconds(60))).isEqualTo(RotateResult.NOT_FOUND);
+        assertThat(redis.hasKey("auth:refresh-family:" + nextFamily)).isTrue();
+        assertThat(redis.opsForZSet().range(familiesKey(), 0, -1)).containsExactly(nextFamily);
+    }
+
+    @Test
     void 같은_토큰으로_동시에_와도_하나만_성공한다() throws Exception {
         store.saveNewFamily(userId, jti, family, NOW, NOW.plus(TTL));
 
