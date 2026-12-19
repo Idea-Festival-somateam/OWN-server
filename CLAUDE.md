@@ -21,6 +21,7 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 - `com.example.own.<도메인>`: auth, user, follow, block, post, participation, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
 - `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
 - 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.
+- 시각은 엔티티에서 `Instant`로 두고 DB에는 UTC로 저장한다. 응답에는 `ClockConfig.toSeoul`로 바꿔 넣는다 (+09:00).
 
 ## 꼭 지킬 것
 
