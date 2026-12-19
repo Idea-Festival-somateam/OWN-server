@@ -14,7 +14,7 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 
 - 빌드: `./gradlew build` (PowerShell은 `.\gradlew.bat build`)
 - 테스트: `./gradlew test` · 동시성 테스트: `./gradlew concurrencyTest` · Redis 테스트(Redis 필요): `./gradlew redisTest`
-- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `MAIL_USERNAME`, `MAIL_PASSWORD`)
+- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `TERMS_SERVICE_URL`, `TERMS_PRIVACY_URL`)
 
 ## 구조
 

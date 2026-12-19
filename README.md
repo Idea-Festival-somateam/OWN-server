@@ -36,6 +36,8 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `MAIL_PASSWORD` | (없음) | Gmail 앱 비밀번호 (Google 계정 비밀번호가 아니다) |
 | `MAIL_FROM` | `MAIL_USERNAME` 값 | 보내는 사람 주소 |
 | `MAIL_HOST`, `MAIL_PORT` | `smtp.gmail.com`, `587` | SMTP 서버 |
+| `TERMS_SERVICE_URL` | (없음) | 서비스 이용약관 전문 주소. `GET /v1/terms`가 그대로 준다 |
+| `TERMS_PRIVACY_URL` | (없음) | 개인정보 수집·이용 동의 전문 주소 |
 
 JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 줄바꿈 대신 `\n`을 넣어 한 줄로 넣어도 된다.
 
@@ -50,7 +52,7 @@ src/main/java/com/example/own/
 └── event/             Redis 이벤트 발행
 ```
 
-각 패키지의 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다. 지금 있는 기능은 이메일 인증(FR-AUTH-02)이다.
+각 패키지의 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
 
 ## Claude Code 하네스
 
