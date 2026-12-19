@@ -51,11 +51,11 @@ class UserRegistrarTest {
     void 시각은_UTC로_저장하고_생년월일은_그대로_저장한다() {
         register("user@example.com", "셔틀콕");
 
-        assertThat(jdbc.queryForObject("select cast(created_at as varchar) from users", String.class))
+        assertThat(jdbc.queryForObject("select concat(created_at, '') from users", String.class))
                 .startsWith("2026-12-19 15:30:00");
-        assertThat(jdbc.queryForObject("select cast(agreed_at as varchar) from terms_agreements where terms_code = 'SERVICE'",
+        assertThat(jdbc.queryForObject("select concat(agreed_at, '') from terms_agreements where terms_code = 'SERVICE'",
                 String.class)).startsWith("2026-12-19 15:30:00");
-        assertThat(jdbc.queryForObject("select cast(birth_date as varchar) from users", String.class))
+        assertThat(jdbc.queryForObject("select concat(birth_date, '') from users", String.class))
                 .isEqualTo("2008-03-15");
     }
 
