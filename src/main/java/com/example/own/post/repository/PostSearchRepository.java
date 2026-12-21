@@ -7,6 +7,7 @@ import com.example.own.post.domain.PostSort;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.domain.PostStatusFilter;
 import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -18,6 +19,7 @@ import jakarta.persistence.criteria.Root;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Repository;
@@ -70,6 +72,32 @@ public class PostSearchRepository {
                 .where(statusPredicate(cb, root, PostStatusFilter.OPEN, now))
                 .orderBy(cb.desc(ratio), cb.asc(root.get("startAt")), cb.asc(root.get("id")));
         return em.createQuery(query).setMaxResults(size).getResultList();
+    }
+
+    /**
+     * 조건 추천의 후보 (BR-23). 서버 시간 기준으로 모집 중이고, 활동 지역과 관심 종목이 모두 맞는 글이다.
+     * 종목이 기타인 글, 내가 쓴 글, 차단 관계인 사람의 글은 처음부터 뺀다. 참가 조건은 호출하는 쪽이 JoinCheck로 거른다.
+     * 시작 시간이 빠른 순이다.
+     */
+    public List<Post> recommendationCandidates(Collection<Region> regions, Collection<Sport> sports, long userId,
+                                               Collection<Long> excludedAuthorIds, Instant now) {
+        if (regions.isEmpty() || sports.isEmpty()) {
+            return List.of();
+        }
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        List<Predicate> where = new ArrayList<>();
+        where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        where.add(root.get("region").in(regions));
+        where.add(root.get("sport").in(sports.stream().filter(sport -> sport != Sport.OTHER).toList()));
+        where.add(cb.notEqual(root.get("authorId"), userId));
+        if (!excludedAuthorIds.isEmpty()) {
+            where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
+        }
+        query.select(root).where(where.toArray(Predicate[]::new))
+                .orderBy(cb.asc(root.get("startAt")), cb.asc(root.get("id")));
+        return em.createQuery(query).getResultList();
     }
 
     /**
