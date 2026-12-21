@@ -2,7 +2,10 @@ package com.example.own.post.repository;
 
 import com.example.own.post.domain.Post;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -17,4 +20,17 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :id")
     Optional<Post> findByIdForUpdate(@Param("id") long id);
+
+    /**
+     * 마감·종료 시간이 지났는데 아직 상태가 안 바뀐 글의 번호. 잠그지 않고 읽는 후보라서,
+     * 실제로 바꿀 때는 {@link #findByIdForUpdate}로 잠그고 상태를 다시 확인한다.
+     */
+    @Query("""
+            select p.id from Post p
+            where (p.status = com.example.own.post.domain.PostStatus.OPEN and p.deadlineAt <= :now)
+               or (p.status in (com.example.own.post.domain.PostStatus.OPEN, com.example.own.post.domain.PostStatus.CLOSED)
+                   and p.endAt <= :now)
+            order by p.id
+            """)
+    List<Long> findDueIds(@Param("now") Instant now, Pageable pageable);
 }
