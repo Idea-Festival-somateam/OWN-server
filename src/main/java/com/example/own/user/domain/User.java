@@ -123,6 +123,20 @@ public class User {
         return user;
     }
 
+    /**
+     * 닉네임을 바꾼다. 형식 검사(Nicknames.PATTERN)와 중복 확인은 부르는 쪽에서 한다.
+     * 영문 대소문자만 바꾸는 것도 된다 (중복 비교 값은 그대로다).
+     */
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+        this.nicknameKey = Nicknames.key(nickname);
+    }
+
+    /** @param bio 새 자기소개. null이면 지운다. 길이 검사는 부르는 쪽에서 한다. */
+    public void changeBio(String bio) {
+        this.bio = bio;
+    }
+
     public Long getId() {
         return id;
     }
