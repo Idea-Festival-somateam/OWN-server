@@ -62,6 +62,7 @@ class BlockConcurrencyTest {
 
     @AfterEach
     void tearDown() {
+        jdbc.update("delete from outbox_event where message like ?", blockedPayload());
         jdbc.update("delete from blocks where blocker_id in (?, ?)", meId, targetId);
         jdbc.update("delete from users where id in (?, ?)", meId, targetId);
     }
@@ -98,5 +99,12 @@ class BlockConcurrencyTest {
         assertThat(jdbc.queryForObject("select count(*) from blocks where blocker_id = ? and blocked_id = ?",
                 Integer.class, meId, targetId)).isEqualTo(1);
         assertThat(blockedAts).as("모두 같은 차단을 돌려준다").containsOnly(blockedAts.getFirst());
+        // 유니크 제약에 걸린 요청의 이벤트는 차단 저장과 함께 되돌아가서, user.blocked는 하나만 남는다
+        assertThat(jdbc.queryForObject("select count(*) from outbox_event where type = 'user.blocked' and message like ?",
+                Integer.class, blockedPayload())).isEqualTo(1);
+    }
+
+    private String blockedPayload() {
+        return "%\"payload\":{\"blockerId\":" + meId + ",\"blockedId\":" + targetId + "}%";
     }
 }
