@@ -13,6 +13,14 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table follows (
+        followed_at datetime(6) not null,
+        followee_id bigint not null,
+        follower_id bigint not null,
+        id bigint not null auto_increment,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table outbox_event (
         attempts integer not null,
         created_at datetime(6) not null,
@@ -118,6 +126,12 @@
     alter table blocks 
        add constraint uk_blocks_blocker_blocked unique (blocker_id, blocked_id);
 
+    create index idx_follows_followee_id_id 
+       on follows (followee_id, id);
+
+    alter table follows 
+       add constraint uk_follows_follower_followee unique (follower_id, followee_id);
+
     create index idx_outbox_status_next 
        on outbox_event (status, next_attempt_at);
 
@@ -141,6 +155,16 @@
     alter table blocks 
        add constraint FKl05bxnwmimx5n5tsgrgnguvu6 
        foreign key (blocker_id) 
+       references users (id);
+
+    alter table follows 
+       add constraint FKeo7hqi2bt2vdwk6mpu0w2ihyb 
+       foreign key (followee_id) 
+       references users (id);
+
+    alter table follows 
+       add constraint FKqnkw0cwwh6572nyhvdjqlr163 
+       foreign key (follower_id) 
        references users (id);
 
     alter table post_images 
