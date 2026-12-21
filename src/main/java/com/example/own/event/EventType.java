@@ -1,0 +1,28 @@
+package com.example.own.event;
+
+/**
+ * Redis 이벤트 종류. type 문자열은 contracts/api/07-server-to-server.md 그대로다.
+ */
+public enum EventType {
+
+    POST_CREATED("post.created"),
+    POST_DELETED("post.deleted"),
+    POST_CANCELLED("post.cancelled"),
+    POST_ENDED("post.ended"),
+    PARTICIPATION_CONFIRMED("participation.confirmed"),
+    PARTICIPATION_CANCELLED("participation.cancelled"),
+    USER_BLOCKED("user.blocked"),
+    USER_UNBLOCKED("user.unblocked"),
+    /** MVP 이후 */
+    USER_WITHDRAWN("user.withdrawn");
+
+    private final String value;
+
+    EventType(String value) {
+        this.value = value;
+    }
+
+    public String value() {
+        return value;
+    }
+}
