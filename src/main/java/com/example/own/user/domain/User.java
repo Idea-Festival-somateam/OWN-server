@@ -1,18 +1,29 @@
 package com.example.own.user.domain;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-/** 회원 (PRD BR-13, BR-14, BR-16). 자기소개, 관심 종목, 활동 지역은 프로필(FR-PROF)을 만들 때 더한다. */
+/**
+ * 회원과 프로필 (PRD BR-13, BR-14, BR-16~19a).
+ * 활동 지역, 관심 종목, 선호 시간은 고른 순서대로 저장하고 그 순서로 돌려준다 (display_order).
+ * 세 목록은 지연 로딩이라 트랜잭션 안에서 읽는다 (open-in-view가 꺼져 있다).
+ */
 @Entity
 @Table(name = "users", uniqueConstraints = {
         @UniqueConstraint(name = User.UNIQUE_EMAIL, columnNames = "email"),
@@ -22,6 +33,9 @@ public class User {
 
     public static final String UNIQUE_EMAIL = "uk_users_email";
     public static final String UNIQUE_NICKNAME = "uk_users_nickname_key";
+
+    /** 자기소개 최대 길이 (contracts/api/02-profile.md) */
+    public static final int BIO_MAX_LENGTH = 150;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,6 +66,32 @@ public class User {
 
     @Column(name = "profile_image_url")
     private String profileImageUrl;
+
+    /** 자기소개. 정하지 않았으면 null */
+    @Column(length = BIO_MAX_LENGTH)
+    private String bio;
+
+    /** 활동 지역 (BR-17) */
+    @ElementCollection
+    @CollectionTable(name = "user_regions", joinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "display_order")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "region", nullable = false, length = 20)
+    private List<Region> regions = new ArrayList<>();
+
+    /** 관심 종목과 종목별 운동 수준 (BR-18, BR-19) */
+    @ElementCollection
+    @CollectionTable(name = "user_sports", joinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "display_order")
+    private List<SportPreference> sports = new ArrayList<>();
+
+    /** 선호 시간 조합 (BR-19a) */
+    @ElementCollection
+    @CollectionTable(name = "user_preferred_times", joinColumns = @JoinColumn(name = "user_id"))
+    @OrderColumn(name = "display_order")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preferred_time", nullable = false, length = 20)
+    private List<PreferredTime> preferredTimes = new ArrayList<>();
 
     // 공개 설정의 처음 값은 모두 공개다 (PRD BR-16)
     @Column(name = "gender_public", nullable = false)
@@ -109,6 +149,22 @@ public class User {
 
     public String getProfileImageUrl() {
         return profileImageUrl;
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public List<Region> getRegions() {
+        return Collections.unmodifiableList(regions);
+    }
+
+    public List<SportPreference> getSports() {
+        return Collections.unmodifiableList(sports);
+    }
+
+    public List<PreferredTime> getPreferredTimes() {
+        return Collections.unmodifiableList(preferredTimes);
     }
 
     public boolean isGenderPublic() {

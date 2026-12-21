@@ -1,0 +1,86 @@
+-- OWN Spring 서버 DB 구조 (MySQL 8). 빈 DB를 처음 만들 때 이 파일을 한 번 실행한다.
+-- 서버는 ddl-auto=validate라서 테이블·칼럼이 엔티티와 다르면 시작하지 않는다.
+-- 이미 쓰고 있는 DB에는 이 파일 대신 db/changes/의 SQL을 날짜 순서대로, 아직 실행하지 않은 것만 실행한다.
+-- SchemaFileTest가 이 파일을 엔티티와 비교한다. 엔티티를 바꾸면 build/generated-schema.sql 내용으로 바꾸고
+-- db/changes/에 변경 SQL을 더한다. 이 설명 줄('--')은 비교하지 않는다.
+
+    create table terms_agreements (
+        version integer not null,
+        agreed_at datetime(6) not null,
+        id bigint not null auto_increment,
+        user_id bigint not null,
+        terms_code varchar(30) not null,
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table user_preferred_times (
+        display_order integer not null,
+        user_id bigint not null,
+        preferred_time enum ('WEEKDAY_AFTERNOON','WEEKDAY_EVENING','WEEKDAY_MORNING','WEEKDAY_NIGHT','WEEKEND_AFTERNOON','WEEKEND_EVENING','WEEKEND_MORNING','WEEKEND_NIGHT') not null,
+        primary key (display_order, user_id),
+        check ((display_order>=0))
+    ) engine=InnoDB;
+
+    create table user_regions (
+        display_order integer not null,
+        user_id bigint not null,
+        region enum ('BUK_GU','DONG_GU','GWANGSAN_GU','NAM_GU','SEO_GU') not null,
+        primary key (display_order, user_id),
+        check ((display_order>=0))
+    ) engine=InnoDB;
+
+    create table user_sports (
+        display_order integer not null,
+        user_id bigint not null,
+        sport_other varchar(20),
+        sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
+        sport_level enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE') not null,
+        primary key (display_order, user_id),
+        check ((display_order>=0))
+    ) engine=InnoDB;
+
+    create table users (
+        age_public bit not null,
+        birth_date date not null,
+        gender_public bit not null,
+        region_public bit not null,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        nickname varchar(12) not null,
+        nickname_key varchar(12) not null,
+        bio varchar(150),
+        email varchar(255) not null,
+        password_hash varchar(255) not null,
+        profile_image_url varchar(255),
+        gender enum ('FEMALE','MALE') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
+    alter table terms_agreements 
+       add constraint uk_terms_agreements_user_terms_version unique (user_id, terms_code, version);
+
+    alter table users 
+       add constraint uk_users_email unique (email);
+
+    alter table users 
+       add constraint uk_users_nickname_key unique (nickname_key);
+
+    alter table terms_agreements 
+       add constraint FKjqdm0qilfnf1ynp0nye43dogk 
+       foreign key (user_id) 
+       references users (id);
+
+    alter table user_preferred_times 
+       add constraint FK9p9o7vgwanlisymjo53t2s76o 
+       foreign key (user_id) 
+       references users (id);
+
+    alter table user_regions 
+       add constraint FKmtfgfn1s2lfkpgicunq4sw80c 
+       foreign key (user_id) 
+       references users (id);
+
+    alter table user_sports 
+       add constraint FKmld8kvvh08uhb0jn8ns051ixm 
+       foreign key (user_id) 
+       references users (id);

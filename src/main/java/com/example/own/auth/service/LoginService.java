@@ -42,7 +42,7 @@ public class LoginService {
         if (user == null || !passwordMatches) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
-        // 관심 종목과 활동 지역을 설정하는 기능(FR-PROF)이 아직 없어서 false다. 그 기능을 만들 때 실제 값으로 바꾼다.
-        return LoginResponse.of(tokenIssuer.issue(user.getId()), user, false);
+        return LoginResponse.of(tokenIssuer.issue(user.getId()), user,
+                userRepository.isOnboardingCompleted(user.getId()));
     }
 }
