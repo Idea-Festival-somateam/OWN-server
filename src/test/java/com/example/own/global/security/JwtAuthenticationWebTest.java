@@ -112,8 +112,9 @@ class JwtAuthenticationWebTest {
 
     @Test
     void 공개_API는_토큰_없이_쓸_수_있다() throws Exception {
-        // 아직 컨트롤러가 없어서 404지만, 인증 단계에서 막히지(401) 않는다는 것을 본다
-        mockMvc.perform(get("/v1/posts")).andExpect(status().isNotFound());
+        // 컨트롤러가 있든 없든(404, 405 등) 인증 단계에서 막히지(401) 않는다는 것을 본다
+        int status = mockMvc.perform(get("/v1/posts")).andReturn().getResponse().getStatus();
+        org.assertj.core.api.Assertions.assertThat(status).isNotEqualTo(401);
     }
 
     @Test

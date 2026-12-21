@@ -1,0 +1,94 @@
+package com.example.own.post.domain;
+
+import com.example.own.global.error.BusinessException;
+import com.example.own.global.error.ErrorCode;
+import com.example.own.global.error.ErrorResponse.Detail;
+import com.example.own.user.domain.Sport;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * 모집글 작성 규칙 검증 (PRD BR-01~04, BR-18, contracts/api/03-posts.md POST /v1/posts).
+ * 시간은 호출하는 쪽이 주입받은 Clock으로 구한 now를 넘긴다.
+ */
+public final class PostPolicy {
+
+    public static final int MIN_CAPACITY = 2;
+    public static final int MAX_CAPACITY = 50;
+    public static final Duration MAX_START_AHEAD = Duration.ofDays(30);
+    public static final int MAX_IMAGES = 3;
+    public static final int SPORT_OTHER_MIN = 2;
+    public static final int SPORT_OTHER_MAX = 20;
+
+    private PostPolicy() {
+    }
+
+    /**
+     * 시작 시간은 현재 이후, 30일 이내. 종료 시간은 시작 시간보다 뒤. 마감 시간은 시작 시간 이전(같아도 된다).
+     *
+     * @param deadlineAt 비어 있으면(null) 시작 시간에 마감되므로 검사하지 않는다
+     */
+    public static void validateSchedule(Instant now, Instant startAt, Instant endAt, Instant deadlineAt) {
+        if (!startAt.isAfter(now)) {
+            throw invalidSchedule("startAt", "START_IN_PAST");
+        }
+        if (startAt.isAfter(now.plus(MAX_START_AHEAD))) {
+            throw invalidSchedule("startAt", "START_TOO_FAR");
+        }
+        if (!endAt.isAfter(startAt)) {
+            throw invalidSchedule("endAt", "END_BEFORE_START");
+        }
+        if (deadlineAt != null && deadlineAt.isAfter(startAt)) {
+            throw invalidSchedule("deadlineAt", "DEADLINE_AFTER_START");
+        }
+    }
+
+    /** 정원은 작성자 포함 2~50명 (BR-01). */
+    public static void validateCapacity(int capacity) {
+        if (capacity < MIN_CAPACITY || capacity > MAX_CAPACITY) {
+            throw new BusinessException(ErrorCode.INVALID_CAPACITY);
+        }
+    }
+
+    /** 수준 범위와 나이 범위는 최소가 최대보다 클 수 없다. 한쪽만 있어도 된다 (BR-02). */
+    public static void validateConditions(PostConditions conditions) {
+        if (conditions.levelMin() != null && conditions.levelMax() != null
+                && conditions.levelMin().compareTo(conditions.levelMax()) > 0) {
+            throw new BusinessException(ErrorCode.INVALID_CONDITION);
+        }
+        Integer ageMin = conditions.ageMin();
+        Integer ageMax = conditions.ageMax();
+        if ((ageMin != null && ageMin < 0) || (ageMax != null && ageMax < 0)
+                || (ageMin != null && ageMax != null && ageMin > ageMax)) {
+            throw new BusinessException(ErrorCode.INVALID_CONDITION);
+        }
+    }
+
+    /** 사진은 최대 3장. */
+    public static void validateImages(List<String> imageUrls) {
+        if (imageUrls.size() > MAX_IMAGES) {
+            throw new BusinessException(ErrorCode.TOO_MANY_IMAGES);
+        }
+    }
+
+    /**
+     * 종목이 기타면 sportOther는 필수이고 2~20자다 (BR-18).
+     *
+     * @return 저장할 sportOther. 기타가 아니면 null (보내도 무시한다)
+     */
+    public static String validateSportOther(Sport sport, String sportOther) {
+        if (sport != Sport.OTHER) {
+            return null;
+        }
+        String trimmed = sportOther == null ? "" : sportOther.strip();
+        if (trimmed.length() < SPORT_OTHER_MIN || trimmed.length() > SPORT_OTHER_MAX) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, List.of(new Detail("sportOther", "Size")));
+        }
+        return trimmed;
+    }
+
+    private static BusinessException invalidSchedule(String field, String reason) {
+        return new BusinessException(ErrorCode.INVALID_SCHEDULE, List.of(new Detail(field, reason)));
+    }
+}
