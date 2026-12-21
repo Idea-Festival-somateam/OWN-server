@@ -3,10 +3,15 @@ package com.example.own.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +52,7 @@ class EventPublisherTest {
             verify(sender, never()).send(anyString());
         });
 
-        verify(sender).send(org.mockito.ArgumentMatchers.contains(created[0].eventId().toString()));
+        verify(sender, timeout(2000)).send(org.mockito.ArgumentMatchers.contains(created[0].eventId().toString()));
         assertThat(created[0].type()).isEqualTo("post.created");
         assertThat(created[0].version()).isEqualTo(1);
         assertThat(created[0].occurredAt().getOffset().getTotalSeconds()).isEqualTo(9 * 3600);
@@ -81,6 +86,24 @@ class EventPublisherTest {
                 .isInstanceOf(IllegalStateException.class);
 
         verify(sender, never()).send(anyString());
+    }
+
+    @Test
+    void Redis가_느려도_커밋한_요청은_기다리지_않는다() {
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            release.await(10, TimeUnit.SECONDS);
+            return 1L;
+        }).when(sender).send(anyString());
+
+        long start = System.nanoTime();
+        transactionTemplate.executeWithoutResult(status ->
+                eventPublisher.publish(new EventPayload.PostCreated(42, 7)));
+        long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
+        release.countDown();
+
+        assertThat(elapsedMillis).isLessThan(2000);
+        verify(sender, timeout(2000)).send(anyString());
     }
 
     @Test

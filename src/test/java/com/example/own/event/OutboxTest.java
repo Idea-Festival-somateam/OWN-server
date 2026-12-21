@@ -51,7 +51,21 @@ class OutboxTest {
         OwnEvent[] event = new OwnEvent[1];
         transactionTemplate.executeWithoutResult(status ->
                 event[0] = eventPublisher.publish(new EventPayload.ParticipationConfirmed(42, 12)));
+        awaitFirstAttempt(event[0]);
         return event[0];
+    }
+
+    /** 커밋 뒤 발행은 별도 스레드에서 돌아서, 첫 시도가 기록될 때까지 기다린다. */
+    private void awaitFirstAttempt(OwnEvent event) {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (row(event).getAttempts() < 1 && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     private OutboxEvent row(OwnEvent event) {

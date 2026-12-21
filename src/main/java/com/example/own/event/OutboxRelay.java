@@ -54,7 +54,11 @@ public class OutboxRelay {
                 OutboxStatus.PENDING, Instant.now(clock));
         for (OutboxEvent row : due) {
             try {
-                send(row);
+                if (!send(row)) {
+                    // Redis에 닿지 않는다. 남은 행도 같은 대기 시간만 쓰게 되므로 이번 주기는 멈춘다
+                    log.warn("Redis 발행 실패로 이번 재발행 주기를 멈춘다");
+                    return;
+                }
             } catch (RuntimeException e) {
                 // 한 행의 실패가 나머지 행을 막지 않게 한다. 다음 주기에 다시 시도된다
                 log.error("Outbox 처리 실패 eventId={} type={}", row.getEventId(), row.getType(), e);
@@ -62,19 +66,23 @@ public class OutboxRelay {
         }
     }
 
-    private void send(OutboxEvent row) {
+    /** Redis 명령이 예외 없이 끝났으면 true. 구독자가 없어도 true다. */
+    private boolean send(OutboxEvent row) {
         if (row.getStatus() != OutboxStatus.PENDING) {
-            return;
+            return true;
         }
         boolean received;
+        boolean redisReachable = true;
         try {
             received = sender.send(row.getMessage()) > 0;
         } catch (RuntimeException e) {
             // payload에 개인정보가 있을 수 있어 eventId와 type만 남긴다
             log.warn("이벤트 발행 실패 eventId={} type={}", row.getEventId(), row.getType(), e);
             received = false;
+            redisReachable = false;
         }
         record(row.getId(), received);
+        return redisReachable;
     }
 
     private void record(Long id, boolean received) {

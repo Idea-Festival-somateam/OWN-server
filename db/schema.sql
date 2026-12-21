@@ -5,6 +5,14 @@
 -- db/changes/에 변경 SQL을 더한다. 이 설명 줄('--')은 비교하지 않는다.
 
 
+    create table blocks (
+        blocked_at datetime(6) not null,
+        blocked_id bigint not null,
+        blocker_id bigint not null,
+        id bigint not null auto_increment,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table outbox_event (
         attempts integer not null,
         created_at datetime(6) not null,
@@ -70,6 +78,12 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create index idx_blocks_blocker_id_id 
+       on blocks (blocker_id, id);
+
+    alter table blocks 
+       add constraint uk_blocks_blocker_blocked unique (blocker_id, blocked_id);
+
     create index idx_outbox_status_next 
        on outbox_event (status, next_attempt_at);
 
@@ -84,6 +98,16 @@
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);
+
+    alter table blocks 
+       add constraint FKjcracc6rem4ddb6gtkaxhfsvu 
+       foreign key (blocked_id) 
+       references users (id);
+
+    alter table blocks 
+       add constraint FKl05bxnwmimx5n5tsgrgnguvu6 
+       foreign key (blocker_id) 
+       references users (id);
 
     alter table terms_agreements 
        add constraint FKjqdm0qilfnf1ynp0nye43dogk 
