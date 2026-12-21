@@ -2,7 +2,6 @@ package com.example.own.post.dto;
 
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.ClosedReason;
-import com.example.own.post.domain.JoinCheck;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostState;
@@ -12,6 +11,7 @@ import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.User;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /** PostDetail (contracts/api/00-common.md 공통 객체, 03-posts.md). 시각은 +09:00으로 준다. */
@@ -52,21 +52,22 @@ public record PostDetailResponse(
     }
 
     /**
-     * 상세 조회 응답.
+     * 상세 응답. 보는 사람에 따라 달라지는 myParticipation과 joinable은 {@code PostDetailAssembler}가 계산해서 넘긴다.
      *
-     * @param viewerId 보는 사람. 로그인하지 않았으면 null이고 myParticipation도 null이다
-     * @param now      서버 시간 (신청 가능 여부 판단용)
+     * @param participants 작성자를 뺀 확정 참가자. 응답의 참가자 목록에는 작성자가 맨 앞에 들어간다
+     * @param myParticipation 로그인하지 않았으면 null
      *
-     * 참가자 목록과 참가 상태는 참가 기능을 만들 때 확정 참가자를 더한다. 지금은 작성자뿐이다.
      * chatRoomId는 채팅 테이블을 Nest만 써서 Spring이 알 수 없으므로 항상 null이다 (Spring이 방 ID를 전달받는 방법은 계약에 없다).
      */
-    public static PostDetailResponse of(Post post, User author, Long viewerId, Instant now) {
+    public static PostDetailResponse of(Post post, User author, List<User> participants, String myParticipation,
+                                        Joinable joinable, Instant now) {
         List<String> imageUrls = post.getImageUrls();
         PostState state = post.effectiveState(now);
-        String myParticipation = viewerId == null ? null : (viewerId.equals(post.getAuthorId()) ? "AUTHOR" : "NONE");
-        Joinable joinable = JoinCheck.blockedBy(post, viewerId, now)
-                .map(code -> new Joinable(false, code.name()))
-                .orElseGet(() -> new Joinable(true, null));
+        List<Participant> everyone = new ArrayList<>();
+        everyone.add(new Participant(author.getId(), author.getNickname(), author.getProfileImageUrl(), true));
+        for (User user : participants) {
+            everyone.add(new Participant(user.getId(), user.getNickname(), user.getProfileImageUrl(), false));
+        }
         return new PostDetailResponse(
                 post.getId(),
                 post.getTitle(),
@@ -87,7 +88,7 @@ public record PostDetailResponse(
                 new Author(author.getId(), author.getNickname(), author.getProfileImageUrl()),
                 post.getDescription(),
                 imageUrls,
-                List.of(new Participant(author.getId(), author.getNickname(), author.getProfileImageUrl(), true)),
+                everyone,
                 myParticipation,
                 joinable,
                 null,

@@ -5,8 +5,6 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
-import com.example.own.user.domain.User;
-import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,12 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostQueryService {
 
     private final PostRepository posts;
-    private final UserRepository users;
+    private final PostDetailAssembler assembler;
     private final Clock clock;
 
-    PostQueryService(PostRepository posts, UserRepository users, Clock clock) {
+    PostQueryService(PostRepository posts, PostDetailAssembler assembler, Clock clock) {
         this.posts = posts;
-        this.users = users;
+        this.assembler = assembler;
         this.clock = clock;
     }
 
@@ -33,8 +31,6 @@ public class PostQueryService {
     @Transactional(readOnly = true)
     public PostDetailResponse detail(long postId, Long viewerId) {
         Post post = posts.findById(postId).orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        User author = users.findById(post.getAuthorId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return PostDetailResponse.of(post, author, viewerId, clock.instant());
+        return assembler.assemble(post, viewerId, clock.instant());
     }
 }

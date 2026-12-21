@@ -1,13 +1,24 @@
 package com.example.own.post.domain;
 
+import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.global.error.ErrorResponse.Detail;
 import java.time.Instant;
+import java.time.Period;
+import java.util.List;
 import java.util.Optional;
 
 /**
- * 참가 신청이 막히는 이유 (PRD BR-09 순서, contracts/api/03-posts.md joinable).
- * 상세 조회가 신청 버튼을 켜고 끌 때 쓴다. 지금은 모집글 자체로 알 수 있는 것만 본다.
- * 신청자의 수준·성별·나이 조건, 차단, 이미 확정된 참가는 참가 신청 검증(#58)을 만들 때 같은 순서로 더한다.
+ * 참가 신청이 막히는 이유를 PRD BR-09 순서대로 찾는다. 참가 신청 API와 상세 조회의 joinable이 같은 검사를 쓴다.
+ * <ol>
+ *   <li>모집 중 (POST_NOT_OPEN)</li>
+ *   <li>마감 시간 전 (DEADLINE_PASSED)</li>
+ *   <li>작성자가 아님 (OWN_POST)</li>
+ *   <li>참가 조건: 운동 수준, 성별, 나이 (LEVEL_NOT_SET, CONDITION_NOT_MET)</li>
+ *   <li>이미 확정된 참가가 없음. 이건 에러가 아니라 200과 기존 참가 정보라서 호출하는 쪽이 먼저 처리한다</li>
+ *   <li>확정 인원 &lt; 정원 (CAPACITY_FULL)</li>
+ *   <li>차단 관계 없음 (BLOCKED_USER). 차단 기능이 생기면 더한다</li>
+ * </ol>
  */
 public final class JoinCheck {
 
@@ -15,23 +26,61 @@ public final class JoinCheck {
     }
 
     /**
-     * @param viewerId 보는 사람. 로그인하지 않았으면 null
-     * @return 신청할 수 없는 이유(참가 신청 에러 코드). 신청할 수 있으면 비어 있다
+     * @param applicant 신청하는 회원. 로그인하지 않았으면 null이고, 회원에 따라 달라지는 검사(작성자, 조건)는 건너뛴다
+     * @return 신청할 수 없는 이유. 신청할 수 있으면 비어 있다
      */
-    public static Optional<ErrorCode> blockedBy(Post post, Long viewerId, Instant now) {
+    public static Optional<JoinBlock> blockedBy(Post post, JoinApplicant applicant, Instant now) {
         // 종료 시간이 지났으면 자동 종료 전이라도 신청할 수 없다 (BR-08)
         if (post.getStatus() != PostStatus.OPEN || post.isEnded(now)) {
-            return Optional.of(ErrorCode.POST_NOT_OPEN);
+            return Optional.of(new JoinBlock(ErrorCode.POST_NOT_OPEN));
         }
         if (!now.isBefore(post.getDeadlineAt())) {
-            return Optional.of(ErrorCode.DEADLINE_PASSED);
+            return Optional.of(new JoinBlock(ErrorCode.DEADLINE_PASSED));
         }
-        if (viewerId != null && viewerId.equals(post.getAuthorId())) {
-            return Optional.of(ErrorCode.OWN_POST);
+        if (applicant != null && applicant.userId() == post.getAuthorId()) {
+            return Optional.of(new JoinBlock(ErrorCode.OWN_POST));
+        }
+        if (applicant != null) {
+            Optional<JoinBlock> condition = conditionBlock(post, applicant);
+            if (condition.isPresent()) {
+                return condition;
+            }
         }
         if (post.getConfirmedCount() >= post.getCapacity()) {
-            return Optional.of(ErrorCode.CAPACITY_FULL);
+            return Optional.of(new JoinBlock(ErrorCode.CAPACITY_FULL));
+        }
+        // TODO 차단 관계가 있으면 BLOCKED_USER (BR-25). 차단 관계 확인 메서드(#26)가 생기면 여기에 더한다
+        return Optional.empty();
+    }
+
+    /** 운동 수준, 성별, 나이 순서로 보고 처음 어긋난 것을 돌려준다 (BR-02). */
+    private static Optional<JoinBlock> conditionBlock(Post post, JoinApplicant applicant) {
+        PostConditions c = post.getConditions();
+        if (c.levelMin() != null || c.levelMax() != null) {
+            // 그 종목 수준을 정하지 않았으면 신청을 받지 않는다. 앱이 수준을 입력받아 저장한 뒤 다시 신청한다
+            if (applicant.level() == null) {
+                return Optional.of(new JoinBlock(ErrorCode.LEVEL_NOT_SET));
+            }
+            if ((c.levelMin() != null && applicant.level().compareTo(c.levelMin()) < 0)
+                    || (c.levelMax() != null && applicant.level().compareTo(c.levelMax()) > 0)) {
+                return Optional.of(notMet("level", "OUT_OF_RANGE"));
+            }
+        }
+        if (c.gender() != null && c.gender() != applicant.gender()) {
+            return Optional.of(notMet("gender", "MISMATCH"));
+        }
+        if (c.ageMin() != null || c.ageMax() != null) {
+            // 나이는 모임 날짜 기준 만 나이다 (BR-02)
+            int age = Period.between(applicant.birthDate(), post.getStartAt().atZone(ClockConfig.SEOUL).toLocalDate())
+                    .getYears();
+            if ((c.ageMin() != null && age < c.ageMin()) || (c.ageMax() != null && age > c.ageMax())) {
+                return Optional.of(notMet("age", "OUT_OF_RANGE"));
+            }
         }
         return Optional.empty();
+    }
+
+    private static JoinBlock notMet(String field, String reason) {
+        return new JoinBlock(ErrorCode.CONDITION_NOT_MET, List.of(new Detail(field, reason)));
     }
 }
