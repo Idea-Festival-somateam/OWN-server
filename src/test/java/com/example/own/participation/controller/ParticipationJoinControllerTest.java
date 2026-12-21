@@ -87,7 +87,7 @@ class ParticipationJoinControllerTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
         userId = UserRows.insert(jdbc, "user@example.com", "스매시");
-        when(sportLevels.levelOf(anyLong(), any())).thenReturn(Optional.empty());
+        when(sportLevels.levelOf(anyLong(), any(), any())).thenReturn(Optional.empty());
         postId = savePost(PostConditions.NONE);
     }
 
@@ -318,12 +318,12 @@ class ParticipationJoinControllerTest {
     void 수준이_범위_안이면_신청할_수_있고_밖이면_403이다() throws Exception {
         postId = savePost(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null));
 
-        when(sportLevels.levelOf(userId, Sport.BADMINTON)).thenReturn(Optional.of(Level.ADVANCED));
+        when(sportLevels.levelOf(userId, Sport.BADMINTON, null)).thenReturn(Optional.of(Level.ADVANCED));
         assertRejected(join(userId), 403, "CONDITION_NOT_MET");
         join(userId).andExpect(jsonPath("$.details[0].field").value("level"))
                 .andExpect(jsonPath("$.details[0].reason").value("OUT_OF_RANGE"));
 
-        when(sportLevels.levelOf(userId, Sport.BADMINTON)).thenReturn(Optional.of(Level.INTERMEDIATE));
+        when(sportLevels.levelOf(userId, Sport.BADMINTON, null)).thenReturn(Optional.of(Level.INTERMEDIATE));
         join(userId).andExpect(status().isCreated());
     }
 

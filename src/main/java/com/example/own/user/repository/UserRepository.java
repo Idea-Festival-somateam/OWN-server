@@ -1,10 +1,7 @@
 package com.example.own.user.repository;
 
-import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.User;
 import jakarta.persistence.LockModeType;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -40,10 +37,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
             where u.id = :userId and u.regions is not empty and u.sports is not empty
             """)
     boolean isOnboardingCompleted(@Param("userId") Long userId);
-
-    /** 그 회원이 그 종목에 정해 둔 수준. 등록 순서대로 돌려준다. 정하지 않았으면 비어 있다. */
-    @Query("select s.level from User u join u.sports s where u.id = :userId and s.sport = :sport")
-    List<Level> findSportLevels(@Param("userId") Long userId, @Param("sport") Sport sport);
 
     /**
      * 프로필 사진 주소만 바꾼다. S3 업로드가 끝난 뒤 짧은 트랜잭션으로 부른다.

@@ -5,6 +5,7 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostSearchCriteria;
 import com.example.own.post.domain.PostSort;
 import com.example.own.post.domain.PostStatus;
+import com.example.own.post.domain.PostStatusFilter;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.EntityManager;
@@ -56,9 +57,50 @@ public class PostSearchRepository {
         return new Result(content, total);
     }
 
+    /**
+     * 인기 모집글 (BR-24a). 서버 시간 기준으로 모집 중인 글 중 확정 인원 / 정원 비율이 높은 순이고,
+     * 비율이 같으면 일정(시작 시간)이 가까운 글이 먼저다.
+     */
+    public List<Post> popular(int size, Instant now) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        var ratio = cb.quot(cb.toDouble(root.<Integer>get("confirmedCount")), root.<Integer>get("capacity"));
+        query.select(root)
+                .where(statusPredicate(cb, root, PostStatusFilter.OPEN, now))
+                .orderBy(cb.desc(ratio), cb.asc(root.get("startAt")), cb.asc(root.get("id")));
+        return em.createQuery(query).setMaxResults(size).getResultList();
+    }
+
+    /**
+     * 그 사람이 주최한 모임 (BR-28). 모집 중, 모집 완료, 종료만 주고 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다.
+     */
+    public Result hosted(long authorId, int page, int size, Instant now) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+
+        CriteriaQuery<Long> count = cb.createQuery(Long.class);
+        Root<Post> countRoot = count.from(Post.class);
+        count.select(cb.count(countRoot)).where(hostedPredicate(cb, countRoot, authorId, now));
+        long total = em.createQuery(count).getSingleResult();
+        if (total == 0) {
+            return new Result(List.of(), 0);
+        }
+
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        query.select(root).where(hostedPredicate(cb, root, authorId, now))
+                .orderBy(cb.desc(root.get("startAt")), cb.desc(root.get("id")));
+        List<Post> content = em.createQuery(query).setFirstResult(page * size).setMaxResults(size).getResultList();
+        return new Result(content, total);
+    }
+
+    private static Predicate hostedPredicate(CriteriaBuilder cb, Root<Post> root, long authorId, Instant now) {
+        return cb.and(cb.equal(root.get("authorId"), authorId), statusPredicate(cb, root, PostStatusFilter.ALL, now));
+    }
+
     private static Predicate[] predicates(CriteriaBuilder cb, Root<Post> root, PostSearchCriteria c, Instant now) {
         List<Predicate> where = new ArrayList<>();
-        where.add(statusPredicate(cb, root, c, now));
+        where.add(statusPredicate(cb, root, c.status(), now));
 
         if (c.q() != null && !c.q().isBlank()) {
             where.add(queryPredicate(cb, root, c.q().strip()));
@@ -111,7 +153,7 @@ public class PostSearchRepository {
     }
 
     /** 서버 시간 기준의 상태로 거른다 (Post#effectiveState와 같은 판단). */
-    private static Predicate statusPredicate(CriteriaBuilder cb, Root<Post> root, PostSearchCriteria c, Instant now) {
+    private static Predicate statusPredicate(CriteriaBuilder cb, Root<Post> root, PostStatusFilter filter, Instant now) {
         var status = root.<PostStatus>get("status");
         var deadline = root.<Instant>get("deadlineAt");
         var end = root.<Instant>get("endAt");
@@ -126,7 +168,7 @@ public class PostSearchRepository {
                 cb.and(status.in(PostStatus.OPEN, PostStatus.CLOSED), cb.lessThanOrEqualTo(end, now)));
         Predicate cancelled = cb.equal(status, PostStatus.CANCELLED);
 
-        return switch (c.status()) {
+        return switch (filter) {
             case OPEN -> open;
             case CLOSED -> closed;
             case ENDED -> ended;
