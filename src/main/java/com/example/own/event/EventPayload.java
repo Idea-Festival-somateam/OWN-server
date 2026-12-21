@@ -1,0 +1,80 @@
+package com.example.own.event;
+
+/**
+ * 이벤트별 payload. 필드 이름은 contracts/api/07-server-to-server.md 그대로다.
+ * 이벤트를 보내려면 이 중 하나를 만들어 {@link EventPublisher#publish}에 넘긴다.
+ */
+public sealed interface EventPayload {
+
+    EventType type();
+
+    record PostCreated(long postId, long authorId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.POST_CREATED;
+        }
+    }
+
+    record PostDeleted(long postId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.POST_DELETED;
+        }
+    }
+
+    record PostCancelled(long postId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.POST_CANCELLED;
+        }
+    }
+
+    record PostEnded(long postId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.POST_ENDED;
+        }
+    }
+
+    record ParticipationConfirmed(long postId, long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.PARTICIPATION_CONFIRMED;
+        }
+    }
+
+    /** reason은 USER_CANCELLED 또는 WITHDRAWN */
+    record ParticipationCancelled(long postId, long userId, CancelReason reason) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.PARTICIPATION_CANCELLED;
+        }
+    }
+
+    record UserBlocked(long blockerId, long blockedId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.USER_BLOCKED;
+        }
+    }
+
+    record UserUnblocked(long blockerId, long blockedId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.USER_UNBLOCKED;
+        }
+    }
+
+    /** MVP 이후 */
+    record UserWithdrawn(long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.USER_WITHDRAWN;
+        }
+    }
+
+    enum CancelReason {
+        USER_CANCELLED,
+        WITHDRAWN
+    }
+}
