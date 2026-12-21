@@ -11,7 +11,6 @@ import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.User;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 /** PostDetail (contracts/api/00-common.md 공통 객체, 03-posts.md). 시각은 +09:00으로 준다. */
@@ -54,20 +53,15 @@ public record PostDetailResponse(
     /**
      * 상세 응답. 보는 사람에 따라 달라지는 myParticipation과 joinable은 {@code PostDetailAssembler}가 계산해서 넘긴다.
      *
-     * @param participants 작성자를 뺀 확정 참가자. 응답의 참가자 목록에는 작성자가 맨 앞에 들어간다
+     * @param participants 작성자가 맨 앞이고 그 뒤에 확정 참가자가 신청한 순서대로 온다
      * @param myParticipation 로그인하지 않았으면 null
      *
      * chatRoomId는 채팅 테이블을 Nest만 써서 Spring이 알 수 없으므로 항상 null이다 (Spring이 방 ID를 전달받는 방법은 계약에 없다).
      */
-    public static PostDetailResponse of(Post post, User author, List<User> participants, String myParticipation,
+    public static PostDetailResponse of(Post post, User author, List<Participant> participants, String myParticipation,
                                         Joinable joinable, Instant now) {
         List<String> imageUrls = post.getImageUrls();
         PostState state = post.effectiveState(now);
-        List<Participant> everyone = new ArrayList<>();
-        everyone.add(new Participant(author.getId(), author.getNickname(), author.getProfileImageUrl(), true));
-        for (User user : participants) {
-            everyone.add(new Participant(user.getId(), user.getNickname(), user.getProfileImageUrl(), false));
-        }
         return new PostDetailResponse(
                 post.getId(),
                 post.getTitle(),
@@ -88,7 +82,7 @@ public record PostDetailResponse(
                 new Author(author.getId(), author.getNickname(), author.getProfileImageUrl()),
                 post.getDescription(),
                 imageUrls,
-                everyone,
+                participants,
                 myParticipation,
                 joinable,
                 null,

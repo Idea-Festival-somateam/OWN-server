@@ -44,7 +44,7 @@ public class PostDetailAssembler {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         List<Participation> confirmed =
                 participations.findByPostIdAndStatusOrderByIdAsc(post.getId(), ParticipationStatus.CONFIRMED);
-        List<User> participants = participantUsers(confirmed);
+        List<PostDetailResponse.Participant> participants = participantList(author, confirmed);
 
         String myParticipation = null;
         PostDetailResponse.Joinable joinable;
@@ -61,17 +61,30 @@ public class PostDetailAssembler {
         return PostDetailResponse.of(post, author, participants, myParticipation, joinable, now);
     }
 
-    private List<User> participantUsers(List<Participation> confirmed) {
+    /** 작성자가 맨 앞이고 확정 참가자가 신청한 순서대로 온다. 작성자와 확정 참가자의 최소 정보만 담는다 (FR-JOIN-06). */
+    public List<PostDetailResponse.Participant> participants(Post post) {
+        User author = users.findById(post.getAuthorId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        return participantList(author,
+                participations.findByPostIdAndStatusOrderByIdAsc(post.getId(), ParticipationStatus.CONFIRMED));
+    }
+
+    private List<PostDetailResponse.Participant> participantList(User author, List<Participation> confirmed) {
         Map<Long, User> byId = users.findAllById(confirmed.stream().map(Participation::getUserId).toList()).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
-        List<User> ordered = new ArrayList<>();
+        List<PostDetailResponse.Participant> everyone = new ArrayList<>();
+        everyone.add(toParticipant(author, true));
         for (Participation p : confirmed) {
             User user = byId.get(p.getUserId());
             if (user != null) {
-                ordered.add(user);
+                everyone.add(toParticipant(user, false));
             }
         }
-        return ordered;
+        return everyone;
+    }
+
+    private static PostDetailResponse.Participant toParticipant(User user, boolean isAuthor) {
+        return new PostDetailResponse.Participant(user.getId(), user.getNickname(), user.getProfileImageUrl(), isAuthor);
     }
 
     private String myParticipation(Post post, User viewer, boolean isConfirmed) {
