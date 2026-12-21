@@ -52,6 +52,14 @@ public final class PostPolicy {
         }
     }
 
+    /** 정원 변경은 2~50이면서 현재 확정 인원 이상이어야 한다 (BR-01, BR-06). */
+    public static void validateCapacityChange(int capacity, int confirmedCount) {
+        validateCapacity(capacity);
+        if (capacity < confirmedCount) {
+            throw new BusinessException(ErrorCode.CAPACITY_BELOW_CONFIRMED);
+        }
+    }
+
     /** 수준 범위와 나이 범위는 최소가 최대보다 클 수 없다. 한쪽만 있어도 된다 (BR-02). */
     public static void validateConditions(PostConditions conditions) {
         if (conditions.levelMin() != null && conditions.levelMax() != null

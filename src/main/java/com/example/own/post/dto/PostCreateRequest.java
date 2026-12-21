@@ -33,7 +33,7 @@ public record PostCreateRequest(
     /** 값이 null이면 그 조건은 없다. */
     public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax) {
 
-        PostConditions toDomain() {
+        public PostConditions toDomain() {
             return new PostConditions(levelMin, levelMax, gender, ageMin, ageMax);
         }
     }
