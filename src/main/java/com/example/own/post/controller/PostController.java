@@ -147,6 +147,14 @@ public class PostController {
         return listService.popular(size);
     }
 
+    /** 홈의 팔로잉 모집글. 회원만. 내가 팔로우한 사람들의 모집 중인 글을 최신순으로 준다. 없으면 빈 배열이다. */
+    @GetMapping("/v1/posts/following")
+    public PageResponse<PostSummaryResponse> following(@CurrentUser Long userId,
+                                                       @RequestParam(defaultValue = "0") int page,
+                                                       @RequestParam(defaultValue = "" + PostListService.DEFAULT_SIZE) int size) {
+        return listService.following(userId, page, size);
+    }
+
     /** 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다. */
     @GetMapping("/v1/users/{userId}/hosted-posts")
     public PageResponse<PostSummaryResponse> hostedPosts(@PathVariable long userId,

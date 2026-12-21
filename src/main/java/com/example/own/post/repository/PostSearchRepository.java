@@ -1,5 +1,6 @@
 package com.example.own.post.repository;
 
+import com.example.own.follow.domain.Follow;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostSearchCriteria;
@@ -16,6 +17,7 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -145,10 +147,50 @@ public class PostSearchRepository {
         return new Result(content, total);
     }
 
+    /**
+     * 내가 팔로우한 사람들의 모집 중인 글 (FR-HOME-03, BR-27). 서버 시간 기준으로 모집 중인 글만, 최신순(작성 시간이 늦은 순)이다.
+     * 차단하면 서로의 팔로우가 끊기지만(BR-25), 끊다가 실패해 팔로우가 남아도 차단 관계인 사람의 글이 나오지 않게
+     * excludedAuthorIds(보는 사람과 차단 관계인 사람)를 처음부터 뺀다.
+     */
+    public Result following(long followerId, Collection<Long> excludedAuthorIds, int page, int size, Instant now) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+
+        CriteriaQuery<Long> count = cb.createQuery(Long.class);
+        Root<Post> countRoot = count.from(Post.class);
+        count.select(cb.count(countRoot)).where(followingPredicate(cb, count, countRoot, followerId, excludedAuthorIds, now));
+        long total = em.createQuery(count).getSingleResult();
+        if (total == 0) {
+            return new Result(List.of(), 0);
+        }
+
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        query.select(root).where(followingPredicate(cb, query, root, followerId, excludedAuthorIds, now))
+                .orderBy(orders(cb, root, PostSort.LATEST));
+        List<Post> content = em.createQuery(query).setFirstResult(page * size).setMaxResults(size).getResultList();
+        return new Result(content, total);
+    }
+
     private static Predicate minePredicate(CriteriaBuilder cb, Root<Post> root, long authorId, PostStatusFilter status,
                                            Instant now) {
         Predicate mine = cb.equal(root.get("authorId"), authorId);
         return status == null ? mine : cb.and(mine, statusPredicate(cb, root, status, now));
+    }
+
+    /** 작성자가 followerId가 팔로우한 사람이고(차단 관계인 사람 빼고), 서버 시간 기준으로 모집 중이다. */
+    private static Predicate followingPredicate(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Post> root,
+                                                long followerId, Collection<Long> excludedAuthorIds, Instant now) {
+        Subquery<Long> followees = query.subquery(Long.class);
+        Root<Follow> follow = followees.from(Follow.class);
+        followees.select(follow.get("followee").<Long>get("id"))
+                .where(cb.equal(follow.get("follower").get("id"), followerId));
+        List<Predicate> where = new ArrayList<>();
+        where.add(root.get("authorId").in(followees));
+        if (!excludedAuthorIds.isEmpty()) {
+            where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
+        }
+        where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        return cb.and(where.toArray(Predicate[]::new));
     }
 
     private static Predicate hostedPredicate(CriteriaBuilder cb, Root<Post> root, long authorId, Instant now) {
