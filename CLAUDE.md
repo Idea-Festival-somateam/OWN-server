@@ -22,6 +22,7 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 - `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
 - 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.
 - 시각은 엔티티에서 `Instant`로 두고 DB에는 UTC로 저장한다. 응답에는 `ClockConfig.toSeoul`로 바꿔 넣는다 (+09:00).
+- DB 구조: `db/schema.sql`(빈 DB용 전체 구조), `db/changes/`(이미 쓰는 DB에 실행할 변경 SQL, 날짜 이름). 운영은 `ddl-auto=validate`라 엔티티를 바꾸면 둘 다 고친다. `SchemaFileTest`가 schema.sql을 엔티티와 비교하고, 다르면 `build/generated-schema.sql`을 보고 옮긴다.
 
 ## 꼭 지킬 것
 
