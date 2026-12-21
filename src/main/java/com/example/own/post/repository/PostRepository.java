@@ -3,6 +3,7 @@ package com.example.own.post.repository;
 import com.example.own.post.domain.Post;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -33,4 +34,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             order by p.id
             """)
     List<Long> findDueIds(@Param("now") Instant now, Pageable pageable);
+
+    /** 모집글들의 첫 번째 사진 (목록의 thumbnailUrl). 사진이 없는 글은 나오지 않는다. 결과는 [글 번호, 사진 주소]다. */
+    @Query("select p.id, img from Post p join p.imageUrls img where p.id in :ids and index(img) = 0")
+    List<Object[]> findThumbnails(@Param("ids") Collection<Long> ids);
 }

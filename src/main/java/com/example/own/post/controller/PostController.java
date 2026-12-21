@@ -2,7 +2,20 @@ package com.example.own.post.controller;
 
 import com.example.own.global.security.CurrentUser;
 import com.example.own.post.dto.PostCreateRequest;
+import com.example.own.global.page.PageResponse;
+import com.example.own.post.domain.PostSearchCriteria;
+import com.example.own.post.domain.PostSort;
+import com.example.own.post.domain.PostStatusFilter;
+import com.example.own.post.domain.TimeSlot;
 import com.example.own.post.dto.PostCancelRequest;
+import com.example.own.post.dto.PostSummaryResponse;
+import com.example.own.post.service.PostListService;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Region;
+import com.example.own.user.domain.Sport;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
@@ -33,15 +46,17 @@ public class PostController {
     private final PostEditService editService;
     private final PostScheduleService scheduleService;
     private final PostRemoveService removeService;
+    private final PostListService listService;
 
     public PostController(PostCreateService createService, PostQueryService queryService,
                           PostEditService editService, PostScheduleService scheduleService,
-                          PostRemoveService removeService) {
+                          PostRemoveService removeService, PostListService listService) {
         this.createService = createService;
         this.queryService = queryService;
         this.editService = editService;
         this.scheduleService = scheduleService;
         this.removeService = removeService;
+        this.listService = listService;
     }
 
     /** 모집글 작성. 회원만 쓸 수 있다. 작성자는 토큰의 사용자다. */
@@ -89,5 +104,25 @@ public class PostController {
     @GetMapping("/v1/posts/{postId}/participants")
     public List<PostDetailResponse.Participant> participants(@PathVariable long postId) {
         return queryService.participants(postId);
+    }
+
+    /**
+     * 모집글 목록·검색. 로그인 없이 볼 수 있다. 쉼표로 구분한 여러 값(region, sport, timeSlot)을 받는다.
+     * 기본은 모집 중인 글을 최신순으로 20개씩이다.
+     */
+    @GetMapping("/v1/posts")
+    public PageResponse<PostSummaryResponse> list(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) List<Region> region,
+            @RequestParam(required = false) List<Sport> sport,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) List<TimeSlot> timeSlot,
+            @RequestParam(required = false) Level level,
+            @RequestParam(defaultValue = "OPEN") PostStatusFilter status,
+            @RequestParam(defaultValue = "LATEST") PostSort sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "" + PostListService.DEFAULT_SIZE) int size) {
+        return listService.list(new PostSearchCriteria(q, region, sport, dateFrom, dateTo, timeSlot, level, status, sort, page, size));
     }
 }

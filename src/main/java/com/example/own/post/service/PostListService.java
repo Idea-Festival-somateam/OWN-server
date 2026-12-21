@@ -1,0 +1,58 @@
+package com.example.own.post.service;
+
+import com.example.own.global.error.BusinessException;
+import com.example.own.global.error.ErrorCode;
+import com.example.own.global.error.ErrorResponse.Detail;
+import com.example.own.global.page.PageResponse;
+import com.example.own.post.domain.PostSearchCriteria;
+import com.example.own.post.dto.PostSummaryResponse;
+import com.example.own.post.repository.PostSearchRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 모집글 목록·검색 (FR-POST-01~05). TODO 차단 관계인 사람의 글 빼기 (BR-25, 차단 관계 확인 메서드(#26)가 생기면 연결한다) */
+@Service
+public class PostListService {
+
+    public static final int DEFAULT_SIZE = 20;
+    public static final int MAX_SIZE = 50;
+
+    private final PostSearchRepository search;
+    private final PostSummaryAssembler assembler;
+    private final Clock clock;
+
+    PostListService(PostSearchRepository search, PostSummaryAssembler assembler, Clock clock) {
+        this.search = search;
+        this.assembler = assembler;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PostSummaryResponse> list(PostSearchCriteria criteria) {
+        validate(criteria);
+        Instant now = clock.instant();
+        PostSearchRepository.Result result = search.search(criteria, now);
+        List<PostSummaryResponse> content = assembler.summaries(result.content(), now);
+        return PageResponse.of(content, criteria.page(), criteria.size(), result.total());
+    }
+
+    /** 페이지 번호는 0 이상, 크기는 1~50 (PRD 13장). 날짜 범위는 시작이 끝보다 늦을 수 없다. */
+    private static void validate(PostSearchCriteria c) {
+        if (c.page() < 0) {
+            throw invalid("page");
+        }
+        if (c.size() < 1 || c.size() > MAX_SIZE) {
+            throw invalid("size");
+        }
+        if (c.dateFrom() != null && c.dateTo() != null && c.dateFrom().isAfter(c.dateTo())) {
+            throw invalid("dateFrom");
+        }
+    }
+
+    private static BusinessException invalid(String field) {
+        return new BusinessException(ErrorCode.INVALID_REQUEST, List.of(new Detail(field, "INVALID")));
+    }
+}

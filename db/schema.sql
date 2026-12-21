@@ -59,6 +59,7 @@
         capacity integer not null,
         confirmed_count integer not null,
         deadline_custom bit not null,
+        start_hour integer not null,
         author_id bigint not null,
         created_at datetime(6) not null,
         deadline_at datetime(6) not null,
@@ -154,6 +155,18 @@
 
     alter table participations 
        add constraint uk_participations_post_confirmed_user unique (post_id, confirmed_user_id);
+
+    create index idx_posts_status_start 
+       on posts (status, start_at);
+
+    create index idx_posts_status_created 
+       on posts (status, created_at);
+
+    create index idx_posts_status_deadline 
+       on posts (status, deadline_at);
+
+    create index idx_posts_author_start 
+       on posts (author_id, start_at);
 
     alter table terms_agreements 
        add constraint uk_terms_agreements_user_terms_version unique (user_id, terms_code, version);
