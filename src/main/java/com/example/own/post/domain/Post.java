@@ -195,6 +195,55 @@ public class Post {
         }
     }
 
+    /** 일정 변경으로 바뀔 마감 시간. 작성자가 비우면(null) 시작 시간이다 (BR-04). */
+    public static Instant effectiveDeadline(Instant startAt, Instant deadlineAt) {
+        return deadlineAt != null ? deadlineAt : startAt;
+    }
+
+    /**
+     * 작성자에게 재모집 여부를 물어야 하는 일정 변경인가 (BR-05).
+     * 마감 때문에 닫힌 글(모집 완료(마감))의 마감 시간이 다시 미래가 되고 자리가 남는 경우다.
+     */
+    public boolean needsReopenDecision(Instant newDeadlineAt, Instant now) {
+        return status == PostStatus.CLOSED && closedReason == ClosedReason.DEADLINE
+                && now.isBefore(newDeadlineAt) && confirmedCount < capacity;
+    }
+
+    /**
+     * 일정과 장소를 바꾸고 PRD 6장 전이표대로 상태를 맞춘다. 규칙 검증은 호출하는 쪽이 {@link PostPolicy}로 먼저 끝낸다.
+     * <ul>
+     *   <li>모집 중이고 새 마감 시간이 이미 지났으면 모집 완료(마감)</li>
+     *   <li>모집 완료(마감)이고 마감이 다시 미래가 되고 자리가 남으면, 작성자가 재모집을 고른 경우에만 모집 중</li>
+     * </ul>
+     * 그 밖의 상태는 일정만 바뀐다 (전이표에 없는 전이는 만들지 않는다).
+     *
+     * @param deadlineAt 작성자가 정한 마감 시간. 비우면(null) 시작 시간에 마감된다
+     * @param reopen     재모집 여부. {@link #needsReopenDecision}이 참일 때만 쓴다
+     * @return 모집 중으로 다시 열렸으면 true
+     */
+    public boolean changeSchedule(Instant startAt, Instant endAt, Instant deadlineAt, Region region, String place,
+                                  Boolean reopen, Instant now) {
+        boolean decide = needsReopenDecision(effectiveDeadline(startAt, deadlineAt), now);
+        this.startAt = startAt;
+        this.endAt = endAt;
+        this.deadlineCustom = deadlineAt != null;
+        this.deadlineAt = effectiveDeadline(startAt, deadlineAt);
+        this.region = region;
+        this.place = place;
+
+        if (status == PostStatus.OPEN && !now.isBefore(this.deadlineAt)) {
+            status = PostStatus.CLOSED;
+            closedReason = ClosedReason.DEADLINE;
+            return false;
+        }
+        if (decide && Boolean.TRUE.equals(reopen)) {
+            status = PostStatus.OPEN;
+            closedReason = null;
+            return true;
+        }
+        return false;
+    }
+
     public Long getId() {
         return id;
     }
