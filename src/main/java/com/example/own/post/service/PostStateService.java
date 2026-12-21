@@ -38,7 +38,7 @@ public class PostStateService {
                     changed++;
                 }
             } catch (RuntimeException e) {
-                // 한 글의 실패가 나머지를 막지 않는다. 롤백됐으니 다음 주기에 다시 시도된다
+                // 한 글의 실패가 나머지를 막지 않는다. 그 글은 롤백되어 다음 주기에 다시 시도된다. 종료 이벤트는 같은 트랜잭션에서 Outbox에 저장되므로 Redis 장애로는 사라지지 않는다
                 log.error("모집글 자동 마감·종료 실패 postId={}", postId, e);
             }
         }
