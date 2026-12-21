@@ -26,6 +26,10 @@ public class AiRecommendationService {
     static final String NO_CANDIDATES_REPLY =
             "지금은 참가할 수 있는 모집 중인 모임이 없어요. 나중에 다시 물어보거나 직접 모집글을 올려 보세요.";
 
+    /** Claude가 고른 글이 모두 후보 밖이어서 버렸을 때의 안내. Claude의 reply는 없는 글을 말할 수 있어 쓰지 않는다 */
+    static final String NO_VALID_PICK_REPLY =
+            "조건에 꼭 맞는 모임을 찾지 못했어요. 종목, 지역, 시간을 바꿔서 다시 물어봐 주세요.";
+
     private final AiCandidateFinder finder;
     private final AiRecommender recommender;
 
@@ -49,12 +53,16 @@ public class AiRecommendationService {
         }
 
         AiRecommender.Selection selection = recommender.choose(message, candidates);
+        // 안내 문장이 비었거나 형식이 깨진 응답은 쓸 수 없다 (FR-AI-03). 조건 추천으로 대신하지 않는다
+        if (selection == null || selection.reply() == null || selection.reply().isBlank() || selection.picks() == null) {
+            throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
+        }
 
         // Claude가 고른 글은 후보 안에 있는 것만 받는다 (이중으로 고른 글은 한 번만)
         Set<Long> candidateIds = candidates.stream().map(AiRecommender.Candidate::postId).collect(Collectors.toSet());
         Map<Long, String> reasons = new LinkedHashMap<>();
         for (AiRecommender.Pick pick : selection.picks()) {
-            if (candidateIds.contains(pick.postId())) {
+            if (pick != null && candidateIds.contains(pick.postId()) && pick.reason() != null && !pick.reason().isBlank()) {
                 reasons.putIfAbsent(pick.postId(), pick.reason());
             }
         }
@@ -66,6 +74,9 @@ public class AiRecommendationService {
                 .filter(entry -> summaries.containsKey(entry.getKey()))
                 .map(entry -> new AiRecommendationResponse.Item(summaries.get(entry.getKey()), entry.getValue()))
                 .toList();
+        if (items.isEmpty() && !selection.picks().isEmpty()) {
+            return new AiRecommendationResponse(NO_VALID_PICK_REPLY, List.of());
+        }
         return new AiRecommendationResponse(selection.reply(), items);
     }
 }
