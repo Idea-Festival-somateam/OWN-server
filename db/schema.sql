@@ -163,6 +163,9 @@
     create index idx_notifications_user_id_id 
        on notifications (user_id, id);
 
+    create index idx_notifications_user_read 
+       on notifications (user_id, is_read);
+
     create index idx_outbox_status_next 
        on outbox_event (status, next_attempt_at);
 
