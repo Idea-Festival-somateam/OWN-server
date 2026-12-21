@@ -5,10 +5,13 @@ import com.example.own.user.dto.MeResponse;
 import com.example.own.user.dto.ProfileImageResponse;
 import com.example.own.user.dto.UpdatePreferencesRequest;
 import com.example.own.user.dto.UpdateProfileRequest;
+import com.example.own.user.dto.UpdateVisibilityRequest;
+import com.example.own.user.dto.VisibilityResponse;
 import com.example.own.user.service.MeService;
 import com.example.own.user.service.PreferencesService;
 import com.example.own.user.service.ProfileImageService;
 import com.example.own.user.service.ProfileService;
+import com.example.own.user.service.VisibilityService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,13 +30,15 @@ public class MeController {
     private final ProfileService profileService;
     private final ProfileImageService profileImageService;
     private final PreferencesService preferencesService;
+    private final VisibilityService visibilityService;
 
     public MeController(MeService meService, ProfileService profileService, ProfileImageService profileImageService,
-                        PreferencesService preferencesService) {
+                        PreferencesService preferencesService, VisibilityService visibilityService) {
         this.meService = meService;
         this.profileService = profileService;
         this.profileImageService = profileImageService;
         this.preferencesService = preferencesService;
+        this.visibilityService = visibilityService;
     }
 
     @GetMapping("/v1/me")
@@ -51,6 +56,12 @@ public class MeController {
     public MeResponse updatePreferences(@CurrentUser Long userId,
                                         @Valid @RequestBody UpdatePreferencesRequest request) {
         return preferencesService.updatePreferences(userId, request);
+    }
+
+    /** 보낸 필드만 바뀐다 */
+    @PatchMapping("/v1/me/visibility")
+    public VisibilityResponse updateVisibility(@CurrentUser Long userId, @RequestBody UpdateVisibilityRequest request) {
+        return visibilityService.updateVisibility(userId, request);
     }
 
     /** multipart/form-data, 파일 필드 이름은 file */
