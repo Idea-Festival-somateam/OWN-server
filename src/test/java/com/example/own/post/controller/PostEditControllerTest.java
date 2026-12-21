@@ -402,4 +402,17 @@ class PostEditControllerTest {
 
         assertThat(reload().getAuthorId()).isEqualTo(authorId);
     }
+
+    @Test
+    void 마감_시간이_지났는데_자동_마감_전인_글의_정원을_확정_인원으로_줄이면_닫힌_사유는_마감이다() throws Exception {
+        sql("update posts set confirmed_count = 3, deadline_at = ? where id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(60)), postId);
+
+        edit("{\"capacity\": 3}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closedReason").value("DEADLINE"));
+
+        assertThat(reload().getClosedReason()).isEqualTo(ClosedReason.DEADLINE);
+    }
 }

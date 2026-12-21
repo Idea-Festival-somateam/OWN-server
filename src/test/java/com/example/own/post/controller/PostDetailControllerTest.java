@@ -1,5 +1,6 @@
 package com.example.own.post.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -173,7 +174,9 @@ class PostDetailControllerTest {
         long id = savePost(Instant.now().minusSeconds(60));
 
         detail(id, otherId)
-                .andExpect(jsonPath("$.status").value("OPEN"))
+                // 저장된 상태는 아직 OPEN이지만 응답은 서버 시간 기준으로 마감된 것으로 보인다 (FR-STATE-03)
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closedReason").value("DEADLINE"))
                 .andExpect(jsonPath("$.deadlineCustom").value(true))
                 .andExpect(jsonPath("$.joinable.available").value(false))
                 .andExpect(jsonPath("$.joinable.reason").value("DEADLINE_PASSED"));
@@ -219,5 +222,73 @@ class PostDetailControllerTest {
                 .andExpect(jsonPath("$.author.passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.participants[0].email").doesNotExist())
                 .andExpect(jsonPath("$.participants[0].birthDate").doesNotExist());
+    }
+
+    // --- 서버 시간으로 다시 판단 (FR-STATE-03, FR-STATE-04) ---
+
+    private void setTimes(long id, Duration start, Duration end, Duration deadline) {
+        em.flush();
+        jdbc.update("update posts set start_at = ?, end_at = ?, deadline_at = ? where id = ?",
+                java.sql.Timestamp.from(Instant.now().plus(start)), java.sql.Timestamp.from(Instant.now().plus(end)),
+                java.sql.Timestamp.from(Instant.now().plus(deadline)), id);
+        em.clear();
+    }
+
+    private String storedStatus(long id) {
+        em.flush();
+        return jdbc.queryForObject("select status from posts where id = ?", String.class, id);
+    }
+
+    @Test
+    void 종료_시간이_지났는데_자동_종료_전이면_ENDED로_보이고_닫힌_사유는_없다() throws Exception {
+        setTimes(postId, Duration.ofHours(-3), Duration.ofMinutes(-1), Duration.ofHours(-3));
+
+        detail(postId, otherId)
+                .andExpect(jsonPath("$.status").value("ENDED"))
+                .andExpect(jsonPath("$.closedReason").doesNotExist())
+                .andExpect(jsonPath("$.joinable.available").value(false))
+                .andExpect(jsonPath("$.joinable.reason").value("POST_NOT_OPEN"));
+    }
+
+    @Test
+    void 모집_완료인_글도_종료_시간이_지나면_ENDED로_보인다() throws Exception {
+        setTimes(postId, Duration.ofHours(-3), Duration.ofMinutes(-1), Duration.ofHours(-3));
+        setStatus(postId, "CLOSED", "DEADLINE");
+
+        detail(postId, null)
+                .andExpect(jsonPath("$.status").value("ENDED"))
+                .andExpect(jsonPath("$.closedReason").doesNotExist());
+    }
+
+    @Test
+    void 정원으로_닫힌_글은_마감_시간이_지나도_모집_완료_정원으로_보인다() throws Exception {
+        setTimes(postId, Duration.ofHours(5), Duration.ofHours(7), Duration.ofMinutes(-1));
+        setStatus(postId, "CLOSED", "CAPACITY");
+
+        detail(postId, null)
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closedReason").value("CAPACITY"));
+    }
+
+    @Test
+    void 모집_취소된_글은_종료_시간이_지나도_CANCELLED로_보인다() throws Exception {
+        setTimes(postId, Duration.ofHours(-3), Duration.ofMinutes(-1), Duration.ofHours(-3));
+        setStatus(postId, "CANCELLED", null);
+
+        detail(postId, null).andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void 조회는_저장된_상태를_바꾸지_않는다() throws Exception {
+        setTimes(postId, Duration.ofHours(-3), Duration.ofMinutes(-1), Duration.ofHours(-3));
+
+        detail(postId, null).andExpect(jsonPath("$.status").value("ENDED"));
+
+        assertThat(storedStatus(postId)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void 마감_시간_전의_모집_중인_글은_그대로_OPEN으로_보인다() throws Exception {
+        detail(postId, null).andExpect(jsonPath("$.status").value("OPEN"));
     }
 }

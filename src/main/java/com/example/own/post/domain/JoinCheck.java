@@ -19,7 +19,8 @@ public final class JoinCheck {
      * @return 신청할 수 없는 이유(참가 신청 에러 코드). 신청할 수 있으면 비어 있다
      */
     public static Optional<ErrorCode> blockedBy(Post post, Long viewerId, Instant now) {
-        if (post.getStatus() != PostStatus.OPEN) {
+        // 종료 시간이 지났으면 자동 종료 전이라도 신청할 수 없다 (BR-08)
+        if (post.getStatus() != PostStatus.OPEN || post.isEnded(now)) {
             return Optional.of(ErrorCode.POST_NOT_OPEN);
         }
         if (!now.isBefore(post.getDeadlineAt())) {
