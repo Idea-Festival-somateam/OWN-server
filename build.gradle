@@ -29,6 +29,8 @@ dependencies {
     // 프로필·모집글 사진을 S3에 저장한다 (global.storage)
     implementation platform('software.amazon.awssdk:bom:2.61.4')
     implementation 'software.amazon.awssdk:s3'
+    // AI 챗봇 추천이 Claude를 부른다 (ai)
+    implementation 'com.anthropic:anthropic-java:3.24.0'
     runtimeOnly 'com.mysql:mysql-connector-j'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
