@@ -82,6 +82,9 @@
     create index idx_follows_followee_id_id 
        on follows (followee_id, id);
 
+    create index idx_follows_follower_id_id 
+       on follows (follower_id, id);
+
     alter table follows 
        add constraint uk_follows_follower_followee unique (follower_id, followee_id);
 

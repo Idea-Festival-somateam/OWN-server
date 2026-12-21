@@ -22,8 +22,12 @@ import java.time.Instant;
 @Table(name = "follows",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_follows_follower_followee", columnNames = {"follower_id", "followee_id"}),
-        // 팔로워 수와 팔로워 목록(최근 순)은 followee 쪽으로 읽는다. 팔로잉 쪽은 유니크 제약의 인덱스를 쓴다
-        indexes = @Index(name = "idx_follows_followee_id_id", columnList = "followee_id, id"))
+        // 팔로워 수와 팔로워 목록(최근 순)은 followee 쪽, 팔로잉 목록(최근 순)은 follower 쪽 인덱스로 읽는다.
+        // 유니크 제약의 인덱스 (follower_id, followee_id)는 id 순 정렬을 받쳐 주지 못한다
+        indexes = {
+                @Index(name = "idx_follows_followee_id_id", columnList = "followee_id, id"),
+                @Index(name = "idx_follows_follower_id_id", columnList = "follower_id, id")
+        })
 public class Follow {
 
     @Id
@@ -52,6 +56,16 @@ public class Follow {
 
     public Long getId() {
         return id;
+    }
+
+    /** 팔로우한 사람. 지연 로딩이라 트랜잭션 안에서 읽거나 join fetch로 가져온다 */
+    public User getFollower() {
+        return follower;
+    }
+
+    /** 팔로우된 사람. 지연 로딩이라 트랜잭션 안에서 읽거나 join fetch로 가져온다 */
+    public User getFollowee() {
+        return followee;
     }
 
     public Instant getFollowedAt() {

@@ -133,11 +133,66 @@ class UserProfileControllerTest {
     }
 
     @Test
-    void 로그인하고_봐도_같고_isFollowing은_아직_false다() throws Exception {
+    void 팔로워_수와_팔로잉_수를_준다_PRD_BR_27() throws Exception {
+        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        follow(a, targetId);
+        follow(b, targetId);
+        follow(targetId, a);
+        follow(a, b); // 다른 사람끼리의 팔로우는 세지 않는다
+
+        profile(targetId, null)
+                .andExpect(jsonPath("$.followerCount").value(2))
+                .andExpect(jsonPath("$.followingCount").value(1));
+    }
+
+    @Test
+    void 보는_사람과_차단_관계인_사람의_팔로우도_수에_들어간다() throws Exception {
+        // 목록에서는 빠지지만 수는 줄이지 않는다 (2026-12-21 결정)
+        long blocked = UserRows.insert(jdbc, "blocked@example.com", "차단함");
+        follow(blocked, targetId);
+        follow(targetId, blocked);
+        jdbc.update("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')",
+                viewerId, blocked);
+
+        profile(targetId, viewerId)
+                .andExpect(jsonPath("$.followerCount").value(1))
+                .andExpect(jsonPath("$.followingCount").value(1));
+    }
+
+    @Test
+    void 내가_팔로우_중이면_isFollowing은_true다() throws Exception {
+        follow(viewerId, targetId);
+
         profile(targetId, viewerId)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.userId").value(targetId))
-                .andExpect(jsonPath("$.isFollowing").value(false));
+                .andExpect(jsonPath("$.isFollowing").value(true))
+                .andExpect(jsonPath("$.followerCount").value(1));
+    }
+
+    @Test
+    void 상대만_나를_팔로우하면_isFollowing은_false다() throws Exception {
+        follow(targetId, viewerId);
+
+        profile(targetId, viewerId)
+                .andExpect(jsonPath("$.isFollowing").value(false))
+                .andExpect(jsonPath("$.followingCount").value(1));
+    }
+
+    @Test
+    void 로그인하지_않았으면_isFollowing은_false이고_수는_그대로다() throws Exception {
+        follow(viewerId, targetId);
+
+        profile(targetId, null)
+                .andExpect(jsonPath("$.isFollowing").value(false))
+                .andExpect(jsonPath("$.followerCount").value(1));
+    }
+
+    @Test
+    void 내_프로필이면_isFollowing은_false다() throws Exception {
+        follow(viewerId, targetId);
+
+        profile(targetId, targetId).andExpect(jsonPath("$.isFollowing").value(false));
     }
 
     @Test
@@ -169,6 +224,11 @@ class UserProfileControllerTest {
         mockMvc.perform(get("/v1/users/" + targetId).header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
+    }
+
+    private void follow(long follower, long followee) {
+        jdbc.update("insert into follows (follower_id, followee_id, followed_at) values (?, ?, '2026-12-21 00:00:00')",
+                follower, followee);
     }
 
     private ResultActions profile(long userId, Long viewer) throws Exception {

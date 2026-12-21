@@ -146,6 +146,23 @@ class MeControllerTest {
     }
 
     @Test
+    void 내_팔로워_수와_팔로잉_수를_준다_PRD_BR_27() throws Exception {
+        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long c = UserRows.insert(jdbc, "c@example.com", "씨");
+        follow(a, userId);
+        follow(b, userId);
+        follow(c, userId);
+        follow(userId, a);
+        follow(b, c); // 다른 사람끼리의 팔로우는 세지 않는다
+
+        me(userId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.followerCount").value(3))
+                .andExpect(jsonPath("$.followingCount").value(1));
+    }
+
+    @Test
     void 쿼리로_보낸_userId는_무시하고_토큰의_회원_정보를_준다() throws Exception {
         long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
 
@@ -171,6 +188,11 @@ class MeControllerTest {
     @Test
     void 토큰의_회원이_DB에_없으면_404_USER_NOT_FOUND() throws Exception {
         expectError(me(userId + 1000), 404, "USER_NOT_FOUND");
+    }
+
+    private void follow(long follower, long followee) {
+        jdbc.update("insert into follows (follower_id, followee_id, followed_at) values (?, ?, '2026-12-21 00:00:00')",
+                follower, followee);
     }
 
     private ResultActions me(long tokenUserId) throws Exception {
