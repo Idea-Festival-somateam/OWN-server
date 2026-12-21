@@ -1,0 +1,22 @@
+package com.example.own.notification.domain;
+
+/**
+ * 앱 내 알림 종류와 받는 사람 (contracts/api/05-mypage-notification.md, PRD BR-26).
+ * 채팅 메시지는 알림 목록에 쌓지 않는다 (FR-NOTI-03).
+ */
+public enum NotificationType {
+    /** 새 참가자가 확정됨 → 작성자. 필수 알림 */
+    PARTICIPATION_CONFIRMED,
+    /** 참가자가 취소함 → 작성자 */
+    PARTICIPATION_CANCELLED,
+    /** 정원이 다 차거나 마감 시간이 돼서 모집 완료 → 작성자 */
+    POST_CLOSED,
+    /** 일정 변경 → 확정 참가자. 필수 알림 */
+    SCHEDULE_CHANGED,
+    /** 모집 취소 → 확정 참가자 */
+    POST_CANCELLED,
+    /** 메시지 요청을 받음 → 받은 사람 (Nest가 내부 API로 만든다) */
+    MESSAGE_REQUEST_RECEIVED,
+    /** 보낸 메시지 요청이 수락됨 → 보낸 사람 (Nest가 내부 API로 만든다) */
+    MESSAGE_REQUEST_ACCEPTED
+}

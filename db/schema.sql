@@ -21,6 +21,19 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table notifications (
+        is_read bit not null,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        post_id bigint,
+        request_id bigint,
+        user_id bigint not null,
+        title varchar(50) not null,
+        body varchar(255) not null,
+        type enum ('MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','SCHEDULE_CHANGED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table outbox_event (
         attempts integer not null,
         created_at datetime(6) not null,
@@ -146,6 +159,9 @@
 
     alter table follows 
        add constraint uk_follows_follower_followee unique (follower_id, followee_id);
+
+    create index idx_notifications_user_id_id 
+       on notifications (user_id, id);
 
     create index idx_outbox_status_next 
        on outbox_event (status, next_attempt_at);
