@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** contracts/api/03-posts.md의 PATCH /v1/posts/{postId}, PRD BR-02, BR-06, 6장 전이표. */
-@SpringBootTest
+@SpringBootTest(properties = "own.s3.bucket=own-test")
 @Transactional
 class PostEditControllerTest {
 
@@ -67,13 +67,17 @@ class PostEditControllerTest {
         postId = savePost();
     }
 
+    private String img(int n) {
+        return "https://own-test.s3.ap-northeast-2.amazonaws.com/post/" + authorId + "_" + n + ".jpg";
+    }
+
     /** 정원 6, 확정 1, 조건(초급~중급, 여성, 20~29세), 사진 2장. 마감은 내일, 시작은 이틀 뒤. */
     private long savePost() {
         Instant start = Instant.now().plus(Duration.ofDays(2));
         Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), Instant.now().plus(Duration.ofDays(1)), 6,
                 new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, Gender.FEMALE, 20, 29),
-                List.of("https://a/1.jpg", "https://a/2.jpg"), "라켓 빌려드려요.", Instant.now());
+                List.of(img(1), img(2)), "라켓 빌려드려요.", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
         return id;
@@ -130,7 +134,7 @@ class PostEditControllerTest {
         assertThat(saved.getDescription()).isEqualTo("라켓 빌려드려요.");
         assertThat(saved.getCapacity()).isEqualTo(6);
         assertThat(saved.getConditions().levelMin()).isEqualTo(Level.BEGINNER);
-        assertThat(saved.getImageUrls()).containsExactly("https://a/1.jpg", "https://a/2.jpg");
+        assertThat(saved.getImageUrls()).containsExactly(img(1), img(2));
     }
 
     @Test
@@ -195,11 +199,11 @@ class PostEditControllerTest {
 
     @Test
     void 사진은_통째로_바뀌고_빈_배열이면_모두_없어진다() throws Exception {
-        edit("{\"imageUrls\": [\"https://a/9.jpg\"]}")
+        edit("{\"imageUrls\": [\"" + img(9) + "\"]}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imageUrls", hasSize(1)))
-                .andExpect(jsonPath("$.thumbnailUrl").value("https://a/9.jpg"));
-        assertThat(reload().getImageUrls()).containsExactly("https://a/9.jpg");
+                .andExpect(jsonPath("$.thumbnailUrl").value(img(9)));
+        assertThat(reload().getImageUrls()).containsExactly(img(9));
 
         edit("{\"imageUrls\": []}")
                 .andExpect(status().isOk())
@@ -210,10 +214,35 @@ class PostEditControllerTest {
 
     @Test
     void 사진이_4장이면_TOO_MANY_IMAGES이고_바뀌지_않는다() throws Exception {
-        assertRejected(edit("{\"imageUrls\": [\"https://a/1\",\"https://a/2\",\"https://a/3\",\"https://a/4\"]}"),
+        assertRejected(edit("{\"imageUrls\": [\"" + img(1) + "\",\"" + img(2) + "\",\"" + img(3) + "\",\"" + img(4) + "\"]}"),
                 400, "TOO_MANY_IMAGES");
 
         assertThat(reload().getImageUrls()).hasSize(2);
+    }
+
+    @Test
+    void 외부_주소나_다른_사람의_사진_주소는_INVALID_REQUEST이고_바뀌지_않는다() throws Exception {
+        assertRejected(edit("{\"imageUrls\": [\"https://tracker.example/p.gif\"]}"), 400, "INVALID_REQUEST");
+        String others = "https://own-test.s3.ap-northeast-2.amazonaws.com/post/" + otherId + "_1.jpg";
+        assertRejected(edit("{\"imageUrls\": [\"" + others + "\"]}"), 400, "INVALID_REQUEST");
+        assertThat(reload().getImageUrls()).containsExactly(img(1), img(2));
+    }
+
+    @Test
+    void 빈_문자열_사진이_많아도_오류_detail은_늘어나지_않는다() throws Exception {
+        String blanks = String.join(",", java.util.Collections.nCopies(5000, "\"\""));
+        edit("{\"imageUrls\": [" + blanks + "]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_IMAGES"))
+                .andExpect(jsonPath("$.details", hasSize(0)));
+    }
+
+    @Test
+    void 여러_줄_설명으로도_수정할_수_있다() throws Exception {
+        edit("{\"description\": \"라켓 빌려드려요.\\n주차 가능\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("라켓 빌려드려요.\n주차 가능"));
+        assertThat(reload().getDescription()).isEqualTo("라켓 빌려드려요.\n주차 가능");
     }
 
     @Test
