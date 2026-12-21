@@ -34,6 +34,10 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import com.example.own.post.dto.PostImageResponse;
+import com.example.own.post.service.PostImageService;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,16 +51,19 @@ public class PostController {
     private final PostScheduleService scheduleService;
     private final PostRemoveService removeService;
     private final PostListService listService;
+    private final PostImageService imageService;
 
     public PostController(PostCreateService createService, PostQueryService queryService,
                           PostEditService editService, PostScheduleService scheduleService,
-                          PostRemoveService removeService, PostListService listService) {
+                          PostRemoveService removeService, PostListService listService,
+                          PostImageService imageService) {
         this.createService = createService;
         this.queryService = queryService;
         this.editService = editService;
         this.scheduleService = scheduleService;
         this.removeService = removeService;
         this.listService = listService;
+        this.imageService = imageService;
     }
 
     /** 모집글 작성. 회원만 쓸 수 있다. 작성자는 토큰의 사용자다. */
@@ -64,6 +71,14 @@ public class PostController {
     @ResponseStatus(HttpStatus.CREATED)
     public PostDetailResponse create(@CurrentUser Long userId, @Valid @RequestBody PostCreateRequest request) {
         return createService.create(userId, request);
+    }
+
+    /** 모집글 사진 올리기. multipart/form-data, 파일 필드 이름은 file. 받은 주소를 작성·수정의 imageUrls에 넣는다. */
+    @PostMapping("/v1/posts/images")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PostImageResponse uploadImage(@CurrentUser Long userId,
+                                         @RequestPart(name = "file", required = false) MultipartFile file) {
+        return imageService.upload(userId, file);
     }
 
     /** 모집글 상세. 로그인 없이도 볼 수 있고, 로그인했으면 내 참가 상태가 함께 나간다. */
