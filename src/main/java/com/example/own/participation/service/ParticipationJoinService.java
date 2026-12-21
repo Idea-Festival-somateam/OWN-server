@@ -65,7 +65,7 @@ public class ParticipationJoinService {
         }
 
         JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
-                sportLevels.levelOf(userId, post.getSport()).orElse(null));
+                sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null));
         Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant, now);
         if (block.isPresent()) {
             throw new BusinessException(block.get().code(), block.get().details());

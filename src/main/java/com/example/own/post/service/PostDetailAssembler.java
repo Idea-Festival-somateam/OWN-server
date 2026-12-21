@@ -55,7 +55,7 @@ public class PostDetailAssembler {
             boolean isConfirmed = confirmed.stream().anyMatch(p -> p.getUserId().equals(viewer.getId()));
             myParticipation = myParticipation(post, viewer, isConfirmed);
             JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
-                    sportLevels.levelOf(viewer.getId(), post.getSport()).orElse(null));
+                    sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null));
             joinable = joinable(post, applicant, isConfirmed, now);
         }
         return PostDetailResponse.of(post, author, participants, myParticipation, joinable, now);
