@@ -266,6 +266,36 @@ public class Post {
         closedReason = null;
     }
 
+    /**
+     * 마감 시간이 지난 모집 중인 글을 모집 완료(마감)로 바꾼다 (PRD 6장: 모집 중 + 마감 시간 도달).
+     * 정원으로 닫힌 글이나 이미 닫힌 글은 바꾸지 않는다 (전이표에 없다).
+     *
+     * @return 바뀌었으면 true
+     */
+    public boolean autoClose(Instant now) {
+        if (status == PostStatus.OPEN && !now.isBefore(deadlineAt)) {
+            status = PostStatus.CLOSED;
+            closedReason = ClosedReason.DEADLINE;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 종료 시간이 지난 모집 중·모집 완료 글을 종료로 바꾼다 (PRD 6장: 모집 완료 + 종료 시간 도달, 모집 중 + 종료 시간 도달).
+     * 모집 취소와 이미 종료된 글은 바꾸지 않는다. 닫힌 사유는 모집 완료일 때만 있으므로 지운다.
+     *
+     * @return 바뀌었으면 true
+     */
+    public boolean autoEnd(Instant now) {
+        if ((status == PostStatus.OPEN || status == PostStatus.CLOSED) && !now.isBefore(endAt)) {
+            status = PostStatus.ENDED;
+            closedReason = null;
+            return true;
+        }
+        return false;
+    }
+
     public Long getId() {
         return id;
     }
