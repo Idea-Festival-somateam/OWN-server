@@ -122,6 +122,35 @@ public class PostSearchRepository {
         return new Result(content, total);
     }
 
+    /**
+     * 내 모집글 (FR-MY-01). 상태를 주면 서버 시간 기준의 그 상태인 글만, 생략하면 모집 취소까지 모두 준다.
+     * 시작 시간이 늦은 순이다.
+     */
+    public Result mine(long authorId, PostStatusFilter status, int page, int size, Instant now) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+
+        CriteriaQuery<Long> count = cb.createQuery(Long.class);
+        Root<Post> countRoot = count.from(Post.class);
+        count.select(cb.count(countRoot)).where(minePredicate(cb, countRoot, authorId, status, now));
+        long total = em.createQuery(count).getSingleResult();
+        if (total == 0) {
+            return new Result(List.of(), 0);
+        }
+
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        query.select(root).where(minePredicate(cb, root, authorId, status, now))
+                .orderBy(cb.desc(root.get("startAt")), cb.desc(root.get("id")));
+        List<Post> content = em.createQuery(query).setFirstResult(page * size).setMaxResults(size).getResultList();
+        return new Result(content, total);
+    }
+
+    private static Predicate minePredicate(CriteriaBuilder cb, Root<Post> root, long authorId, PostStatusFilter status,
+                                           Instant now) {
+        Predicate mine = cb.equal(root.get("authorId"), authorId);
+        return status == null ? mine : cb.and(mine, statusPredicate(cb, root, status, now));
+    }
+
     private static Predicate hostedPredicate(CriteriaBuilder cb, Root<Post> root, long authorId, Instant now) {
         return cb.and(cb.equal(root.get("authorId"), authorId), statusPredicate(cb, root, PostStatusFilter.ALL, now));
     }
