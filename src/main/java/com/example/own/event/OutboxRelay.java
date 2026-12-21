@@ -1,0 +1,89 @@
+package com.example.own.event;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Outbox 행을 Redis로 발행한다. 커밋 직후 한 번, 실패하거나 구독자가 0이면 스케줄러가 같은 eventId로 다시 보낸다.
+ * 발행이 실패해도 이미 커밋된 업무는 되돌리지 않는다. 실패는 로그로 남긴다.
+ */
+@Component
+public class OutboxRelay {
+
+    private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
+
+    private final OutboxEventRepository repository;
+    private final RedisEventSender sender;
+    private final TransactionTemplate tx;
+    private final OutboxProperties properties;
+    private final Clock clock;
+
+    OutboxRelay(OutboxEventRepository repository, RedisEventSender sender, PlatformTransactionManager txManager,
+                OutboxProperties properties, Clock clock) {
+        this.repository = repository;
+        this.sender = sender;
+        // 커밋 직후(AFTER_COMMIT)에는 바깥 트랜잭션이 아직 남아 있어서, 새 트랜잭션으로 분리하지 않으면 기록이 저장되지 않는다
+        this.tx = new TransactionTemplate(txManager);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /** 커밋 직후 호출한다. */
+    void dispatch(String eventId) {
+        OutboxEvent row = repository.findByEventId(eventId).orElse(null);
+        if (row == null) {
+            log.error("Outbox 행이 없다 eventId={}", eventId);
+            return;
+        }
+        send(row);
+    }
+
+    /** 아직 받은 구독자가 없는 이벤트를 같은 eventId로 다시 발행한다. */
+    @Scheduled(fixedDelayString = "${own.event.outbox.poll-interval:PT10S}")
+    public void retryPending() {
+        List<OutboxEvent> due = repository.findTop100ByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(
+                OutboxStatus.PENDING, Instant.now(clock));
+        for (OutboxEvent row : due) {
+            send(row);
+        }
+    }
+
+    private void send(OutboxEvent row) {
+        if (row.getStatus() != OutboxStatus.PENDING) {
+            return;
+        }
+        boolean received;
+        try {
+            received = sender.send(row.getMessage()) > 0;
+        } catch (RuntimeException e) {
+            // payload에 개인정보가 있을 수 있어 eventId와 type만 남긴다
+            log.warn("이벤트 발행 실패 eventId={} type={}", row.getEventId(), row.getType(), e);
+            received = false;
+        }
+        record(row.getId(), received);
+    }
+
+    private void record(Long id, boolean received) {
+        tx.executeWithoutResult(status -> repository.findById(id).ifPresent(row -> {
+            Instant now = Instant.now(clock);
+            if (received) {
+                row.markPublished(now);
+                return;
+            }
+            row.markAttemptFailed(now.plus(properties.retryInterval()), properties.maxAttempts());
+            if (row.getStatus() == OutboxStatus.FAILED) {
+                log.error("이벤트를 받은 구독자가 없어 포기한다 eventId={} type={} attempts={}",
+                        row.getEventId(), row.getType(), row.getAttempts());
+            }
+        }));
+    }
+}
