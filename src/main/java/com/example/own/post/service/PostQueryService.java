@@ -6,6 +6,7 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
 import java.time.Clock;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,5 +33,15 @@ public class PostQueryService {
     public PostDetailResponse detail(long postId, Long viewerId) {
         Post post = posts.findById(postId).orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         return assembler.assemble(post, viewerId, clock.instant());
+    }
+
+    /**
+     * 참가자 목록. 로그인 없이 볼 수 있고, 작성자(맨 앞)와 확정 참가자의 최소 정보만 준다 (FR-JOIN-06).
+     * 성별·나이·활동 지역 같은 공개 범위(BR-16) 대상 정보는 응답에 없어서 숨길 것이 없다.
+     */
+    @Transactional(readOnly = true)
+    public List<PostDetailResponse.Participant> participants(long postId) {
+        Post post = posts.findById(postId).orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        return assembler.participants(post);
     }
 }

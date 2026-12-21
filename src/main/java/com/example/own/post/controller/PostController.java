@@ -13,6 +13,7 @@ import com.example.own.post.service.PostCreateService;
 import com.example.own.post.service.PostQueryService;
 import com.example.own.post.service.PostRemoveService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,5 +83,11 @@ public class PostController {
     public PostDetailResponse cancel(@PathVariable long postId, @CurrentUser Long userId,
                                      @Valid @RequestBody(required = false) PostCancelRequest request) {
         return removeService.cancel(postId, userId, request == null ? null : request.reason());
+    }
+
+    /** 참가자 목록. 로그인 없이 볼 수 있고, 작성자와 확정 참가자의 최소 정보만 준다. */
+    @GetMapping("/v1/posts/{postId}/participants")
+    public List<PostDetailResponse.Participant> participants(@PathVariable long postId) {
+        return queryService.participants(postId);
     }
 }
