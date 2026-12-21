@@ -142,6 +142,20 @@ public class User {
         this.bio = bio;
     }
 
+    /**
+     * 활동 지역, 관심 종목, 선호 시간을 통째로 바꾼다 (PUT /v1/me/preferences). 넘긴 순서대로 저장한다.
+     * 중복·sportOther 규칙 검사는 부르는 쪽(PreferencesService)에서 한다.
+     */
+    public void replacePreferences(List<Region> regions, List<SportPreference> sports,
+                                   List<PreferredTime> preferredTimes) {
+        this.regions.clear();
+        this.regions.addAll(regions);
+        this.sports.clear();
+        this.sports.addAll(sports);
+        this.preferredTimes.clear();
+        this.preferredTimes.addAll(preferredTimes);
+    }
+
     public Long getId() {
         return id;
     }

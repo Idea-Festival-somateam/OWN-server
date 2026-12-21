@@ -1,8 +1,10 @@
 package com.example.own.user.repository;
 
 import com.example.own.user.domain.User;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
+
+    /**
+     * 회원 행에 쓰기 락(SELECT ... FOR UPDATE)을 잡고 읽는다. 트랜잭션이 끝날 때까지 같은 회원을 잡으려는 요청은 기다린다.
+     * 선호 조건 덮어쓰기처럼 목록을 통째로 바꿀 때 쓴다. 트랜잭션의 첫 조회로 불러야 앞 요청이 커밋한 목록을 읽는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :userId")
+    Optional<User> findByIdForUpdate(@Param("userId") Long userId);
 
     Optional<User> findByEmail(String email);
 
