@@ -35,8 +35,10 @@ class SecurityConfigTest {
     }
 
     @Test
-    void 내부_API는_필터를_만들기_전까지_막혀_있다() throws Exception {
+    void 내부_API는_X_Internal_Token이_없으면_공통_에러_형식으로_401을_준다() throws Exception {
         mockMvc.perform(get("/internal/v1/users/summaries"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.details").isArray());
     }
 }

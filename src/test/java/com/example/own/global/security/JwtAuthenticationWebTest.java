@@ -181,9 +181,10 @@ class JwtAuthenticationWebTest {
     void 로그인한_사용자도_내부_API는_쓸_수_없다() throws Exception {
         String token = tokenProvider.issueAccess(7).value();
 
+        // 내부 API는 X-Internal-Token만 본다. 사용자 Access 토큰은 인증으로 치지 않는다
         mockMvc.perform(get("/internal/v1/users/summaries").header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     private static ResultActions expect401(ResultActions result, String code) throws Exception {
