@@ -20,7 +20,12 @@ import com.example.own.auth.repository.LoginRateLimiter;
 import com.example.own.auth.repository.RefreshTokenStore;
 import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.global.security.jwt.JwtTokenProvider.RefreshTokenClaims;
+import com.example.own.support.UserRows;
 import com.example.own.user.domain.Gender;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Region;
+import com.example.own.user.domain.Sport;
+import com.example.own.user.domain.SportPreference;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -35,6 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -57,6 +63,9 @@ class LoginControllerTest {
 
     @Autowired
     UserRepository userRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     PasswordEncoder passwordEncoder;
@@ -96,6 +105,16 @@ class LoginControllerTest {
                 .andExpect(jsonPath("$.user.nickname").value("셔틀콕"))
                 .andExpect(jsonPath("$.user.profileImageUrl").isEmpty())
                 .andExpect(jsonPath("$.user.onboardingCompleted").value(false));
+    }
+
+    @Test
+    void 관심_종목과_활동_지역을_정한_회원은_onboardingCompleted가_true다() throws Exception {
+        UserRows.insertRegions(jdbc, userId, Region.BUK_GU);
+        UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
+
+        login(VALID)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.onboardingCompleted").value(true));
     }
 
     @Test

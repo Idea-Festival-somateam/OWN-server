@@ -3,6 +3,8 @@ package com.example.own.user.repository;
 import com.example.own.user.domain.User;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -12,4 +14,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** @param nicknameKey Nicknames.key로 바꾼 값 */
     boolean existsByNicknameKey(String nicknameKey);
+
+    /**
+     * 관심 종목과 활동 지역을 하나 이상씩 설정했는지 (contracts/api/01-auth.md의 onboardingCompleted).
+     * 로그인 응답과 내 정보가 같은 기준을 쓰도록 이 쿼리 하나로만 판단한다. 선호 시간은 기준에 넣지 않는다.
+     * 사용자가 없으면 false.
+     */
+    @Query("""
+            select case when count(u) > 0 then true else false end from User u
+            where u.id = :userId and u.regions is not empty and u.sports is not empty
+            """)
+    boolean isOnboardingCompleted(@Param("userId") Long userId);
 }
