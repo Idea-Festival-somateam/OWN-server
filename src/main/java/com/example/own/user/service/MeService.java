@@ -1,5 +1,6 @@
 package com.example.own.user.service;
 
+import com.example.own.follow.service.FollowQuery;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.user.domain.User;
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeService {
 
     private final UserRepository userRepository;
+    private final FollowQuery followQuery;
 
-    public MeService(UserRepository userRepository) {
+    public MeService(UserRepository userRepository, FollowQuery followQuery) {
         this.userRepository = userRepository;
+        this.followQuery = followQuery;
     }
 
     /**
@@ -44,9 +47,8 @@ public class MeService {
                 List.copyOf(user.getRegions()),
                 sports,
                 List.copyOf(user.getPreferredTimes()),
-                // 팔로우(#8, FR-PROF-06)가 아직 없어서 0이다. 팔로우를 만들 때 실제 수로 바꾼다.
-                0,
-                0,
+                followQuery.countFollowers(userId),
+                followQuery.countFollowings(userId),
                 userRepository.isOnboardingCompleted(userId));
     }
 }

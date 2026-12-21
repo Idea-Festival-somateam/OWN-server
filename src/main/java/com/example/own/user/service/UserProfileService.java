@@ -1,5 +1,6 @@
 package com.example.own.user.service;
 
+import com.example.own.follow.service.FollowQuery;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -22,10 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserProfileService {
 
     private final UserRepository userRepository;
+    private final FollowQuery followQuery;
     private final Clock clock;
 
-    public UserProfileService(UserRepository userRepository, Clock clock) {
+    public UserProfileService(UserRepository userRepository, FollowQuery followQuery, Clock clock) {
         this.userRepository = userRepository;
+        this.followQuery = followQuery;
         this.clock = clock;
     }
 
@@ -51,9 +54,9 @@ public class UserProfileService {
                 sports,
                 user.isGenderPublic() ? user.getGender() : null,
                 user.isAgePublic() ? Ages.ageGroup(user.getBirthDate(), today) : null,
-                // 팔로우(#8, FR-PROF-06)가 아직 없어서 0과 false다. 팔로우를 만들 때 viewerId로 채운다.
-                0,
-                0,
-                false);
+                followQuery.countFollowers(userId),
+                followQuery.countFollowings(userId),
+                // 로그인하지 않았거나 본인 프로필이면 false
+                followQuery.isFollowing(viewerId, userId));
     }
 }
