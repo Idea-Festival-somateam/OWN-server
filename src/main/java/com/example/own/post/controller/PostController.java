@@ -4,8 +4,11 @@ import com.example.own.global.security.CurrentUser;
 import com.example.own.post.dto.PostCreateRequest;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.service.PostCreateService;
+import com.example.own.post.service.PostQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -16,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostController {
 
     private final PostCreateService createService;
+    private final PostQueryService queryService;
 
-    public PostController(PostCreateService createService) {
+    public PostController(PostCreateService createService, PostQueryService queryService) {
         this.createService = createService;
+        this.queryService = queryService;
     }
 
     /** 모집글 작성. 회원만 쓸 수 있다. 작성자는 토큰의 사용자다. */
@@ -26,5 +31,11 @@ public class PostController {
     @ResponseStatus(HttpStatus.CREATED)
     public PostDetailResponse create(@CurrentUser Long userId, @Valid @RequestBody PostCreateRequest request) {
         return createService.create(userId, request);
+    }
+
+    /** 모집글 상세. 로그인 없이도 볼 수 있고, 로그인했으면 내 참가 상태가 함께 나간다. */
+    @GetMapping("/v1/posts/{postId}")
+    public PostDetailResponse detail(@PathVariable long postId, @CurrentUser(required = false) Long userId) {
+        return queryService.detail(postId, userId);
     }
 }
