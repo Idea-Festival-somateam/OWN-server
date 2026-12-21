@@ -24,12 +24,14 @@ public class PostCreateService {
 
     private final PostRepository posts;
     private final UserRepository users;
+    private final PostImageUrls postImageUrls;
     private final EventPublisher events;
     private final PostDetailAssembler assembler;
     private final Clock clock;
 
-    PostCreateService(PostRepository posts, UserRepository users, EventPublisher events,
-                      PostDetailAssembler assembler, Clock clock) {
+    PostCreateService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls,
+                      EventPublisher events, PostDetailAssembler assembler, Clock clock) {
+        this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.users = users;
         this.events = events;
@@ -52,7 +54,7 @@ public class PostCreateService {
         PostPolicy.validateSchedule(now, startAt, endAt, deadlineAt);
         PostPolicy.validateCapacity(request.capacity());
         PostPolicy.validateConditions(conditions);
-        PostPolicy.validateImages(imageUrls);
+        postImageUrls.validate(authorId, imageUrls);
         String sportOther = PostPolicy.validateSportOther(request.sport(), request.sportOther());
 
         Post post = posts.save(Post.create(authorId, request.title().strip(), request.sport(), sportOther,
