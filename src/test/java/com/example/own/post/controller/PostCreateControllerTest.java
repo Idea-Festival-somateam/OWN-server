@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** contracts/api/03-posts.md의 POST /v1/posts. DB는 진짜로 저장하고, 이벤트 발행만 가짜로 바꿔 호출을 확인한다. */
-@SpringBootTest
+@SpringBootTest(properties = "own.s3.bucket=own-test")
 @Transactional
 class PostCreateControllerTest {
 
@@ -69,12 +69,16 @@ class PostCreateControllerTest {
         userId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
     }
 
+    private String img(int n) {
+        return "https://own-test.s3.ap-northeast-2.amazonaws.com/post/" + userId + "_" + n + ".jpg";
+    }
+
     private static String at(Duration fromNow) {
         return OffsetDateTime.now(KST).plus(fromNow).withNano(0).format(ISO);
     }
 
     /** 계약의 요청 예시. 바꿀 값만 replace로 바꿔서 쓴다. */
-    private static String body() {
+    private String body() {
         return """
                 {
                   "title": "주말 배드민턴 초보 모임",
@@ -87,10 +91,10 @@ class PostCreateControllerTest {
                   "deadlineAt": null,
                   "capacity": 6,
                   "conditions": { "levelMin": "ENTRY", "levelMax": "BEGINNER", "gender": null, "ageMin": null, "ageMax": null },
-                  "imageUrls": ["https://s3.example.com/post/7_1.jpg"],
+                  "imageUrls": ["%s"],
                   "description": "라켓 빌려드려요."
                 }
-                """.formatted(at(Duration.ofDays(2)), at(Duration.ofDays(2).plusHours(2)));
+                """.formatted(at(Duration.ofDays(2)), at(Duration.ofDays(2).plusHours(2)), img(1));
     }
 
     private ResultActions create(String json) throws Exception {
@@ -129,7 +133,7 @@ class PostCreateControllerTest {
                 .andExpect(jsonPath("$.conditions.levelMin").value("ENTRY"))
                 .andExpect(jsonPath("$.conditions.levelMax").value("BEGINNER"))
                 .andExpect(jsonPath("$.conditions.gender").doesNotExist())
-                .andExpect(jsonPath("$.thumbnailUrl").value("https://s3.example.com/post/7_1.jpg"))
+                .andExpect(jsonPath("$.thumbnailUrl").value(img(1)))
                 .andExpect(jsonPath("$.author.userId").value(userId))
                 .andExpect(jsonPath("$.author.nickname").value("셔틀콕"))
                 .andExpect(jsonPath("$.description").value("라켓 빌려드려요."))
@@ -175,7 +179,7 @@ class PostCreateControllerTest {
         assertThat(saved.getStatus()).isEqualTo(PostStatus.OPEN);
         assertThat(saved.getConfirmedCount()).isEqualTo(1);
         assertThat(saved.getClosedReason()).isNull();
-        assertThat(saved.getImageUrls()).containsExactly("https://s3.example.com/post/7_1.jpg");
+        assertThat(saved.getImageUrls()).containsExactly(img(1));
     }
 
     @Test
@@ -205,7 +209,7 @@ class PostCreateControllerTest {
     void 조건_없이_사진_없이도_작성할_수_있다() throws Exception {
         String json = body()
                 .replaceAll("(?s)\"conditions\": \\{.*?\\},", "")
-                .replace("\"imageUrls\": [\"https://s3.example.com/post/7_1.jpg\"],", "");
+                .replace("\"imageUrls\": [\"" + img(1) + "\"],", "");
 
         create(json)
                 .andExpect(status().isCreated())
@@ -296,17 +300,35 @@ class PostCreateControllerTest {
     @Test
     void 사진이_4장이면_TOO_MANY_IMAGES() throws Exception {
         assertRejected(create(body().replaceFirst("\"imageUrls\": \\[[^\\]]*\\]",
-                "\"imageUrls\": [\"https://a/1.jpg\",\"https://a/2.jpg\",\"https://a/3.jpg\",\"https://a/4.jpg\"]")),
+                "\"imageUrls\": [\"" + img(1) + "\",\"" + img(2) + "\",\"" + img(3) + "\",\"" + img(4) + "\"]")),
                 400, "TOO_MANY_IMAGES");
+    }
+
+    @Test
+    void 외부_주소나_다른_사람의_사진_주소는_INVALID_REQUEST() throws Exception {
+        assertRejected(create(body().replaceFirst("\"imageUrls\": \\[[^\\]]*\\]",
+                "\"imageUrls\": [\"https://tracker.example/p.gif\"]")), 400, "INVALID_REQUEST");
+        String others = "https://own-test.s3.ap-northeast-2.amazonaws.com/post/" + (userId + 1) + "_1.jpg";
+        assertRejected(create(body().replaceFirst("\"imageUrls\": \\[[^\\]]*\\]",
+                "\"imageUrls\": [\"" + others + "\"]")), 400, "INVALID_REQUEST");
+    }
+
+    @Test
+    void 빈_문자열_사진이_많아도_오류_detail은_늘어나지_않는다() throws Exception {
+        String blanks = String.join(",", java.util.Collections.nCopies(5000, "\"\""));
+        create(body().replaceFirst("\"imageUrls\": \\[[^\\]]*\\]", "\"imageUrls\": [" + blanks + "]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_IMAGES"))
+                .andExpect(jsonPath("$.details", hasSize(0)));
     }
 
     @Test
     void 사진_3장은_작성할_수_있고_첫_사진이_썸네일이다() throws Exception {
         create(body().replaceFirst("\"imageUrls\": \\[[^\\]]*\\]",
-                "\"imageUrls\": [\"https://a/1.jpg\",\"https://a/2.jpg\",\"https://a/3.jpg\"]"))
+                "\"imageUrls\": [\"" + img(1) + "\",\"" + img(2) + "\",\"" + img(3) + "\"]"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.imageUrls", hasSize(3)))
-                .andExpect(jsonPath("$.thumbnailUrl").value("https://a/1.jpg"));
+                .andExpect(jsonPath("$.thumbnailUrl").value(img(1)));
     }
 
     @Test

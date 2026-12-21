@@ -27,7 +27,7 @@ public record PostCreateRequest(
         OffsetDateTime deadlineAt,
         @NotNull Integer capacity,
         @Valid Conditions conditions,
-        List<@NotBlank @Size(max = 500) String> imageUrls,
+        List<String> imageUrls,
         @NotBlank @Size(max = 1000) String description) {
 
     /** 값이 null이면 그 조건은 없다. */

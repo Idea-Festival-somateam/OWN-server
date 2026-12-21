@@ -18,6 +18,7 @@ public final class PostPolicy {
     public static final int MAX_CAPACITY = 50;
     public static final Duration MAX_START_AHEAD = Duration.ofDays(30);
     public static final int MAX_IMAGES = 3;
+    public static final int MAX_IMAGE_URL_LENGTH = 500;
     public static final int SPORT_OTHER_MIN = 2;
     public static final int SPORT_OTHER_MAX = 20;
 
@@ -65,10 +66,22 @@ public final class PostPolicy {
         }
     }
 
-    /** 사진은 최대 3장. */
-    public static void validateImages(List<String> imageUrls) {
+    /**
+     * 사진은 최대 3장이고, 우리 버킷에 올린 주소만 받는다. 장수를 원소 검사보다 먼저 본다.
+     * 원소마다 오류를 만들지 않고 첫 잘못된 주소 하나만 알려서, 큰 목록이 응답을 부풀리지 못하게 한다.
+     *
+     * @param requiredPrefix 이 작성자의 사진 주소가 시작해야 하는 문자열. null이면 받을 수 있는 주소가 없다
+     */
+    public static void validateImages(List<String> imageUrls, String requiredPrefix) {
         if (imageUrls.size() > MAX_IMAGES) {
             throw new BusinessException(ErrorCode.TOO_MANY_IMAGES);
+        }
+        for (String url : imageUrls) {
+            if (url == null || url.isBlank() || url.length() > MAX_IMAGE_URL_LENGTH
+                    || requiredPrefix == null || !url.startsWith(requiredPrefix)) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                        List.of(new Detail("imageUrls", "InvalidImageUrl")));
+            }
         }
     }
 
