@@ -57,6 +57,6 @@ public class PostCreateService {
                 conditions, imageUrls, request.description(), now));
         // 커밋된 뒤에만 나간다. Nest가 받아서 단체 채팅방을 만든다 (BR-21).
         events.publish(new EventPayload.PostCreated(post.getId(), authorId));
-        return PostDetailResponse.ofCreated(post, author);
+        return PostDetailResponse.of(post, author, authorId, now);
     }
 }

@@ -2,12 +2,14 @@ package com.example.own.post.dto;
 
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.post.domain.JoinCheck;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.User;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -49,11 +51,20 @@ public record PostDetailResponse(
     }
 
     /**
-     * 방금 작성한 모집글의 응답. 참가자는 작성자 1명뿐이고, 작성자 본인이 보므로 myParticipation은 AUTHOR,
-     * 자기 글이라 신청할 수 없다(OWN_POST). 단체 채팅방은 Nest가 post.created 이벤트를 받고 만들기 때문에 아직 없다.
+     * 상세 조회 응답.
+     *
+     * @param viewerId 보는 사람. 로그인하지 않았으면 null이고 myParticipation도 null이다
+     * @param now      서버 시간 (신청 가능 여부 판단용)
+     *
+     * 참가자 목록과 참가 상태는 참가 기능을 만들 때 확정 참가자를 더한다. 지금은 작성자뿐이다.
+     * chatRoomId는 채팅 테이블을 Nest만 써서 Spring이 알 수 없으므로 항상 null이다 (Spring이 방 ID를 전달받는 방법은 계약에 없다).
      */
-    public static PostDetailResponse ofCreated(Post post, User author) {
+    public static PostDetailResponse of(Post post, User author, Long viewerId, Instant now) {
         List<String> imageUrls = post.getImageUrls();
+        String myParticipation = viewerId == null ? null : (viewerId.equals(post.getAuthorId()) ? "AUTHOR" : "NONE");
+        Joinable joinable = JoinCheck.blockedBy(post, viewerId, now)
+                .map(code -> new Joinable(false, code.name()))
+                .orElseGet(() -> new Joinable(true, null));
         return new PostDetailResponse(
                 post.getId(),
                 post.getTitle(),
@@ -75,8 +86,8 @@ public record PostDetailResponse(
                 post.getDescription(),
                 imageUrls,
                 List.of(new Participant(author.getId(), author.getNickname(), author.getProfileImageUrl(), true)),
-                "AUTHOR",
-                new Joinable(false, "OWN_POST"),
+                myParticipation,
+                joinable,
                 null,
                 ClockConfig.toSeoul(post.getCreatedAt()));
     }
