@@ -3,8 +3,11 @@ package com.example.own.post.controller;
 import com.example.own.global.security.CurrentUser;
 import com.example.own.post.dto.PostCreateRequest;
 import com.example.own.post.dto.PostDetailResponse;
+import com.example.own.post.dto.PostScheduleRequest;
+import com.example.own.post.dto.PostScheduleResponse;
 import com.example.own.post.dto.PostUpdateRequest;
 import com.example.own.post.service.PostEditService;
+import com.example.own.post.service.PostScheduleService;
 import com.example.own.post.service.PostCreateService;
 import com.example.own.post.service.PostQueryService;
 import jakarta.validation.Valid;
@@ -24,12 +27,14 @@ public class PostController {
     private final PostCreateService createService;
     private final PostQueryService queryService;
     private final PostEditService editService;
+    private final PostScheduleService scheduleService;
 
     public PostController(PostCreateService createService, PostQueryService queryService,
-                          PostEditService editService) {
+                          PostEditService editService, PostScheduleService scheduleService) {
         this.createService = createService;
         this.queryService = queryService;
         this.editService = editService;
+        this.scheduleService = scheduleService;
     }
 
     /** 모집글 작성. 회원만 쓸 수 있다. 작성자는 토큰의 사용자다. */
@@ -50,5 +55,12 @@ public class PostController {
     public PostDetailResponse edit(@PathVariable long postId, @CurrentUser Long userId,
                                    @Valid @RequestBody PostUpdateRequest request) {
         return editService.edit(postId, userId, request);
+    }
+
+    /** 일정·장소 변경. 작성자만 할 수 있고, 모임이 종료되기 전까지 가능하다. */
+    @PatchMapping("/v1/posts/{postId}/schedule")
+    public PostScheduleResponse changeSchedule(@PathVariable long postId, @CurrentUser Long userId,
+                                               @Valid @RequestBody PostScheduleRequest request) {
+        return scheduleService.change(postId, userId, request);
     }
 }

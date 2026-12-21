@@ -44,6 +44,29 @@ public final class PostPolicy {
         }
     }
 
+    /**
+     * 일정 변경 검사 (PRD BR-03, BR-05). 시작 시간은 현재 값에서 바꿀 때만 '현재 이후, 30일 이내'를 본다.
+     * 모임이 이미 시작한 뒤에 장소나 종료 시간만 바꾸는 요청이 막히면 안 되기 때문이다.
+     * 종료 시간은 시작 시간보다 뒤, 마감 시간은 시작 시간 이전이어야 한다.
+     */
+    public static void validateScheduleChange(Instant now, Instant currentStartAt, Instant startAt, Instant endAt,
+                                              Instant deadlineAt) {
+        if (!startAt.equals(currentStartAt)) {
+            if (!startAt.isAfter(now)) {
+                throw invalidSchedule("startAt", "START_IN_PAST");
+            }
+            if (startAt.isAfter(now.plus(MAX_START_AHEAD))) {
+                throw invalidSchedule("startAt", "START_TOO_FAR");
+            }
+        }
+        if (!endAt.isAfter(startAt)) {
+            throw invalidSchedule("endAt", "END_BEFORE_START");
+        }
+        if (deadlineAt != null && deadlineAt.isAfter(startAt)) {
+            throw invalidSchedule("deadlineAt", "DEADLINE_AFTER_START");
+        }
+    }
+
     /** 정원은 작성자 포함 2~50명 (BR-01). */
     public static void validateCapacity(int capacity) {
         if (capacity < MIN_CAPACITY || capacity > MAX_CAPACITY) {
