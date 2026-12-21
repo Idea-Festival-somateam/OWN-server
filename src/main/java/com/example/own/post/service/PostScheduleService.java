@@ -8,8 +8,6 @@ import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
 import com.example.own.post.repository.PostRepository;
-import com.example.own.user.domain.User;
-import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -23,12 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostScheduleService {
 
     private final PostRepository posts;
-    private final UserRepository users;
+    private final PostDetailAssembler assembler;
     private final Clock clock;
 
-    PostScheduleService(PostRepository posts, UserRepository users, Clock clock) {
+    PostScheduleService(PostRepository posts, PostDetailAssembler assembler, Clock clock) {
         this.posts = posts;
-        this.users = users;
+        this.assembler = assembler;
         this.clock = clock;
     }
 
@@ -62,7 +60,6 @@ public class PostScheduleService {
         boolean reopened = post.changeSchedule(startAt, endAt, deadlineAt, request.region(), request.place().strip(),
                 request.reopen(), now);
 
-        User author = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return new PostScheduleResponse(PostDetailResponse.of(post, author, userId, now), reopened);
+        return new PostScheduleResponse(assembler.assemble(post, userId, now), reopened);
     }
 }

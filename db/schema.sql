@@ -34,6 +34,17 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table participations (
+        cancelled_at datetime(6),
+        confirmed_user_id bigint,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        user_id bigint not null,
+        status enum ('CANCELLED','CONFIRMED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table post_images (
         sort_order integer not null,
         post_id bigint not null,
@@ -137,6 +148,12 @@
 
     alter table outbox_event 
        add constraint UKc7pmgf9c7t5nt657in8sec87v unique (event_id);
+
+    create index idx_participations_post_user 
+       on participations (post_id, user_id);
+
+    alter table participations 
+       add constraint uk_participations_post_confirmed_user unique (post_id, confirmed_user_id);
 
     alter table terms_agreements 
        add constraint uk_terms_agreements_user_terms_version unique (user_id, terms_code, version);

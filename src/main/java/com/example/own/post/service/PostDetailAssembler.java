@@ -1,0 +1,99 @@
+package com.example.own.post.service;
+
+import com.example.own.global.error.BusinessException;
+import com.example.own.global.error.ErrorCode;
+import com.example.own.participation.domain.Participation;
+import com.example.own.participation.domain.ParticipationStatus;
+import com.example.own.participation.repository.ParticipationRepository;
+import com.example.own.participation.service.SportLevels;
+import com.example.own.post.domain.JoinApplicant;
+import com.example.own.post.domain.JoinBlock;
+import com.example.own.post.domain.JoinCheck;
+import com.example.own.post.domain.Post;
+import com.example.own.post.dto.PostDetailResponse;
+import com.example.own.user.domain.User;
+import com.example.own.user.repository.UserRepository;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+
+/**
+ * 모집글 상세 응답을 만든다 (작성자, 확정 참가자, 보는 사람의 참가 상태와 신청 가능 여부).
+ * 작성·조회·수정·일정 변경·모집 취소가 모두 같은 모양의 PostDetail을 돌려주므로 한곳에서 만든다.
+ */
+@Component
+public class PostDetailAssembler {
+
+    private final UserRepository users;
+    private final ParticipationRepository participations;
+    private final SportLevels sportLevels;
+
+    PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels) {
+        this.users = users;
+        this.participations = participations;
+        this.sportLevels = sportLevels;
+    }
+
+    /** @param viewerId 보는 사람. 로그인하지 않았으면 null */
+    public PostDetailResponse assemble(Post post, Long viewerId, Instant now) {
+        User author = users.findById(post.getAuthorId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        List<Participation> confirmed =
+                participations.findByPostIdAndStatusOrderByIdAsc(post.getId(), ParticipationStatus.CONFIRMED);
+        List<User> participants = participantUsers(confirmed);
+
+        String myParticipation = null;
+        PostDetailResponse.Joinable joinable;
+        User viewer = viewerId == null ? null : users.findById(viewerId).orElse(null);
+        if (viewer == null) {
+            joinable = joinable(post, null, false, now);
+        } else {
+            boolean isConfirmed = confirmed.stream().anyMatch(p -> p.getUserId().equals(viewer.getId()));
+            myParticipation = myParticipation(post, viewer, isConfirmed);
+            JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
+                    sportLevels.levelOf(viewer.getId(), post.getSport()).orElse(null));
+            joinable = joinable(post, applicant, isConfirmed, now);
+        }
+        return PostDetailResponse.of(post, author, participants, myParticipation, joinable, now);
+    }
+
+    private List<User> participantUsers(List<Participation> confirmed) {
+        Map<Long, User> byId = users.findAllById(confirmed.stream().map(Participation::getUserId).toList()).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        List<User> ordered = new ArrayList<>();
+        for (Participation p : confirmed) {
+            User user = byId.get(p.getUserId());
+            if (user != null) {
+                ordered.add(user);
+            }
+        }
+        return ordered;
+    }
+
+    private String myParticipation(Post post, User viewer, boolean isConfirmed) {
+        if (viewer.getId().equals(post.getAuthorId())) {
+            return "AUTHOR";
+        }
+        if (isConfirmed) {
+            return "CONFIRMED";
+        }
+        boolean cancelledBefore = participations.existsByPostIdAndUserIdAndStatus(post.getId(), viewer.getId(),
+                ParticipationStatus.CANCELLED);
+        return cancelledBefore ? "CANCELLED" : "NONE";
+    }
+
+    /** 이미 확정된 사람은 신청할 필요가 없어서 신청 불가로 보이되 이유 코드는 없다 (재신청은 에러가 아니라 200이다). */
+    private static PostDetailResponse.Joinable joinable(Post post, JoinApplicant applicant, boolean alreadyConfirmed,
+                                                        Instant now) {
+        if (alreadyConfirmed) {
+            return new PostDetailResponse.Joinable(false, null);
+        }
+        return JoinCheck.blockedBy(post, applicant, now)
+                .map((JoinBlock block) -> new PostDetailResponse.Joinable(false, block.code().name()))
+                .orElseGet(() -> new PostDetailResponse.Joinable(true, null));
+    }
+}

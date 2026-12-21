@@ -7,8 +7,6 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
-import com.example.own.user.domain.User;
-import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -24,13 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostRemoveService {
 
     private final PostRepository posts;
-    private final UserRepository users;
+    private final PostDetailAssembler assembler;
     private final EventPublisher events;
     private final Clock clock;
 
-    PostRemoveService(PostRepository posts, UserRepository users, EventPublisher events, Clock clock) {
+    PostRemoveService(PostRepository posts, PostDetailAssembler assembler, EventPublisher events, Clock clock) {
         this.posts = posts;
-        this.users = users;
+        this.assembler = assembler;
         this.events = events;
         this.clock = clock;
     }
@@ -73,8 +71,7 @@ public class PostRemoveService {
         post.cancel(now);
         events.publish(new EventPayload.PostCancelled(postId));
 
-        User author = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return PostDetailResponse.of(post, author, userId, now);
+        return assembler.assemble(post, userId, now);
     }
 
     private static void requireAuthor(Post post, long userId) {

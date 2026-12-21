@@ -8,8 +8,6 @@ import com.example.own.post.domain.PostPolicy;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostUpdateRequest;
 import com.example.own.post.repository.PostRepository;
-import com.example.own.user.domain.User;
-import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -20,14 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostEditService {
 
     private final PostRepository posts;
-    private final UserRepository users;
     private final PostImageUrls postImageUrls;
+    private final PostDetailAssembler assembler;
     private final Clock clock;
 
-    PostEditService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls, Clock clock) {
+    PostEditService(PostRepository posts, PostImageUrls postImageUrls, PostDetailAssembler assembler, Clock clock) {
         this.postImageUrls = postImageUrls;
         this.posts = posts;
-        this.users = users;
+        this.assembler = assembler;
         this.clock = clock;
     }
 
@@ -71,7 +69,6 @@ public class PostEditService {
             post.replaceImages(request.imageUrls());
         }
 
-        User author = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return PostDetailResponse.of(post, author, userId, now);
+        return assembler.assemble(post, userId, now);
     }
 }

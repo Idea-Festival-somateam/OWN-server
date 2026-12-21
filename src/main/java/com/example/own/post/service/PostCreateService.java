@@ -26,21 +26,23 @@ public class PostCreateService {
     private final UserRepository users;
     private final PostImageUrls postImageUrls;
     private final EventPublisher events;
+    private final PostDetailAssembler assembler;
     private final Clock clock;
 
     PostCreateService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls,
-                      EventPublisher events, Clock clock) {
+                      EventPublisher events, PostDetailAssembler assembler, Clock clock) {
         this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.users = users;
         this.events = events;
+        this.assembler = assembler;
         this.clock = clock;
     }
 
     /** @param authorId 인증 토큰에서 꺼낸 사용자 ID */
     @Transactional
     public PostDetailResponse create(long authorId, PostCreateRequest request) {
-        User author = users.findById(authorId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        users.findById(authorId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
         Instant now = clock.instant();
         Instant startAt = request.startAt().toInstant();
@@ -60,6 +62,6 @@ public class PostCreateService {
                 conditions, imageUrls, request.description(), now));
         // 커밋된 뒤에만 나간다. Nest가 받아서 단체 채팅방을 만든다 (BR-21).
         events.publish(new EventPayload.PostCreated(post.getId(), authorId));
-        return PostDetailResponse.of(post, author, authorId, now);
+        return assembler.assemble(post, authorId, now);
     }
 }

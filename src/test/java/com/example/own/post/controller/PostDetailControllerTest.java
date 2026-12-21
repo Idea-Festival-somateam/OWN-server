@@ -291,4 +291,97 @@ class PostDetailControllerTest {
     void 마감_시간_전의_모집_중인_글은_그대로_OPEN으로_보인다() throws Exception {
         detail(postId, null).andExpect(jsonPath("$.status").value("OPEN"));
     }
+
+    // --- 참가자와 내 참가 상태, 조건에 따른 신청 가능 여부 ---
+
+    @Autowired
+    com.example.own.participation.repository.ParticipationRepository participations;
+
+    private void confirm(long id, long user) {
+        participations.saveAndFlush(com.example.own.participation.domain.Participation.confirm(id, user, Instant.now()));
+        em.flush();
+        jdbc.update("update posts set confirmed_count = confirmed_count + 1 where id = ?", id);
+        em.clear();
+    }
+
+    @Test
+    void 확정_참가자는_작성자_다음에_신청한_순서대로_참가자_목록에_나온다() throws Exception {
+        long third = UserRows.insert(jdbc, "third@example.com", "세번째");
+        confirm(postId, otherId);
+        confirm(postId, third);
+
+        detail(postId, null)
+                .andExpect(jsonPath("$.confirmedCount").value(3))
+                .andExpect(jsonPath("$.participants", hasSize(3)))
+                .andExpect(jsonPath("$.participants[0].userId").value(authorId))
+                .andExpect(jsonPath("$.participants[0].isAuthor").value(true))
+                .andExpect(jsonPath("$.participants[1].userId").value(otherId))
+                .andExpect(jsonPath("$.participants[1].nickname").value("스매시"))
+                .andExpect(jsonPath("$.participants[1].isAuthor").value(false))
+                .andExpect(jsonPath("$.participants[2].userId").value(third));
+    }
+
+    @Test
+    void 취소한_참가자는_참가자_목록에서_빠진다() throws Exception {
+        var cancelled = com.example.own.participation.domain.Participation.confirm(postId, otherId, Instant.now());
+        cancelled.cancel(Instant.now());
+        participations.saveAndFlush(cancelled);
+        em.clear();
+
+        detail(postId, null).andExpect(jsonPath("$.participants", hasSize(1)));
+    }
+
+    @Test
+    void 확정된_회원이_보면_myParticipation이_CONFIRMED이고_신청_불가지만_이유_코드는_없다() throws Exception {
+        confirm(postId, otherId);
+
+        detail(postId, otherId)
+                .andExpect(jsonPath("$.myParticipation").value("CONFIRMED"))
+                .andExpect(jsonPath("$.joinable.available").value(false))
+                .andExpect(jsonPath("$.joinable.reason").value((Object) null));
+    }
+
+    @Test
+    void 취소했던_회원이_보면_myParticipation이_CANCELLED이고_다시_신청할_수_있다() throws Exception {
+        var cancelled = com.example.own.participation.domain.Participation.confirm(postId, otherId, Instant.now());
+        cancelled.cancel(Instant.now());
+        participations.saveAndFlush(cancelled);
+        em.clear();
+
+        detail(postId, otherId)
+                .andExpect(jsonPath("$.myParticipation").value("CANCELLED"))
+                .andExpect(jsonPath("$.joinable.available").value(true));
+    }
+
+    @Test
+    void 참가_조건에_안_맞는_회원이_보면_신청_불가_CONDITION_NOT_MET이다() throws Exception {
+        // 신청자(UserRows 기본값)는 여성, 2000-01-01생
+        em.flush();
+        jdbc.update("update posts set required_gender = 'MALE' where id = ?", postId);
+        em.clear();
+
+        detail(postId, otherId)
+                .andExpect(jsonPath("$.joinable.available").value(false))
+                .andExpect(jsonPath("$.joinable.reason").value("CONDITION_NOT_MET"));
+        // 로그인하지 않은 사람에게는 조건을 따지지 않는다
+        detail(postId, null).andExpect(jsonPath("$.joinable.available").value(true));
+    }
+
+    @Test
+    void 수준_조건이_있으면_수준을_정하지_않은_회원은_LEVEL_NOT_SET이다() throws Exception {
+        em.flush();
+        jdbc.update("update posts set level_min = 'BEGINNER' where id = ?", postId);
+        em.clear();
+
+        detail(postId, otherId).andExpect(jsonPath("$.joinable.reason").value("LEVEL_NOT_SET"));
+    }
+
+    @Test
+    void 정원이_찬_글은_CAPACITY_FULL이다() throws Exception {
+        em.flush();
+        jdbc.update("update posts set confirmed_count = 6 where id = ?", postId);
+        em.clear();
+
+        detail(postId, otherId).andExpect(jsonPath("$.joinable.reason").value("CAPACITY_FULL"));
+    }
 }
