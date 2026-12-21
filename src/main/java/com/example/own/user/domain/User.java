@@ -18,13 +18,18 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * 회원과 프로필 (PRD BR-13, BR-14, BR-16~19a).
  * 활동 지역, 관심 종목, 선호 시간은 고른 순서대로 저장하고 그 순서로 돌려준다 (display_order).
  * 세 목록은 지연 로딩이라 트랜잭션 안에서 읽는다 (open-in-view가 꺼져 있다).
+ * <p>
+ * 바뀐 칸만 UPDATE한다 (@DynamicUpdate). 모든 칸을 다시 쓰면, 닉네임을 바꾸는 사이에 따로 저장된
+ * 프로필 사진 주소나 공개 설정을 처음 읽은 옛 값으로 되돌린다.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "users", uniqueConstraints = {
         @UniqueConstraint(name = User.UNIQUE_EMAIL, columnNames = "email"),
         @UniqueConstraint(name = User.UNIQUE_NICKNAME, columnNames = "nickname_key")
@@ -121,6 +126,20 @@ public class User {
         user.gender = gender;
         user.createdAt = now;
         return user;
+    }
+
+    /**
+     * 닉네임을 바꾼다. 형식 검사(Nicknames.PATTERN)와 중복 확인은 부르는 쪽에서 한다.
+     * 영문 대소문자만 바꾸는 것도 된다 (중복 비교 값은 그대로다).
+     */
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+        this.nicknameKey = Nicknames.key(nickname);
+    }
+
+    /** @param bio 새 자기소개. null이면 지운다. 길이 검사는 부르는 쪽에서 한다. */
+    public void changeBio(String bio) {
+        this.bio = bio;
     }
 
     public Long getId() {
