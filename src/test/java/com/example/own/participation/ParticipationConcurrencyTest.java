@@ -7,17 +7,23 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.participation.dto.ParticipationResponse;
 import com.example.own.participation.repository.ParticipationRepository;
+import com.example.own.participation.service.ParticipationCancelService;
 import com.example.own.participation.service.ParticipationJoinService;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.dto.PostUpdateRequest;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.service.PostEditService;
+import com.example.own.post.service.PostRemoveService;
+import com.example.own.post.service.PostScheduleService;
+import com.example.own.post.service.PostStateService;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +62,18 @@ class ParticipationConcurrencyTest {
 
     @Autowired
     PostEditService editService;
+
+    @Autowired
+    ParticipationCancelService cancelService;
+
+    @Autowired
+    PostRemoveService removeService;
+
+    @Autowired
+    PostScheduleService scheduleService;
+
+    @Autowired
+    PostStateService stateService;
 
     @Autowired
     PostRepository posts;
@@ -118,23 +136,23 @@ class ParticipationConcurrencyTest {
     }
 
     /** 한 작업의 결과. 성공이면 error가 null이고, BusinessException이면 code가 있고, 그 밖의 예외면 unexpected가 있다. */
-    record Outcome(ParticipationResponse.Result result, ErrorCode error, Throwable unexpected) {
+    record Outcome(Object result, ErrorCode error, Throwable unexpected) {
         boolean created() {
-            return result != null && result.created();
+            return result instanceof ParticipationResponse.Result r && r.created();
         }
 
         boolean existing() {
-            return result != null && !result.created();
+            return result instanceof ParticipationResponse.Result r && !r.created();
         }
     }
 
     /** 모두 한꺼번에 출발시키고, 끝날 때까지 기다려 결과를 모은다. */
-    private List<Outcome> runTogether(List<Callable<ParticipationResponse.Result>> tasks) throws Exception {
+    private List<Outcome> runTogether(List<? extends Callable<?>> tasks) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
         CountDownLatch ready = new CountDownLatch(tasks.size());
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Outcome>> futures = new ArrayList<>();
-        for (Callable<ParticipationResponse.Result> task : tasks) {
+        for (Callable<?> task : tasks) {
             futures.add(pool.submit(() -> {
                 ready.countDown();
                 start.await();
@@ -259,7 +277,7 @@ class ParticipationConcurrencyTest {
         // 처음 확정된 요청 하나만 201이고 나머지는 200과 같은 참가 정보다
         assertThat(outcomes.stream().filter(Outcome::created).count()).isEqualTo(1);
         assertThat(outcomes.stream().filter(Outcome::existing).count()).isEqualTo(19);
-        assertThat(outcomes.stream().map(o -> o.result().body().participationId()).distinct().count()).isEqualTo(1);
+        assertThat(outcomes.stream().map(o -> ((ParticipationResponse.Result) o.result()).body().participationId()).distinct().count()).isEqualTo(1);
         assertThat(confirmedRows()).isEqualTo(1);
         assertThat(postRow().get("CONFIRMED_COUNT")).isEqualTo(2);
         assertConsistent();
@@ -343,6 +361,164 @@ class ParticipationConcurrencyTest {
         assertThat(outcomes.stream().filter(o -> o.error() == ErrorCode.DEADLINE_PASSED).count())
                 .as("마감 뒤에 들어온 신청이 있어야 경계를 확인한 것이다").isPositive();
         assertThat(confirmedRows()).isEqualTo((int) outcomes.stream().filter(Outcome::created).count());
+        assertConsistent();
+    }
+
+    // --- 참가 취소가 겹치는 시나리오 (감사 지시문 5-1의 4, 5, 6, 9, 10) ---
+
+    /** 확정 기록과 확정 인원을 직접 맞춘다 (신청 API를 거치지 않고 준비한다). */
+    private void confirmedParticipant(long userId) {
+        jdbc.update("insert into participations (post_id, user_id, status, confirmed_user_id, created_at) values (?, ?, 'CONFIRMED', ?, ?)",
+                postId, userId, userId, java.sql.Timestamp.from(Instant.now()));
+        jdbc.update("update posts set confirmed_count = confirmed_count + 1 where id = ?", postId);
+    }
+
+    /** 정원이 찬 글: 작성자와 확정 참가자 5명이고 모집 완료(정원)이다. @return 확정 참가자들 */
+    private List<Long> saveFullPost() {
+        savePost(null);
+        List<Long> participants = newUsers(CAPACITY - 1);
+        participants.forEach(this::confirmedParticipant);
+        jdbc.update("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
+        return participants;
+    }
+
+    @RepeatedTest(5)
+    void 마지막_자리에_대한_신청과_다른_사람의_취소가_동시에_와도_인원과_상태가_맞다() throws Exception {
+        List<Long> participants = saveFullPost();
+        long canceller = participants.get(0);
+        List<Callable<?>> tasks = new ArrayList<>();
+        tasks.add(() -> cancelService.cancel(postId, canceller));
+        for (long applicant : newUsers(10)) {
+            tasks.add(() -> joinService.join(postId, applicant));
+        }
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        // 비는 자리는 하나뿐이라, 새로 확정되는 사람은 많아야 한 명이다
+        long created = outcomes.stream().filter(Outcome::created).count();
+        assertThat(created).isLessThanOrEqualTo(1);
+        outcomes.stream().filter(o -> o.error() != null).forEach(o -> assertThat(o.error()).isIn(CLOSED_ERRORS));
+        // 취소는 마감 전이라 항상 성공한다. 취소한 사람은 확정이 아니다
+        assertThat(jdbc.queryForObject("select count(*) from participations where post_id = ? and user_id = ? and status = 'CONFIRMED'",
+                Integer.class, postId, canceller)).isZero();
+        assertThat(confirmedRows()).isEqualTo(CAPACITY - 2 + (int) created);
+        assertConsistent();
+    }
+
+    @RepeatedTest(5)
+    void 같은_사람의_취소가_동시에_여러_번_와도_인원은_한_번만_줄고_이벤트도_한_번이다() throws Exception {
+        savePost(null);
+        long user = newUser();
+        confirmedParticipant(user);
+        List<Callable<?>> tasks = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            tasks.add(() -> cancelService.cancel(postId, user));
+        }
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        // 이미 취소한 요청의 재시도도 200이라 모두 성공이다
+        assertThat(outcomes).allMatch(o -> o.error() == null);
+        assertThat(confirmedRows()).isZero();
+        assertThat(postRow().get("CONFIRMED_COUNT")).isEqualTo(1);
+        org.mockito.Mockito.verify(events, org.mockito.Mockito.times(1)).publish(org.mockito.ArgumentMatchers.any());
+        assertConsistent();
+    }
+
+    @RepeatedTest(5)
+    void 참가_신청과_작성자의_모집_취소가_동시에_와도_취소_뒤에는_확정되지_않는다() throws Exception {
+        savePost(null);
+        confirmedParticipant(newUser());
+        List<Callable<?>> tasks = new ArrayList<>();
+        tasks.add(() -> removeService.cancel(postId, authorId, null));
+        for (long applicant : newUsers(10)) {
+            tasks.add(() -> joinService.join(postId, applicant));
+        }
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        // 모집 취소는 참가자가 이미 있어서 항상 성공하고, 취소 뒤의 신청은 모집 중이 아님으로 거절된다
+        outcomes.stream().filter(o -> o.error() != null).forEach(o -> assertThat(o.error()).isEqualTo(ErrorCode.POST_NOT_OPEN));
+        var row = postRow();
+        assertThat(row.get("STATUS")).isEqualTo("CANCELLED");
+        assertThat(row.get("CLOSED_REASON")).isNull();
+        assertThat(((Number) row.get("CONFIRMED_COUNT")).intValue()).isEqualTo(confirmedRows() + 1);
+        // 취소 전에 들어온 신청만 확정됐다
+        assertThat(confirmedRows()).isEqualTo(1 + (int) outcomes.stream().filter(Outcome::created).count());
+    }
+
+    @RepeatedTest(5)
+    void 참가_취소와_자동_마감_작업이_마감_시간_경계에서_동시에_돌아도_상태가_어긋나지_않는다() throws Exception {
+        savePost(Duration.ofMillis(900));
+        long user = newUser();
+        confirmedParticipant(user);
+        // 마감 시간 직전부터 직후까지 취소와 정기 작업이 겹쳐 돈다
+        List<Callable<?>> tasks = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            long delay = 780L + i * 40L;
+            tasks.add(() -> {
+                Thread.sleep(delay);
+                return cancelService.cancel(postId, user);
+            });
+            tasks.add(() -> {
+                Thread.sleep(delay + 10);
+                return stateService.process(Instant.now());
+            });
+        }
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        outcomes.stream().filter(o -> o.error() != null).forEach(o -> assertThat(o.error()).isEqualTo(ErrorCode.CANCEL_DEADLINE_PASSED));
+        var row = postRow();
+        assertThat(((Number) row.get("CONFIRMED_COUNT")).intValue()).isEqualTo(confirmedRows() + 1);
+        // 정원이 차지 않았는데 정원으로 닫혀 있으면 안 된다. 마감 뒤라면 모집 완료(마감)여도 된다
+        assertThat(row.get("CLOSED_REASON")).isNotEqualTo("CAPACITY");
+        assertThat(row.get("STATUS")).isIn("OPEN", "CLOSED");
+        // 마감 전에 취소가 성공했다면 확정은 사라졌고, 모두 마감 뒤였다면 그대로 남아 있다
+        boolean cancelledInTime = outcomes.stream().anyMatch(o -> o.result() instanceof com.example.own.participation.dto.ParticipationCancelResponse);
+        assertThat(confirmedRows()).isEqualTo(cancelledInTime ? 0 : 1);
+    }
+
+    @RepeatedTest(5)
+    void 일정_변경과_참가_취소가_동시에_와도_인원이_맞고_둘_다_성공한다() throws Exception {
+        savePost(null);
+        long user = newUser();
+        confirmedParticipant(user);
+        OffsetDateTime newStart = OffsetDateTime.now().plusDays(3).withNano(0);
+        List<Callable<?>> tasks = new ArrayList<>();
+        tasks.add(() -> cancelService.cancel(postId, user));
+        tasks.add(() -> scheduleService.change(postId, authorId,
+                new PostScheduleRequest(newStart, newStart.plusHours(2), null, Region.SEO_GU, "새 장소", null)));
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        assertThat(outcomes).allMatch(o -> o.error() == null);
+        assertThat(confirmedRows()).isZero();
+        assertThat(jdbc.queryForObject("select place from posts where id = ?", String.class, postId)).isEqualTo("새 장소");
+        assertConsistent();
+    }
+
+    @RepeatedTest(3)
+    void 취소와_재신청이_같은_사람에게서_동시에_와도_확정은_많아야_하나이고_인원이_맞다() throws Exception {
+        savePost(null);
+        long user = newUser();
+        confirmedParticipant(user);
+        List<Callable<?>> tasks = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            tasks.add(() -> cancelService.cancel(postId, user));
+            tasks.add(() -> joinService.join(postId, user));
+        }
+
+        List<Outcome> outcomes = runTogether(tasks);
+
+        assertNoUnexpected(outcomes);
+        assertThat(outcomes).allMatch(o -> o.error() == null);
+        assertThat(confirmedRows()).isLessThanOrEqualTo(1);
         assertConsistent();
     }
 }
