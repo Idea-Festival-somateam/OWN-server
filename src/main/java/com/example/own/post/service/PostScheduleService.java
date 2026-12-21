@@ -44,6 +44,8 @@ public class PostScheduleService {
         if (!post.isChangeable(now)) {
             throw new BusinessException(ErrorCode.POST_NOT_EDITABLE);
         }
+        // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 재모집 여부를 제대로 묻는다 (FR-STATE-03, BR-05)
+        post.autoClose(now);
 
         Instant startAt = request.startAt().toInstant();
         Instant endAt = request.endAt().toInstant();
