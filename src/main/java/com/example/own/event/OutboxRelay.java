@@ -53,7 +53,12 @@ public class OutboxRelay {
         List<OutboxEvent> due = repository.findTop100ByStatusAndNextAttemptAtLessThanEqualOrderByIdAsc(
                 OutboxStatus.PENDING, Instant.now(clock));
         for (OutboxEvent row : due) {
-            send(row);
+            try {
+                send(row);
+            } catch (RuntimeException e) {
+                // 한 행의 실패가 나머지 행을 막지 않게 한다. 다음 주기에 다시 시도된다
+                log.error("Outbox 처리 실패 eventId={} type={}", row.getEventId(), row.getType(), e);
+            }
         }
     }
 
@@ -73,7 +78,7 @@ public class OutboxRelay {
     }
 
     private void record(Long id, boolean received) {
-        tx.executeWithoutResult(status -> repository.findById(id).ifPresent(row -> {
+        tx.executeWithoutResult(status -> repository.findById(id).filter(r -> r.getStatus() == OutboxStatus.PENDING).ifPresent(row -> {
             Instant now = Instant.now(clock);
             if (received) {
                 row.markPublished(now);

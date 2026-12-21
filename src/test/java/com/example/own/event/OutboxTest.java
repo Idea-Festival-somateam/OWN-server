@@ -166,4 +166,24 @@ class OutboxTest {
         verify(sender, atLeastOnce()).send(anyString());
         assertThat(row(event).getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
     }
+
+    @Test
+    void 이미_발행했거나_포기한_행은_다시_보내지_않는다() {
+        when(sender.send(anyString())).thenReturn(1L);
+        OwnEvent published = new OwnEvent(java.util.UUID.randomUUID(), "post.ended", 1,
+                java.time.OffsetDateTime.now(), new EventPayload.PostEnded(1));
+        OwnEvent failed = new OwnEvent(java.util.UUID.randomUUID(), "post.ended", 1,
+                java.time.OffsetDateTime.now(), new EventPayload.PostEnded(2));
+        java.time.Instant now = java.time.Instant.now();
+        OutboxEvent a = OutboxEvent.pending(published, "{}", now, now.minusSeconds(1));
+        a.markPublished(now);
+        OutboxEvent b = OutboxEvent.pending(failed, "{}", now, now.minusSeconds(1));
+        b.markAttemptFailed(now, 1);
+        outbox.save(a);
+        outbox.save(b);
+
+        relay.retryPending();
+
+        verify(sender, never()).send(anyString());
+    }
 }
