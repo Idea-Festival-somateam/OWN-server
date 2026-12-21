@@ -13,6 +13,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
@@ -27,7 +28,12 @@ import org.slf4j.LoggerFactory;
  * 상태는 PRD 6장 전이표대로만 바꾼다. 이 클래스의 메서드 한곳에서만 바꾸고, 전이표에 없는 전이는 만들지 않는다.
  */
 @Entity
-@Table(name = "posts")
+@Table(name = "posts", indexes = {
+        @Index(name = "idx_posts_status_start", columnList = "status, start_at"),
+        @Index(name = "idx_posts_status_created", columnList = "status, created_at"),
+        @Index(name = "idx_posts_status_deadline", columnList = "status, deadline_at"),
+        @Index(name = "idx_posts_author_start", columnList = "author_id, start_at")
+})
 public class Post {
 
     private static final Logger log = LoggerFactory.getLogger(Post.class);
@@ -59,6 +65,10 @@ public class Post {
 
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
+
+    /** 시작 시각의 시(한국 시간, 0~23). 시간대 필터를 DB에서 바로 걸 수 있게 시작 시간과 함께 맞춰 둔다. */
+    @Column(name = "start_hour", nullable = false)
+    private int startHour;
 
     @Column(name = "end_at", nullable = false)
     private Instant endAt;
@@ -136,6 +146,7 @@ public class Post {
         post.region = region;
         post.place = place;
         post.startAt = startAt;
+        post.startHour = hourOf(startAt);
         post.endAt = endAt;
         post.deadlineCustom = deadlineAt != null;
         post.deadlineAt = deadlineAt != null ? deadlineAt : startAt;
@@ -177,6 +188,10 @@ public class Post {
     public void replaceImages(List<String> imageUrls) {
         this.imageUrls.clear();
         this.imageUrls.addAll(imageUrls);
+    }
+
+    private static int hourOf(Instant instant) {
+        return instant.atZone(com.example.own.global.config.ClockConfig.SEOUL).getHour();
     }
 
     // ── 상태 변경은 아래 메서드에서만 한다. 모두 PostTransition(PRD 6.2)을 거치고, 표에 없는 전이는 거부한다. ──
@@ -258,6 +273,7 @@ public class Post {
                                   Boolean reopen, Instant now) {
         boolean decide = needsReopenDecision(effectiveDeadline(startAt, deadlineAt), now);
         this.startAt = startAt;
+        this.startHour = hourOf(startAt);
         this.endAt = endAt;
         this.deadlineCustom = deadlineAt != null;
         this.deadlineAt = effectiveDeadline(startAt, deadlineAt);
