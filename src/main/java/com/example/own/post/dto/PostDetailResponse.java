@@ -5,6 +5,7 @@ import com.example.own.post.domain.ClosedReason;
 import com.example.own.post.domain.JoinCheck;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
+import com.example.own.post.domain.PostState;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
@@ -61,6 +62,7 @@ public record PostDetailResponse(
      */
     public static PostDetailResponse of(Post post, User author, Long viewerId, Instant now) {
         List<String> imageUrls = post.getImageUrls();
+        PostState state = post.effectiveState(now);
         String myParticipation = viewerId == null ? null : (viewerId.equals(post.getAuthorId()) ? "AUTHOR" : "NONE");
         Joinable joinable = JoinCheck.blockedBy(post, viewerId, now)
                 .map(code -> new Joinable(false, code.name()))
@@ -78,8 +80,8 @@ public record PostDetailResponse(
                 post.isDeadlineCustom(),
                 post.getCapacity(),
                 post.getConfirmedCount(),
-                post.getStatus(),
-                post.getClosedReason(),
+                state.status(),
+                state.closedReason(),
                 post.getConditions(),
                 imageUrls.isEmpty() ? null : imageUrls.get(0),
                 new Author(author.getId(), author.getNickname(), author.getProfileImageUrl()),

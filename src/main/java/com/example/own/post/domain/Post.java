@@ -19,6 +19,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 모집글 (PRD BR-01~04, 6장). 시각은 Instant로 두고 DB에는 UTC로 저장한다.
@@ -27,6 +29,8 @@ import java.util.List;
 @Entity
 @Table(name = "posts")
 public class Post {
+
+    private static final Logger log = LoggerFactory.getLogger(Post.class);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -175,6 +179,8 @@ public class Post {
         this.imageUrls.addAll(imageUrls);
     }
 
+    // ── 상태 변경은 아래 메서드에서만 한다. 모두 PostTransition(PRD 6.2)을 거치고, 표에 없는 전이는 거부한다. ──
+
     /**
      * 정원을 바꾸고 PRD 6장 전이표대로 상태를 맞춘다. 확정 인원 이상인지는 호출하는 쪽이 {@link PostPolicy}로 먼저 확인한다.
      * <ul>
@@ -186,12 +192,39 @@ public class Post {
     public void changeCapacity(int newCapacity, Instant now) {
         this.capacity = newCapacity;
         if (status == PostStatus.OPEN && confirmedCount == capacity) {
-            status = PostStatus.CLOSED;
-            closedReason = ClosedReason.CAPACITY;
+            move(PostTransition.CAPACITY_EQUALS_CONFIRMED, now);
         } else if (status == PostStatus.CLOSED && closedReason == ClosedReason.CAPACITY
                 && confirmedCount < capacity && now.isBefore(deadlineAt)) {
-            status = PostStatus.OPEN;
-            closedReason = null;
+            move(PostTransition.CAPACITY_INCREASED_REOPEN, now);
+        }
+    }
+
+    /**
+     * 참가가 확정됐다. 확정 인원이 하나 늘고, 정원에 닿으면 모집 완료(정원)가 된다.
+     * 모집 중인지, 마감 전인지, 정원이 남았는지는 호출하는 쪽이 {@link JoinCheck} 등으로 먼저 확인한다.
+     */
+    public void confirmParticipant(Instant now) {
+        if (status != PostStatus.OPEN || confirmedCount >= capacity) {
+            throw rejected("참가를 확정할 수 없는 글이다: status=" + status + ", confirmed=" + confirmedCount
+                    + ", capacity=" + capacity);
+        }
+        confirmedCount++;
+        if (confirmedCount == capacity) {
+            move(PostTransition.CAPACITY_REACHED_BY_CONFIRM, now);
+        }
+    }
+
+    /**
+     * 확정 참가자가 취소했다. 확정 인원이 하나 줄고, 정원으로 닫혀 있었고 마감 전이면 모집 중으로 돌아간다.
+     * 마감으로 닫힌 글(모집 완료(마감))은 참가 취소로 모집 중이 되지 않는다 (6.3).
+     */
+    public void cancelParticipant(Instant now) {
+        if (confirmedCount <= 1) {
+            throw rejected("취소할 참가자가 없다: confirmed=" + confirmedCount);
+        }
+        confirmedCount--;
+        if (status == PostStatus.CLOSED && closedReason == ClosedReason.CAPACITY && now.isBefore(deadlineAt)) {
+            move(PostTransition.PARTICIPANT_CANCELLED_REOPEN, now);
         }
     }
 
@@ -232,13 +265,47 @@ public class Post {
         this.place = place;
 
         if (status == PostStatus.OPEN && !now.isBefore(this.deadlineAt)) {
-            status = PostStatus.CLOSED;
-            closedReason = ClosedReason.DEADLINE;
+            move(PostTransition.SCHEDULE_DEADLINE_PASSED, now);
             return false;
         }
         if (decide && Boolean.TRUE.equals(reopen)) {
-            status = PostStatus.OPEN;
-            closedReason = null;
+            move(PostTransition.SCHEDULE_REOPEN, now);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 작성자 취소. 모집 중이거나 모집 완료일 때만 모집 취소가 된다 (PRD 6장). 모집 취소에서는 어디로도 갈 수 없다.
+     * 참가자와 시작 시간 확인은 호출하는 쪽이 먼저 끝낸다.
+     */
+    public void cancel(Instant now) {
+        move(status == PostStatus.OPEN ? PostTransition.AUTHOR_CANCEL_FROM_OPEN : PostTransition.AUTHOR_CANCEL_FROM_CLOSED, now);
+    }
+
+    /**
+     * 마감 시간이 지난 모집 중인 글을 모집 완료(마감)로 바꾼다 (PRD 6장: 모집 중 + 마감 시간 도달).
+     * 정원으로 닫힌 글이나 이미 닫힌 글은 바꾸지 않는다 (전이표에 없다).
+     *
+     * @return 바뀌었으면 true
+     */
+    public boolean autoClose(Instant now) {
+        if (status == PostStatus.OPEN && !now.isBefore(deadlineAt)) {
+            move(PostTransition.DEADLINE_REACHED, now);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 종료 시간이 지난 모집 중·모집 완료 글을 종료로 바꾼다 (PRD 6장: 모집 완료 + 종료 시간 도달, 모집 중 + 종료 시간 도달).
+     * 모집 취소와 이미 종료된 글은 바꾸지 않는다. 닫힌 사유는 모집 완료일 때만 있으므로 지운다.
+     *
+     * @return 바뀌었으면 true
+     */
+    public boolean autoEnd(Instant now) {
+        if (isEnded(now) && status != PostStatus.ENDED) {
+            move(status == PostStatus.OPEN ? PostTransition.END_REACHED_FROM_OPEN : PostTransition.END_REACHED_FROM_CLOSED, now);
             return true;
         }
         return false;
@@ -254,46 +321,52 @@ public class Post {
         return !now.isBefore(startAt);
     }
 
-    /**
-     * 작성자 취소. 모집 중이거나 모집 완료일 때만 모집 취소가 된다 (PRD 6장). 모집 취소에서는 어디로도 갈 수 없다.
-     * 참가자와 시작 시간 확인은 호출하는 쪽이 먼저 끝낸다.
-     */
-    public void cancel() {
-        if (status != PostStatus.OPEN && status != PostStatus.CLOSED) {
-            throw new IllegalStateException("모집 중이거나 모집 완료인 글만 취소할 수 있다: " + status);
-        }
-        status = PostStatus.CANCELLED;
-        closedReason = null;
+    // ── 서버 시간으로 다시 판단 (FR-STATE-03, FR-STATE-04, PRD 10.3). 자동 마감·종료 작업이 늦어도 맞게 동작하게 한다. ──
+
+    /** 종료됐는가. 저장된 상태가 종료이거나, 모집 중·모집 완료인데 종료 시간이 지났으면(자동 종료 전) 종료로 본다 (BR-08). */
+    public boolean isEnded(Instant now) {
+        return status == PostStatus.ENDED
+                || ((status == PostStatus.OPEN || status == PostStatus.CLOSED) && !now.isBefore(endAt));
+    }
+
+    /** 작성자가 내용·일정을 바꾸거나 취소할 수 있는 글인가. 모집 취소된 글과 종료된 글은 바꿀 수 없다. */
+    public boolean isChangeable(Instant now) {
+        return status != PostStatus.CANCELLED && !isEnded(now);
     }
 
     /**
-     * 마감 시간이 지난 모집 중인 글을 모집 완료(마감)로 바꾼다 (PRD 6장: 모집 중 + 마감 시간 도달).
-     * 정원으로 닫힌 글이나 이미 닫힌 글은 바꾸지 않는다 (전이표에 없다).
-     *
-     * @return 바뀌었으면 true
+     * 서버 시간 기준의 상태. 저장된 값을 바꾸지 않고, 응답에 내보낼 값만 맞게 계산한다.
+     * 종료 시간이 지났으면 종료, 모집 중인데 마감 시간이 지났으면 모집 완료(마감)로 본다.
      */
-    public boolean autoClose(Instant now) {
+    public PostState effectiveState(Instant now) {
+        if (isEnded(now)) {
+            return new PostState(PostStatus.ENDED, null);
+        }
         if (status == PostStatus.OPEN && !now.isBefore(deadlineAt)) {
-            status = PostStatus.CLOSED;
-            closedReason = ClosedReason.DEADLINE;
-            return true;
+            return new PostState(PostStatus.CLOSED, ClosedReason.DEADLINE);
         }
-        return false;
+        return new PostState(status, closedReason);
     }
 
     /**
-     * 종료 시간이 지난 모집 중·모집 완료 글을 종료로 바꾼다 (PRD 6장: 모집 완료 + 종료 시간 도달, 모집 중 + 종료 시간 도달).
-     * 모집 취소와 이미 종료된 글은 바꾸지 않는다. 닫힌 사유는 모집 완료일 때만 있으므로 지운다.
-     *
-     * @return 바뀌었으면 true
+     * 전이표(PRD 6.2)에 있는 전이만 한다. 표에 없거나 6.3이 막는 전이는 로그를 남기고 거부한다.
+     * 이 메서드가 상태와 닫힌 사유를 바꾸는 유일한 곳이다.
      */
-    public boolean autoEnd(Instant now) {
-        if ((status == PostStatus.OPEN || status == PostStatus.CLOSED) && !now.isBefore(endAt)) {
-            status = PostStatus.ENDED;
-            closedReason = null;
-            return true;
+    private void move(PostTransition transition, Instant now) {
+        if (!transition.allowedFrom(status, closedReason)) {
+            throw rejected("허용되지 않는 상태 전이: " + transition + " (현재 " + status
+                    + (closedReason == null ? "" : "/" + closedReason) + ")");
         }
-        return false;
+        if (transition.deadlineMustBeFuture() && !now.isBefore(deadlineAt)) {
+            throw rejected("마감 시간이 지난 글은 모집 중으로 돌아갈 수 없다: " + transition);
+        }
+        status = transition.to();
+        closedReason = transition.toReason();
+    }
+
+    private IllegalPostTransitionException rejected(String message) {
+        log.warn("모집글 상태 변경 거부 postId={} {}", id, message);
+        return new IllegalPostTransitionException(message);
     }
 
     public Long getId() {

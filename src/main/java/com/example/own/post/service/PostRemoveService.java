@@ -5,7 +5,6 @@ import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
-import com.example.own.post.domain.PostStatus;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.user.domain.User;
@@ -62,8 +61,7 @@ public class PostRemoveService {
         requireAuthor(post, userId);
         // 이미 취소됐거나 종료된 글은 바꿀 수 없다. 종료 시간이 지났으면 자동 종료 전이라도 종료로 본다 (BR-08)
         Instant now = clock.instant();
-        if (post.getStatus() == PostStatus.CANCELLED || post.getStatus() == PostStatus.ENDED
-                || !now.isBefore(post.getEndAt())) {
+        if (!post.isChangeable(now)) {
             throw new BusinessException(ErrorCode.POST_NOT_EDITABLE);
         }
         if (post.hasStarted(now)) {
@@ -72,7 +70,7 @@ public class PostRemoveService {
         if (!post.hasParticipants()) {
             throw new BusinessException(ErrorCode.POST_HAS_NO_PARTICIPANTS);
         }
-        post.cancel();
+        post.cancel(now);
         events.publish(new EventPayload.PostCancelled(postId));
 
         User author = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));

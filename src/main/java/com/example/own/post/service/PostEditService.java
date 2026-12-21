@@ -5,7 +5,6 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostPolicy;
-import com.example.own.post.domain.PostStatus;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostUpdateRequest;
 import com.example.own.post.repository.PostRepository;
@@ -43,8 +42,7 @@ public class PostEditService {
         }
         Instant now = clock.instant();
         // 종료·취소된 글은 바꿀 수 없다. 종료 시간이 지났으면 자동 종료 전이라도 종료로 본다 (BR-08)
-        if (post.getStatus() == PostStatus.CANCELLED || post.getStatus() == PostStatus.ENDED
-                || !now.isBefore(post.getEndAt())) {
+        if (!post.isChangeable(now)) {
             throw new BusinessException(ErrorCode.POST_NOT_EDITABLE);
         }
 
@@ -60,6 +58,8 @@ public class PostEditService {
             postImageUrls.validate(post.getAuthorId(), request.imageUrls());
         }
 
+        // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 정원 변경이 닫힌 사유를 잘못 정하지 않는다 (FR-STATE-03)
+        post.autoClose(now);
         post.editContent(request.title() == null ? null : request.title().strip(), request.description());
         if (request.capacity() != null) {
             post.changeCapacity(request.capacity(), now);

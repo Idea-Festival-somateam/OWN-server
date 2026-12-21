@@ -4,7 +4,6 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostPolicy;
-import com.example.own.post.domain.PostStatus;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
@@ -44,10 +43,11 @@ public class PostScheduleService {
         }
         Instant now = clock.instant();
         // 종료·취소된 글은 바꿀 수 없다. 종료 시간이 지났으면 자동 종료 전이라도 종료로 본다 (BR-08)
-        if (post.getStatus() == PostStatus.CANCELLED || post.getStatus() == PostStatus.ENDED
-                || !now.isBefore(post.getEndAt())) {
+        if (!post.isChangeable(now)) {
             throw new BusinessException(ErrorCode.POST_NOT_EDITABLE);
         }
+        // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 재모집 여부를 제대로 묻는다 (FR-STATE-03, BR-05)
+        post.autoClose(now);
 
         Instant startAt = request.startAt().toInstant();
         Instant endAt = request.endAt().toInstant();
