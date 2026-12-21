@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>user.blocked·user.unblocked 이벤트 발행: 공통 이벤트 발행(#71)이 dev에 들어오면 더한다 (2026-12-21 결정).</li>
  *   <li>서로의 팔로우 끊기: 팔로우(#8)를 만들 때 더한다.</li>
- *   <li>모집글·추천 숨김, 참가 막기: 각 기능에서 이 차단을 읽어 처리한다.</li>
+ *   <li>모집글·추천 숨김, 참가 막기: 각 기능에서 {@link BlockQuery}로 차단 관계를 읽어 처리한다.</li>
  * </ul>
  */
 @Service
