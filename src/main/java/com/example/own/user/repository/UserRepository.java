@@ -3,8 +3,10 @@ package com.example.own.user.repository;
 import com.example.own.user.domain.User;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -25,4 +27,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
             where u.id = :userId and u.regions is not empty and u.sports is not empty
             """)
     boolean isOnboardingCompleted(@Param("userId") Long userId);
+
+    /**
+     * 프로필 사진 주소만 바꾼다. S3 업로드가 끝난 뒤 짧은 트랜잭션으로 부른다.
+     *
+     * @return 바꾼 행 수. 사용자가 없으면 0
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("update User u set u.profileImageUrl = :url where u.id = :userId")
+    int updateProfileImageUrl(@Param("userId") Long userId, @Param("url") String url);
 }

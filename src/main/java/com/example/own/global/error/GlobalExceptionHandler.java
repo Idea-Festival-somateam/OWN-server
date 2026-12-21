@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 /**
  * 모든 실패 응답을 공통 에러 형식으로 바꾼다.
@@ -54,6 +56,19 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
+        return badRequest(List.of());
+    }
+
+    /** 사진이 spring.servlet.multipart 크기 제한(5MB)을 넘었을 때. 컨트롤러에 오기 전에 걸린다. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        ErrorCode code = ErrorCode.FILE_TOO_LARGE;
+        return ResponseEntity.status(code.status()).body(ErrorResponse.of(code));
+    }
+
+    /** 사진 API에 multipart가 아닌 요청을 보냈거나 multipart 본문이 깨졌을 때 */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleBadMultipart(MultipartException e) {
         return badRequest(List.of());
     }
 
