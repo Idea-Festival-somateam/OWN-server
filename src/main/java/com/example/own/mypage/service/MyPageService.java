@@ -7,7 +7,6 @@ import com.example.own.global.page.PageResponse;
 import com.example.own.mypage.domain.ParticipationScope;
 import com.example.own.mypage.dto.MyParticipationResponse;
 import com.example.own.mypage.repository.MyParticipationRepository;
-import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.domain.PostStatusFilter;
 import com.example.own.post.dto.PostSummaryResponse;
