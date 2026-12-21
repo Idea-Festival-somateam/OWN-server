@@ -4,10 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +50,7 @@ class EventPublisherTest {
         });
 
         ArgumentCaptor<OwnEvent> sent = forClass(OwnEvent.class);
-        verify(sender).send(sent.capture());
+        verify(sender, timeout(2000)).send(sent.capture());
         assertThat(sent.getValue()).isSameAs(created[0]);
         assertThat(sent.getValue().type()).isEqualTo("post.created");
         assertThat(sent.getValue().version()).isEqualTo(1);
