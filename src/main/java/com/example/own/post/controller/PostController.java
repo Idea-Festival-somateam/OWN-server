@@ -2,6 +2,7 @@ package com.example.own.post.controller;
 
 import com.example.own.global.security.CurrentUser;
 import com.example.own.post.dto.PostCreateRequest;
+import com.example.own.post.dto.PostCancelRequest;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
@@ -10,8 +11,10 @@ import com.example.own.post.service.PostEditService;
 import com.example.own.post.service.PostScheduleService;
 import com.example.own.post.service.PostCreateService;
 import com.example.own.post.service.PostQueryService;
+import com.example.own.post.service.PostRemoveService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,13 +31,16 @@ public class PostController {
     private final PostQueryService queryService;
     private final PostEditService editService;
     private final PostScheduleService scheduleService;
+    private final PostRemoveService removeService;
 
     public PostController(PostCreateService createService, PostQueryService queryService,
-                          PostEditService editService, PostScheduleService scheduleService) {
+                          PostEditService editService, PostScheduleService scheduleService,
+                          PostRemoveService removeService) {
         this.createService = createService;
         this.queryService = queryService;
         this.editService = editService;
         this.scheduleService = scheduleService;
+        this.removeService = removeService;
     }
 
     /** 모집글 작성. 회원만 쓸 수 있다. 작성자는 토큰의 사용자다. */
@@ -62,5 +68,19 @@ public class PostController {
     public PostScheduleResponse changeSchedule(@PathVariable long postId, @CurrentUser Long userId,
                                                @Valid @RequestBody PostScheduleRequest request) {
         return scheduleService.change(postId, userId, request);
+    }
+
+    /** 모집글 삭제. 작성자만, 모임 시작 전이고 참가자가 없을 때만 된다. DB에서 실제로 지운다. */
+    @DeleteMapping("/v1/posts/{postId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long postId, @CurrentUser Long userId) {
+        removeService.delete(postId, userId);
+    }
+
+    /** 모집 취소. 작성자만, 모임 시작 전이고 참가자가 있을 때 쓴다. 본문(reason)은 생략해도 된다. */
+    @PostMapping("/v1/posts/{postId}/cancel")
+    public PostDetailResponse cancel(@PathVariable long postId, @CurrentUser Long userId,
+                                     @Valid @RequestBody(required = false) PostCancelRequest request) {
+        return removeService.cancel(postId, userId, request == null ? null : request.reason());
     }
 }

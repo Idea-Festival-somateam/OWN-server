@@ -244,6 +244,28 @@ public class Post {
         return false;
     }
 
+    /** 작성자 말고 확정된 참가자가 있는가. 확정 인원에는 작성자 1명이 처음부터 들어 있다 (BR-01). */
+    public boolean hasParticipants() {
+        return confirmedCount > 1;
+    }
+
+    /** 모임이 시작했는가 (삭제·모집 취소는 시작 전까지만 된다, BR-07). 시작 시간 정각부터 시작한 것으로 본다. */
+    public boolean hasStarted(Instant now) {
+        return !now.isBefore(startAt);
+    }
+
+    /**
+     * 작성자 취소. 모집 중이거나 모집 완료일 때만 모집 취소가 된다 (PRD 6장). 모집 취소에서는 어디로도 갈 수 없다.
+     * 참가자와 시작 시간 확인은 호출하는 쪽이 먼저 끝낸다.
+     */
+    public void cancel() {
+        if (status != PostStatus.OPEN && status != PostStatus.CLOSED) {
+            throw new IllegalStateException("모집 중이거나 모집 완료인 글만 취소할 수 있다: " + status);
+        }
+        status = PostStatus.CANCELLED;
+        closedReason = null;
+    }
+
     public Long getId() {
         return id;
     }
