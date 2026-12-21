@@ -2,6 +2,7 @@ package com.example.own.user.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -148,6 +149,31 @@ class ProfileUpdateControllerTest {
         doReturn(false).when(userRepository).existsByNicknameKey(anyString());
 
         expectError(update("{\"nickname\":\"동시닉네임\"}"), 409, "NICKNAME_DUPLICATED");
+    }
+
+    @Test
+    void 바꾸는_사이에_따로_저장된_사진_주소와_공개_설정을_되돌리지_않는다() throws Exception {
+        // 회원을 읽은 뒤 저장하기 전에 사진 올리기·공개 설정 변경이 먼저 저장되는 상황
+        doAnswer(invocation -> {
+            jdbc.update("update users set profile_image_url = 'https://s3/new.jpg', gender_public = false where id = ?",
+                    userId);
+            return false;
+        }).when(userRepository).existsByNicknameKey(anyString());
+
+        update("{\"nickname\":\"새이름\",\"bio\":\"소개\"}").andExpect(status().isOk());
+
+        Map<String, Object> saved = jdbc.queryForMap(
+                "select nickname, profile_image_url, gender_public from users where id = ?", userId);
+        assertThat(saved).containsEntry("nickname", "새이름")
+                .containsEntry("profile_image_url", "https://s3/new.jpg")
+                .containsEntry("gender_public", false);
+    }
+
+    @Test
+    void 자기소개_길이는_UTF16으로_센다() throws Exception {
+        // 이모지 하나는 UTF-16으로 2자다. 75개면 150자라 되고, 한 글자 더하면 151자라 400이다.
+        update("{\"bio\":\"" + "😀".repeat(75) + "\"}").andExpect(status().isOk());
+        expectError(update("{\"bio\":\"" + "😀".repeat(75) + "a\"}"), 400, "INVALID_REQUEST");
     }
 
     @ParameterizedTest

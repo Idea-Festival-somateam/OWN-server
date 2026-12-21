@@ -22,7 +22,7 @@ class S3ImageStorageTest {
     final S3Utilities utilities = S3Utilities.builder().region(Region.AP_NORTHEAST_2).build();
 
     @Test
-    void 폴더_이름_확장자로_키를_만들어_Content_Type과_함께_올리고_공개_주소를_준다() {
+    void 폴더_이름_무작위값_확장자로_키를_만들어_Content_Type과_함께_올리고_공개_주소를_준다() {
         S3ImageStorage storage = new S3ImageStorage(client, utilities, "own-images");
         UploadedImage image = new UploadedImage(TestImages.png(100), ImageType.PNG);
 
@@ -31,9 +31,21 @@ class S3ImageStorageTest {
         ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(client).putObject(request.capture(), any(RequestBody.class));
         assertThat(request.getValue().bucket()).isEqualTo("own-images");
-        assertThat(request.getValue().key()).isEqualTo("profile/7_1733148000.png");
+        String key = request.getValue().key();
+        assertThat(key).matches("profile/7_1733148000_[0-9a-f]{32}\\.png");
         assertThat(request.getValue().contentType()).isEqualTo("image/png");
-        assertThat(url).isEqualTo("https://own-images.s3.ap-northeast-2.amazonaws.com/profile/7_1733148000.png");
+        assertThat(url).isEqualTo("https://own-images.s3.ap-northeast-2.amazonaws.com/" + key);
+    }
+
+    @Test
+    void 같은_이름으로_두_번_올려도_키가_달라_덮어쓰지_않는다() {
+        S3ImageStorage storage = new S3ImageStorage(client, utilities, "own-images");
+        UploadedImage image = new UploadedImage(TestImages.jpeg(100), ImageType.JPEG);
+
+        String first = storage.store("post", "7_1733148000", image);
+        String second = storage.store("post", "7_1733148000", image);
+
+        assertThat(first).isNotEqualTo(second);
     }
 
     @Test
