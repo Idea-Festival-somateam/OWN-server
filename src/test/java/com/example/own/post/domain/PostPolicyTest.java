@@ -130,10 +130,19 @@ class PostPolicyTest {
 
     @Test
     void 사진은_3장까지_통과하고_4장부터_TOO_MANY_IMAGES() {
-        assertThatCode(() -> PostPolicy.validateImages(List.of("a", "b", "c"))).doesNotThrowAnyException();
-        assertThatThrownBy(() -> PostPolicy.validateImages(List.of("a", "b", "c", "d")))
+        assertThatCode(() -> PostPolicy.validateImages(List.of("p/1", "p/2", "p/3"), "p/")).doesNotThrowAnyException();
+        assertThatThrownBy(() -> PostPolicy.validateImages(List.of("p/1", "p/2", "p/3", "p/4"), "p/"))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_IMAGES));
+    }
+
+    @Test
+    void 우리_버킷이_아닌_사진_주소는_거부한다() {
+        assertThatThrownBy(() -> PostPolicy.validateImages(List.of("https://evil.example/x.jpg"), "p/"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
+        assertThatThrownBy(() -> PostPolicy.validateImages(List.of("p/1"), null))
+                .isInstanceOf(BusinessException.class);
     }
 
     @Test

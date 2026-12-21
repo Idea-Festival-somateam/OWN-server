@@ -22,9 +22,11 @@ public class PostEditService {
 
     private final PostRepository posts;
     private final UserRepository users;
+    private final PostImageUrls postImageUrls;
     private final Clock clock;
 
-    PostEditService(PostRepository posts, UserRepository users, Clock clock) {
+    PostEditService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls, Clock clock) {
+        this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.users = users;
         this.clock = clock;
@@ -55,7 +57,7 @@ public class PostEditService {
             PostPolicy.validateConditions(conditions);
         }
         if (request.imageUrls() != null) {
-            PostPolicy.validateImages(request.imageUrls());
+            postImageUrls.validate(post.getAuthorId(), request.imageUrls());
         }
 
         post.editContent(request.title() == null ? null : request.title().strip(), request.description());
