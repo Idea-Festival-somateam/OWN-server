@@ -142,6 +142,19 @@ public class User {
         this.bio = bio;
     }
 
+    /** 공개 설정을 바꾼다 (PRD BR-16). null인 값은 그대로 둔다. */
+    public void changeVisibility(Boolean genderPublic, Boolean agePublic, Boolean regionPublic) {
+        if (genderPublic != null) {
+            this.genderPublic = genderPublic;
+        }
+        if (agePublic != null) {
+            this.agePublic = agePublic;
+        }
+        if (regionPublic != null) {
+            this.regionPublic = regionPublic;
+        }
+    }
+
     /**
      * 활동 지역, 관심 종목, 선호 시간을 통째로 바꾼다 (PUT /v1/me/preferences). 넘긴 순서대로 저장한다.
      * 중복·sportOther 규칙 검사는 부르는 쪽(PreferencesService)에서 한다.
