@@ -3,6 +3,7 @@ package com.example.own.block.service;
 import com.example.own.block.domain.Block;
 import com.example.own.block.dto.BlockResponse;
 import com.example.own.block.repository.BlockRepository;
+import com.example.own.follow.service.FollowService;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -21,12 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 차단하기, 차단 목록, 차단 해제 (PRD FR-SAFE-02, BR-25, contracts/api/05-mypage-notification.md).
+ * 차단하면 서로의 팔로우를 끊는다.
  *
  * <p>아직 하지 않는 것:
  * <ul>
  *   <li>user.blocked·user.unblocked 이벤트 발행: 공통 이벤트 발행(#71)이 dev에 들어오면 더한다 (2026-12-21 결정).</li>
- *   <li>서로의 팔로우 끊기: 팔로우(#8)를 만들 때 더한다.</li>
- *   <li>모집글·추천 숨김, 참가 막기: 각 기능에서 이 차단을 읽어 처리한다.</li>
+ *   <li>모집글·추천 숨김, 참가 막기: 각 기능에서 {@link BlockQuery}로 차단 관계를 읽어 처리한다.</li>
  * </ul>
  */
 @Service
@@ -34,11 +35,14 @@ public class BlockService {
 
     private final BlockRepository blockRepository;
     private final UserRepository userRepository;
+    private final FollowService followService;
     private final Clock clock;
 
-    public BlockService(BlockRepository blockRepository, UserRepository userRepository, Clock clock) {
+    public BlockService(BlockRepository blockRepository, UserRepository userRepository, FollowService followService,
+                        Clock clock) {
         this.blockRepository = blockRepository;
         this.userRepository = userRepository;
+        this.followService = followService;
         this.clock = clock;
     }
 
@@ -61,6 +65,16 @@ public class BlockService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         User blocker = userRepository.findById(blockerId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        BlockResponse response = saveOrGetExisting(blocker, target);
+        // 차단을 저장(커밋)한 다음에 끊어야 동시에 들어온 팔로우가 남지 않는다. 이미 차단돼 있었어도 다시 끊는다
+        // (지난번에 팔로우를 끊다 실패했으면 이번에 마저 끊긴다)
+        followService.cutBetween(blockerId, targetId);
+        return response;
+    }
+
+    private BlockResponse saveOrGetExisting(User blocker, User target) {
+        long blockerId = blocker.getId();
+        long targetId = target.getId();
         var existing = blockRepository.findWithBlocked(blockerId, targetId);
         if (existing.isPresent()) {
             return BlockResponse.from(existing.get());
