@@ -14,12 +14,13 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 
 - 빌드: `./gradlew build` (PowerShell은 `.\gradlew.bat build`)
 - 테스트: `./gradlew test` · 동시성 테스트: `./gradlew concurrencyTest` · Redis 테스트(Redis 필요): `./gradlew redisTest`
-- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `TERMS_SERVICE_URL`, `TERMS_PRIVACY_URL`)
+- 실행: `./gradlew bootRun` (환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `TERMS_SERVICE_URL`, `TERMS_PRIVACY_URL`, `AWS_S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`)
 
 ## 구조
 
 - `com.example.own.<도메인>`: auth, user, follow, block, post, participation, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
 - `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
+- 사진 업로드는 `global.storage`를 쓴다: `UploadedImage.from(file)`로 jpg·png·5MB를 검사하고 촬영 위치(GPS)를 지운 뒤, `ImageUploadLimiter.tryAcquire(userId)`로 하루 30번(프로필·모집글 합산)을 확인하고 `ImageStorage.store(...)`로 S3에 저장한다. 테스트에서는 `ImageStorage`와 `ImageUploadLimiter`를 가짜로 바꾼다.
 - 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.
 - 시각은 엔티티에서 `Instant`로 두고 DB에는 UTC로 저장한다. 응답에는 `ClockConfig.toSeoul`로 바꿔 넣는다 (+09:00).
 - DB 구조: `db/schema.sql`(빈 DB용 전체 구조), `db/changes/`(이미 쓰는 DB에 실행할 변경 SQL, 날짜 이름). 운영은 `ddl-auto=validate`라 엔티티를 바꾸면 둘 다 고친다. `SchemaFileTest`가 schema.sql을 엔티티와 비교하고, 다르면 `build/generated-schema.sql`을 보고 옮긴다.
