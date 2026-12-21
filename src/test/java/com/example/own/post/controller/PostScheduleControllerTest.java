@@ -286,6 +286,17 @@ class PostScheduleControllerTest {
     }
 
     @Test
+    void 자동_마감_전이라도_마감_시간이_지난_글의_마감을_미루면_REOPEN_DECISION_REQUIRED() throws Exception {
+        // 저장된 상태는 아직 OPEN이지만 마감 시간이 이미 지났다 (스케줄러가 아직 안 돈 상황)
+        sql("update posts set confirmed_count = 3, start_at = ?, end_at = ?, deadline_at = ? where id = ?",
+                ts(Duration.ofHours(1)), ts(Duration.ofHours(3)), ts(Duration.ofSeconds(-30)), postId);
+
+        assertRejected(change(body(null, "null")), 409, "REOPEN_DECISION_REQUIRED");
+
+        assertThat(reload().getPlace()).isEqualTo("운암동 국민체육센터");
+    }
+
+    @Test
     void reopen이_true면_모집_중으로_돌아가고_reopened가_true다() throws Exception {
         closeByDeadline(3);
 

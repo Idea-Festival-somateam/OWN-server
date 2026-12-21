@@ -13,11 +13,11 @@ import java.util.List;
  * 일정과 장소는 /schedule에서 바꾼다. 여기서 보낸 다른 필드는 무시한다.
  */
 public record PostUpdateRequest(
-        @Size(max = 40) @Pattern(regexp = ".*\\S.*") String title,
-        @Size(max = 1000) @Pattern(regexp = ".*\\S.*") String description,
+        @Size(max = 40) @Pattern(regexp = "(?s).*\\S.*") String title,
+        @Size(max = 1000) @Pattern(regexp = "(?s).*\\S.*") String description,
         Integer capacity,
         @Valid PostCreateRequest.Conditions conditions,
-        List<@jakarta.validation.constraints.NotBlank @Size(max = 500) String> imageUrls) {
+        List<String> imageUrls) {
 
     public PostConditions conditionsOrNull() {
         return conditions == null ? null : conditions.toDomain();

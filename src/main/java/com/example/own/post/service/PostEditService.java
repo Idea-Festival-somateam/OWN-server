@@ -21,9 +21,11 @@ public class PostEditService {
 
     private final PostRepository posts;
     private final UserRepository users;
+    private final PostImageUrls postImageUrls;
     private final Clock clock;
 
-    PostEditService(PostRepository posts, UserRepository users, Clock clock) {
+    PostEditService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls, Clock clock) {
+        this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.users = users;
         this.clock = clock;
@@ -53,7 +55,7 @@ public class PostEditService {
             PostPolicy.validateConditions(conditions);
         }
         if (request.imageUrls() != null) {
-            PostPolicy.validateImages(request.imageUrls());
+            postImageUrls.validate(post.getAuthorId(), request.imageUrls());
         }
 
         // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 정원 변경이 닫힌 사유를 잘못 정하지 않는다 (FR-STATE-03)
