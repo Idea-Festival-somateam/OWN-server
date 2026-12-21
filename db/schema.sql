@@ -4,6 +4,20 @@
 -- SchemaFileTest가 이 파일을 엔티티와 비교한다. 엔티티를 바꾸면 build/generated-schema.sql 내용으로 바꾸고
 -- db/changes/에 변경 SQL을 더한다. 이 설명 줄('--')은 비교하지 않는다.
 
+
+    create table outbox_event (
+        attempts integer not null,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        next_attempt_at datetime(6) not null,
+        published_at datetime(6),
+        event_id varchar(36) not null,
+        type varchar(50) not null,
+        message varchar(4000) not null,
+        status enum ('FAILED','PENDING','PUBLISHED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table terms_agreements (
         version integer not null,
         agreed_at datetime(6) not null,
@@ -55,6 +69,12 @@
         gender enum ('FEMALE','MALE') not null,
         primary key (id)
     ) engine=InnoDB;
+
+    create index idx_outbox_status_next 
+       on outbox_event (status, next_attempt_at);
+
+    alter table outbox_event 
+       add constraint UKc7pmgf9c7t5nt657in8sec87v unique (event_id);
 
     alter table terms_agreements 
        add constraint uk_terms_agreements_user_terms_version unique (user_id, terms_code, version);
