@@ -149,6 +149,52 @@ public class Post {
         return post;
     }
 
+    /** 제목과 설명을 바꾼다. 값이 null이면 그대로 둔다. */
+    public void editContent(String title, String description) {
+        if (title != null) {
+            this.title = title;
+        }
+        if (description != null) {
+            this.description = description;
+        }
+    }
+
+    /**
+     * 참가 조건을 통째로 바꾼다. 이미 확정된 참가자는 그대로 두고 새로 신청하는 사람부터 적용된다 (BR-02).
+     */
+    public void changeConditions(PostConditions conditions) {
+        this.levelMin = conditions.levelMin();
+        this.levelMax = conditions.levelMax();
+        this.requiredGender = conditions.gender();
+        this.ageMin = conditions.ageMin();
+        this.ageMax = conditions.ageMax();
+    }
+
+    public void replaceImages(List<String> imageUrls) {
+        this.imageUrls.clear();
+        this.imageUrls.addAll(imageUrls);
+    }
+
+    /**
+     * 정원을 바꾸고 PRD 6장 전이표대로 상태를 맞춘다. 확정 인원 이상인지는 호출하는 쪽이 {@link PostPolicy}로 먼저 확인한다.
+     * <ul>
+     *   <li>모집 중이고 정원 = 확정 인원이면 모집 완료(정원)</li>
+     *   <li>모집 완료(정원)이고 자리가 남고 마감 시간 전이면 모집 중</li>
+     * </ul>
+     * 그 밖의 상태(모집 완료(마감), 취소, 종료)는 정원만 바뀐다.
+     */
+    public void changeCapacity(int newCapacity, Instant now) {
+        this.capacity = newCapacity;
+        if (status == PostStatus.OPEN && confirmedCount == capacity) {
+            status = PostStatus.CLOSED;
+            closedReason = ClosedReason.CAPACITY;
+        } else if (status == PostStatus.CLOSED && closedReason == ClosedReason.CAPACITY
+                && confirmedCount < capacity && now.isBefore(deadlineAt)) {
+            status = PostStatus.OPEN;
+            closedReason = null;
+        }
+    }
+
     public Long getId() {
         return id;
     }
