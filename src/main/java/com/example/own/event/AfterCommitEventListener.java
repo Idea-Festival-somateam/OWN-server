@@ -12,38 +12,38 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * 트랜잭션이 커밋된 뒤에만 이벤트를 Redis로 보낸다. 롤백되면 이 메서드는 불리지 않는다.
- * 발행은 요청 스레드가 아니라 전용 Executor에서 한다. Redis가 느려도 요청이 멈추거나 DB 커넥션을
- * 붙잡지 않는다. 발행이 실패해도 이미 커밋된 업무는 되돌리지 않는다. 실패는 로그로 남긴다.
+ * 발행은 요청 스레드가 아니라 전용 Executor에서 한다. 요청은 Redis를 기다리지 않고, 요청의 DB 커넥션도
+ * 붙잡지 않는다. 이때 못 보내도 Outbox 행이 남아 있어서 스케줄러가 다시 보낸다.
  */
 @Component
 class AfterCommitEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(AfterCommitEventListener.class);
 
-    private final RedisEventSender sender;
+    private final OutboxRelay relay;
     private final TaskExecutor executor;
 
-    AfterCommitEventListener(RedisEventSender sender, @Qualifier(EventExecutorConfig.NAME) TaskExecutor executor) {
-        this.sender = sender;
+    AfterCommitEventListener(OutboxRelay relay, @Qualifier(EventExecutorConfig.NAME) TaskExecutor executor) {
+        this.relay = relay;
         this.executor = executor;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCommit(EventPublishRequested request) {
-        OwnEvent event = request.event();
+        String eventId = request.eventId();
         try {
-            executor.execute(() -> send(event));
+            executor.execute(() -> dispatch(eventId));
         } catch (RejectedExecutionException e) {
-            log.error("이벤트 발행 대기열이 가득 참 eventId={} type={}", event.eventId(), event.type(), e);
+            // Outbox 행이 남아 있어 스케줄러가 다시 보낸다
+            log.warn("이벤트 발행 대기열이 가득 차 스케줄러에 맡긴다 eventId={}", eventId);
         }
     }
 
-    private void send(OwnEvent event) {
+    private void dispatch(String eventId) {
         try {
-            sender.send(event);
+            relay.dispatch(eventId);
         } catch (RuntimeException e) {
-            // payload에 개인정보가 있을 수 있어 eventId와 type만 남긴다
-            log.error("이벤트 발행 실패 eventId={} type={}", event.eventId(), event.type(), e);
+            log.warn("이벤트 발행 실패, 스케줄러가 다시 보낸다 eventId={}", eventId, e);
         }
     }
 }
