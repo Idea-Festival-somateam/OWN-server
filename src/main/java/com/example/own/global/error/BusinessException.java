@@ -10,6 +10,7 @@ import java.util.List;
 public class BusinessException extends RuntimeException {
 
     private final ErrorCode errorCode;
+    private final String userMessage;
     private final List<ErrorResponse.Detail> details;
 
     public BusinessException(ErrorCode errorCode) {
@@ -17,13 +18,24 @@ public class BusinessException extends RuntimeException {
     }
 
     public BusinessException(ErrorCode errorCode, List<ErrorResponse.Detail> details) {
+        this(errorCode, errorCode.message(), details);
+    }
+
+    /** 계약의 안내 문구에 바뀌는 값이 들어갈 때만 쓴다. 예: CODE_INVALID의 남은 횟수 */
+    public BusinessException(ErrorCode errorCode, String userMessage, List<ErrorResponse.Detail> details) {
         super(errorCode.name());
         this.errorCode = errorCode;
+        this.userMessage = userMessage;
         this.details = List.copyOf(details);
     }
 
     public ErrorCode errorCode() {
         return errorCode;
+    }
+
+    /** 앱이 화면에 그대로 보여주는 문구 */
+    public String userMessage() {
+        return userMessage;
     }
 
     public List<ErrorResponse.Detail> details() {

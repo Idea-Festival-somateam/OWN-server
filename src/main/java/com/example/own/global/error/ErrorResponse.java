@@ -1,5 +1,6 @@
 package com.example.own.global.error;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
@@ -8,8 +9,17 @@ import java.util.List;
  */
 public record ErrorResponse(String code, String message, List<Detail> details) {
 
-    /** 입력값 오류일 때 필드별 이유. 예: { "field": "nickname", "reason": "DUPLICATED" } */
-    public record Detail(String field, String reason) {
+    /**
+     * 입력값 오류일 때 필드별 이유. 예: { "field": "nickname", "reason": "DUPLICATED" }
+     *
+     * @param remainingAttempts CODE_INVALID의 남은 횟수. 다른 에러에서는 null이고 응답에 넣지 않는다
+     */
+    public record Detail(String field, String reason,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) Integer remainingAttempts) {
+
+        public Detail(String field, String reason) {
+            this(field, reason, null);
+        }
     }
 
     public static ErrorResponse of(ErrorCode errorCode) {
