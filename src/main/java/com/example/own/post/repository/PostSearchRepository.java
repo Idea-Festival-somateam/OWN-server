@@ -101,6 +101,25 @@ public class PostSearchRepository {
     }
 
     /**
+     * AI 챗봇 추천의 1차 후보 (BR-24). 서버 시간 기준으로 모집 중인 글을 시작이 가까운 순으로 읽는다. 종목이 기타인 글도 포함한다.
+     * 내가 쓴 글과 excludedAuthorIds(차단 관계)의 글은 처음부터 뺀다. 참가할 수 있는지는 호출하는 쪽이 JoinCheck로 거른다.
+     */
+    public List<Post> openPostsByStart(long userId, Collection<Long> excludedAuthorIds, Instant now, int offset, int size) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Post> query = cb.createQuery(Post.class);
+        Root<Post> root = query.from(Post.class);
+        List<Predicate> where = new ArrayList<>();
+        where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        where.add(cb.notEqual(root.get("authorId"), userId));
+        if (!excludedAuthorIds.isEmpty()) {
+            where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
+        }
+        query.select(root).where(where.toArray(Predicate[]::new))
+                .orderBy(cb.asc(root.get("startAt")), cb.asc(root.get("id")));
+        return em.createQuery(query).setFirstResult(offset).setMaxResults(size).getResultList();
+    }
+
+    /**
      * 그 사람이 주최한 모임 (BR-28). 모집 중, 모집 완료, 종료만 주고 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다.
      */
     public Result hosted(long authorId, int page, int size, Instant now) {
