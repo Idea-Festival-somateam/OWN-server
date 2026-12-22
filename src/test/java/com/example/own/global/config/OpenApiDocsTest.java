@@ -39,6 +39,15 @@ class OpenApiDocsTest {
     }
 
     @Test
+    void 로그인_사용자는_쿼리_파라미터로_나오지_않고_사진_업로드는_multipart다() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/v1/me'].get.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/v1/users/{userId}'].get.parameters[?(@.name=='viewerId')]").isEmpty())
+                .andExpect(jsonPath("$.paths['/v1/me/profile-image'].post.requestBody.content['multipart/form-data']").exists())
+                .andExpect(jsonPath("$.paths['/v1/posts/images'].post.requestBody.content['multipart/form-data']").exists());
+    }
+
+    @Test
     void Swagger_화면도_로그인_없이_열린다() throws Exception {
         mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
