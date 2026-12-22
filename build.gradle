@@ -25,7 +25,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    implementation 'org.springframework.boot:spring-boot-starter-mail'
     // 프로필·모집글 사진을 S3에 저장한다 (global.storage)
     implementation platform('software.amazon.awssdk:bom:2.61.4')
     implementation 'software.amazon.awssdk:s3'

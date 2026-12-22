@@ -52,7 +52,7 @@ class MeControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "me@example.com", "셔틀콕");
+        userId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     @Test
@@ -62,7 +62,6 @@ class MeControllerTest {
                 .andExpect(content().json("""
                         {
                           "userId": %d,
-                          "email": "me@example.com",
                           "nickname": "셔틀콕",
                           "profileImageUrl": null,
                           "bio": null,
@@ -93,7 +92,6 @@ class MeControllerTest {
                 .andExpect(content().json("""
                         {
                           "userId": %d,
-                          "email": "me@example.com",
                           "nickname": "셔틀콕",
                           "profileImageUrl": null,
                           "bio": "주말마다 칩니다",
@@ -136,7 +134,6 @@ class MeControllerTest {
 
         me(userId)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("me@example.com"))
                 .andExpect(jsonPath("$.birthDate").value("2000-01-01"))
                 .andExpect(jsonPath("$.gender").value("FEMALE"))
                 .andExpect(jsonPath("$.regions[0]").value("NAM_GU"))
@@ -147,9 +144,9 @@ class MeControllerTest {
 
     @Test
     void 내_팔로워_수와_팔로잉_수를_준다_PRD_BR_27() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
-        long c = UserRows.insert(jdbc, "c@example.com", "씨");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
+        long c = UserRows.insert(jdbc, "씨");
         follow(a, userId);
         follow(b, userId);
         follow(c, userId);
@@ -164,12 +161,11 @@ class MeControllerTest {
 
     @Test
     void 쿼리로_보낸_userId는_무시하고_토큰의_회원_정보를_준다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         mockMvc.perform(get("/v1/me").param("userId", String.valueOf(other)).header("Authorization", bearer(userId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.userId").value(userId))
-                .andExpect(jsonPath("$.email").value("me@example.com"));
+                .andExpect(jsonPath("$.userId").value(userId));
     }
 
     @Test

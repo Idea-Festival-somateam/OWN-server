@@ -47,7 +47,7 @@ class MeOutsideTransactionTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "outside-tx@example.com", "트랜잭션밖");
+        userId = UserRows.insert(jdbc, "트랜잭션밖");
         UserRows.insertRegions(jdbc, userId, Region.BUK_GU, Region.GWANGSAN_GU);
         UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
         UserRows.insertPreferredTimes(jdbc, userId, PreferredTime.WEEKDAY_EVENING);

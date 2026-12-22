@@ -44,8 +44,8 @@ class InternalDirectChatPermissionTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        aliceId = UserRows.insert(jdbc, "alice@example.com", "앨리스");
-        bobId = UserRows.insert(jdbc, "bob@example.com", "밥");
+        aliceId = UserRows.insert(jdbc, "앨리스");
+        bobId = UserRows.insert(jdbc, "밥");
     }
 
     @Test

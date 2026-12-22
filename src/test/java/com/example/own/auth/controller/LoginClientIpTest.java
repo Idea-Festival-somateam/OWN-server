@@ -47,7 +47,7 @@ class LoginClientIpTest {
                     .header("Content-Type", "application/json")
                     .header("X-Forwarded-For", forwardedFor)
                     .POST(HttpRequest.BodyPublishers.ofString(
-                            "{\"email\":\"user@example.com\",\"password\":\"Own!2026pw\"}"))
+                            "{\"nickname\":\"셔틀콕\",\"password\":\"Own!2026pw\"}"))
                     .build(), HttpResponse.BodyHandlers.discarding()).statusCode();
         }
     }

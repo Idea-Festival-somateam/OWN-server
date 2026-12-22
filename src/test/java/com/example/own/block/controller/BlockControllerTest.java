@@ -53,8 +53,8 @@ class BlockControllerTest {
     void setUp() {
         outboxBaseline = jdbc.queryForObject("select coalesce(max(id), 0) from outbox_event", Long.class);
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "나");
-        targetId = UserRows.insert(jdbc, "smash@example.com", "스매시");
+        meId = UserRows.insert(jdbc, "나");
+        targetId = UserRows.insert(jdbc, "스매시");
     }
 
     // ---------- POST /v1/blocks ----------
@@ -142,8 +142,8 @@ class BlockControllerTest {
 
     @Test
     void 목록은_최근에_차단한_순이고_내가_차단한_사람만_있다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         block(meId, targetId);
         block(meId, a);
         block(meId, b);
@@ -164,7 +164,7 @@ class BlockControllerTest {
     void 커서로_끝까지_넘기면_빠짐없이_한_번씩_나온다() throws Exception {
         List<Long> blocked = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
-            long id = UserRows.insert(jdbc, "u" + i + "@example.com", "사람" + i);
+            long id = UserRows.insert(jdbc, "사람" + i);
             block(meId, id);
             blocked.add(0, id); // 최근 순
         }
@@ -206,7 +206,7 @@ class BlockControllerTest {
     @Test
     void size는_기본_20이고_50까지_된다() throws Exception {
         for (int i = 0; i < 21; i++) {
-            long id = UserRows.insert(jdbc, "s" + i + "@example.com", "사이즈" + i);
+            long id = UserRows.insert(jdbc, "사이즈" + i);
             block(meId, id);
         }
         list(meId, null, null).andExpect(jsonPath("$.content.length()").value(20)).andExpect(jsonPath("$.hasNext").value(true));
@@ -231,7 +231,7 @@ class BlockControllerTest {
 
     @Test
     void 다른_사람의_커서를_써도_내_목록만_나온다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long a = UserRows.insert(jdbc, "에이");
         block(a, targetId);
         block(meId, targetId);
 
@@ -396,7 +396,7 @@ class BlockControllerTest {
 
     @Test
     void 본문에_다른_blocker를_넣어도_토큰의_회원으로_차단한다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         mockMvc.perform(post("/v1/blocks").header("Authorization", bearer(meId))
                         .contentType(MediaType.APPLICATION_JSON)

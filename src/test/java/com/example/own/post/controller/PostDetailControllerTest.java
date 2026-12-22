@@ -58,8 +58,8 @@ class PostDetailControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
-        otherId = UserRows.insert(jdbc, "other@example.com", "스매시");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
+        otherId = UserRows.insert(jdbc, "스매시");
         postId = savePost(null);
     }
 
@@ -306,7 +306,7 @@ class PostDetailControllerTest {
 
     @Test
     void 확정_참가자는_작성자_다음에_신청한_순서대로_참가자_목록에_나온다() throws Exception {
-        long third = UserRows.insert(jdbc, "third@example.com", "세번째");
+        long third = UserRows.insert(jdbc, "세번째");
         confirm(postId, otherId);
         confirm(postId, third);
 

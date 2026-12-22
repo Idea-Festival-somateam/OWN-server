@@ -55,7 +55,7 @@ class PostPopularHostedControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     private static Instant kst(int daysAhead, int hour) {
@@ -248,7 +248,7 @@ class PostPopularHostedControllerTest {
 
     @Test
     void 다른_사람의_글은_섞이지_않는다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long other = UserRows.insert(jdbc, "스매시");
         long mine = save("내 글", authorId, 6, 1, kst(3, 10));
         long theirs = save("남의 글", other, 6, 1, kst(3, 10));
 

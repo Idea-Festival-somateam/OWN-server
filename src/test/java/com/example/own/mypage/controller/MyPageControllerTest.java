@@ -65,8 +65,8 @@ class MyPageControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        me = UserRows.insert(jdbc, "me@example.com", "나");
-        other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        me = UserRows.insert(jdbc, "나");
+        other = UserRows.insert(jdbc, "다른사람");
     }
 
     private static Instant kst(int daysAhead, int hour) {
@@ -334,7 +334,7 @@ class MyPageControllerTest {
     @Test
     void 다른_사람의_참가는_보이지_않는다() throws Exception {
         long postId = save(other, 2);
-        long third = UserRows.insert(jdbc, "third@example.com", "세번째");
+        long third = UserRows.insert(jdbc, "세번째");
         join(postId, third);
         joinAndCancel(save(other, 3), third);
 

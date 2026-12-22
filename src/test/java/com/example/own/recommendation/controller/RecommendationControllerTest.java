@@ -65,8 +65,8 @@ class RecommendationControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        me = UserRows.insert(jdbc, "me@example.com", "나");
-        host = UserRows.insert(jdbc, "host@example.com", "주최자");
+        me = UserRows.insert(jdbc, "나");
+        host = UserRows.insert(jdbc, "주최자");
         UserRows.insertRegions(jdbc, me, Region.BUK_GU);
         UserRows.insertSports(jdbc, me, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
         UserRows.insertPreferredTimes(jdbc, me, PreferredTime.WEEKEND_EVENING);
@@ -157,8 +157,8 @@ class RecommendationControllerTest {
 
     @Test
     void 차단_관계인_사람의_글은_어느_쪽이_차단했든_뺀다() throws Exception {
-        long blockedByMe = UserRows.insert(jdbc, "b1@example.com", "차단한사람");
-        long blockedMe = UserRows.insert(jdbc, "b2@example.com", "나를차단");
+        long blockedByMe = UserRows.insert(jdbc, "차단한사람");
+        long blockedMe = UserRows.insert(jdbc, "나를차단");
         jdbc.update("insert into blocks (blocked_at, blocked_id, blocker_id) values (now(), ?, ?)", blockedByMe, me);
         jdbc.update("insert into blocks (blocked_at, blocked_id, blocker_id) values (now(), ?, ?)", me, blockedMe);
         save(blockedByMe, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);

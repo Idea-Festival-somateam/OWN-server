@@ -85,8 +85,8 @@ class ParticipationJoinControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
-        userId = UserRows.insert(jdbc, "user@example.com", "스매시");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
+        userId = UserRows.insert(jdbc, "스매시");
         when(sportLevels.levelOf(anyLong(), any(), any())).thenReturn(Optional.empty());
         postId = savePost(PostConditions.NONE);
     }
@@ -114,7 +114,7 @@ class ParticipationJoinControllerTest {
     }
 
     private long newUser(String email, String nickname) {
-        return UserRows.insert(jdbc, email, nickname);
+        return UserRows.insert(jdbc, nickname);
     }
 
     private ResultActions join(long asUser) throws Exception {

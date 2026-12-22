@@ -67,7 +67,7 @@ class PreferencesControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "me@example.com", "Banana");
+        userId = UserRows.insert(jdbc, "Banana");
     }
 
     // ---- 성공 ----
@@ -77,7 +77,6 @@ class PreferencesControllerTest {
         save(FULL_BODY)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(userId))
-                .andExpect(jsonPath("$.email").value("me@example.com"))
                 .andExpect(jsonPath("$.nickname").value("Banana"))
                 .andExpect(jsonPath("$.visibility.regionPublic").value(true))
                 .andExpect(jsonPath("$.regions[0]").value("BUK_GU"))
@@ -496,7 +495,7 @@ class PreferencesControllerTest {
 
     @Test
     void 본문의_userId는_무시하고_토큰의_회원만_바꾼다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         save("{ \"userId\": " + other + ", \"regions\": [\"BUK_GU\"], \"sports\": [], \"preferredTimes\": [] }")
                 .andExpect(status().isOk())

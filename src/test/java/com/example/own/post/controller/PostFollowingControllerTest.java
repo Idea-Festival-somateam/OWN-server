@@ -64,9 +64,9 @@ class PostFollowingControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "나");
-        friendId = UserRows.insert(jdbc, "friend@example.com", "셔틀콕");
-        strangerId = UserRows.insert(jdbc, "stranger@example.com", "모르는사람");
+        meId = UserRows.insert(jdbc, "나");
+        friendId = UserRows.insert(jdbc, "셔틀콕");
+        strangerId = UserRows.insert(jdbc, "모르는사람");
     }
 
     private static Instant kst(int daysAhead, int hour) {
@@ -125,7 +125,7 @@ class PostFollowingControllerTest {
 
     @Test
     void 여러_사람의_글을_최신순으로_섞어서_준다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long other = UserRows.insert(jdbc, "스매시");
         Instant base = Instant.now().minus(Duration.ofHours(5));
         long oldest = save("1", friendId, base);
         long newest = save("3", friendId, base.plus(Duration.ofHours(3)));
@@ -215,7 +215,7 @@ class PostFollowingControllerTest {
     @Test
     void 팔로우가_남아_있어도_차단_관계면_그_사람의_글을_뺀다() throws Exception {
         // 차단 뒤 팔로우 끊기가 실패한 상황. 어느 쪽이 차단했든 뺀다
-        long other = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long other = UserRows.insert(jdbc, "스매시");
         save("차단당한 사람 글", friendId);
         save("나를 차단한 사람 글", other);
         long strangerPost = save("상관없는 사람 글", strangerId);

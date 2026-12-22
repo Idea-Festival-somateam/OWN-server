@@ -37,7 +37,6 @@ public class MeService {
                 .toList();
         return new MeResponse(
                 user.getId(),
-                user.getEmail(),
                 user.getNickname(),
                 user.getProfileImageUrl(),
                 user.getBio(),

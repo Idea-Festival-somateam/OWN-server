@@ -24,7 +24,7 @@ public class UserRegistrar {
         this.agreementRepository = agreementRepository;
     }
 
-    /** 같은 이메일이나 닉네임으로 동시에 가입하면 DB 유니크 제약에 걸린다. 그때도 중복 에러로 알린다. */
+    /** 같은 닉네임으로 동시에 가입하면 DB 유니크 제약에 걸린다. 그때도 중복 에러로 알린다. */
     @Transactional
     public User register(User user, List<Terms> agreedTerms, Instant agreedAt) {
         try {

@@ -48,8 +48,8 @@ class BlockEventPathTest {
     @BeforeEach
     void setUp() {
         outboxBaseline = jdbc.queryForObject("select coalesce(max(id), 0) from outbox_event", Long.class);
-        meId = UserRows.insert(jdbc, "path-blocker@example.com", "경로차단");
-        targetId = UserRows.insert(jdbc, "path-target@example.com", "경로상대");
+        meId = UserRows.insert(jdbc, "경로차단");
+        targetId = UserRows.insert(jdbc, "경로상대");
     }
 
     @AfterEach

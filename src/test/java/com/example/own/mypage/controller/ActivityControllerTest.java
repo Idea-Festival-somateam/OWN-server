@@ -66,8 +66,8 @@ class ActivityControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        me = UserRows.insert(jdbc, "me@example.com", "나");
-        other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        me = UserRows.insert(jdbc, "나");
+        other = UserRows.insert(jdbc, "다른사람");
     }
 
     private static Instant kst(int daysAhead, int hour) {
@@ -168,7 +168,7 @@ class ActivityControllerTest {
     void 모임이_끝나면_작성자와_확정_참가자_모두에게_ENDED가_남는다() throws Exception {
         long postId = save(me, 3);
         join(postId, other);
-        long third = UserRows.insert(jdbc, "third@example.com", "셋째");
+        long third = UserRows.insert(jdbc, "셋째");
         join(postId, third);
         send(delete("/v1/posts/" + postId + "/participations/me"), third).andExpect(status().isOk());
 
@@ -229,7 +229,7 @@ class ActivityControllerTest {
         long b = save(other, 3);
         join(a, me);
         join(b, me);
-        join(a, UserRows.insert(jdbc, "third.com", "셋째")); // 다른 사람의 참가는 내 내역에 없다
+        join(a, UserRows.insert(jdbc, "셋째")); // 다른 사람의 참가는 내 내역에 없다
 
         activities("").andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
