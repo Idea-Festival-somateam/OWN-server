@@ -42,7 +42,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-/** POST /v1/ai/recommendations (FR-AI-01, BR-24). Claude는 가짜(AiRecommender)로 바꾼다. */
+/** POST /v1/ai/recommendations (FR-AI-01, BR-24). AI는 가짜(AiRecommender)로 바꾼다. */
 @SpringBootTest
 @Transactional
 class AiRecommendationControllerTest {
@@ -119,7 +119,7 @@ class AiRecommendationControllerTest {
     // --- 후보 (1차 필터) ---
 
     @Test
-    void 모집_중인_글을_일정이_가까운_순으로_Claude에_넘기고_고른_글을_이유와_함께_준다() throws Exception {
+    void 모집_중인_글을_일정이_가까운_순으로_AI에_넘기고_고른_글을_이유와_함께_준다() throws Exception {
         long later = save(9);
         long sooner = save(3);
         claudePicks("이번 주 모임이에요.", new AiRecommender.Pick(sooner, "곧 시작해요."));
@@ -227,7 +227,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 후보가_없으면_Claude를_부르지_않고_빈_배열과_안내를_준다() throws Exception {
+    void 후보가_없으면_AI를_부르지_않고_빈_배열과_안내를_준다() throws Exception {
         ask("추천").andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply").isNotEmpty())
                 .andExpect(jsonPath("$.recommendations", hasSize(0)));
@@ -235,10 +235,10 @@ class AiRecommendationControllerTest {
         verifyNoInteractions(recommender);
     }
 
-    // --- Claude의 답 ---
+    // --- AI의 답 ---
 
     @Test
-    void Claude가_후보에_없는_글을_고르면_버린다() throws Exception {
+    void AI가_후보에_없는_글을_고르면_버린다() throws Exception {
         long candidate = save(3);
         claudePicks("답", new AiRecommender.Pick(candidate + 9999, "없는 글"), new AiRecommender.Pick(candidate, "있는 글"));
 
@@ -271,7 +271,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 모집글_정보는_Claude가_쓴_것이_아니라_DB_값이다() throws Exception {
+    void 모집글_정보는_AI가_쓴_것이_아니라_DB_값이다() throws Exception {
         long id = save(3);
         claudePicks("답", new AiRecommender.Pick(id, "이유"));
 
@@ -285,7 +285,7 @@ class AiRecommendationControllerTest {
     // --- 실패 처리 (FR-AI-02, FR-AI-03) ---
 
     @Test
-    void Claude가_시간_안에_답하지_못하면_504_AI_TIMEOUT() throws Exception {
+    void AI가_시간_안에_답하지_못하면_504_AI_TIMEOUT() throws Exception {
         save(3);
         when(recommender.choose(any(), any())).thenThrow(new com.example.own.global.error.BusinessException(
                 com.example.own.global.error.ErrorCode.AI_TIMEOUT));
@@ -294,7 +294,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void Claude가_장애면_503_AI_UNAVAILABLE이고_조건_추천으로_대신하지_않는다() throws Exception {
+    void AI가_장애면_503_AI_UNAVAILABLE이고_조건_추천으로_대신하지_않는다() throws Exception {
         save(3);
         when(recommender.choose(any(), any())).thenThrow(new com.example.own.global.error.BusinessException(
                 com.example.own.global.error.ErrorCode.AI_UNAVAILABLE));
@@ -322,7 +322,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 고른_글이_모두_후보_밖이면_Claude의_안내_대신_서버의_안내와_빈_추천을_준다() throws Exception {
+    void 고른_글이_모두_후보_밖이면_AI의_안내_대신_서버의_안내와_빈_추천을_준다() throws Exception {
         long candidate = save(3);
         claudePicks("99번 글을 추천해요", new AiRecommender.Pick(candidate + 9999, "없는 글"));
 
@@ -333,7 +333,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void Claude가_일부만_후보_밖으로_골랐으면_맞는_글만_나가고_Claude의_안내를_쓴다() throws Exception {
+    void AI가_일부만_후보_밖으로_골랐으면_맞는_글만_나가고_AI의_안내를_쓴다() throws Exception {
         long candidate = save(3);
         claudePicks("하나 골랐어요", new AiRecommender.Pick(candidate + 9999, "없는 글"), new AiRecommender.Pick(candidate, "좋아요"));
 
@@ -351,7 +351,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void Claude가_추천_없이_안내만_주면_그대로_빈_배열과_안내를_준다() throws Exception {
+    void AI가_추천_없이_안내만_주면_그대로_빈_배열과_안내를_준다() throws Exception {
         save(3);
         claudePicks("지금 조건에 맞는 모임이 없어요. 다른 종목은 어때요?");
 
@@ -381,7 +381,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 너무_긴_메시지는_후보를_읽거나_Claude를_부르기_전에_거절한다() throws Exception {
+    void 너무_긴_메시지는_후보를_읽거나_AI를_부르기_전에_거절한다() throws Exception {
         save(3);
 
         ask("가".repeat(501)).andExpect(status().isBadRequest());
@@ -424,7 +424,7 @@ class AiRecommendationControllerTest {
         ask("첫 질문").andExpect(status().isOk());
         ask("두 번째 질문").andExpect(status().isOk());
 
-        // Claude에는 매번 그 요청의 말만 간다 (이전 말을 붙이지 않는다)
+        // AI에는 매번 그 요청의 말만 간다 (이전 말을 붙이지 않는다)
         ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
         verify(recommender, org.mockito.Mockito.times(2)).choose(messages.capture(), any());
         assertThat(messages.getAllValues()).containsExactly("첫 질문", "두 번째 질문");

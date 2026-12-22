@@ -19,7 +19,7 @@ public class AiController {
         this.service = service;
     }
 
-    /** 자연어 요청에 맞는 모집글을 Claude가 후보 중에서 골라 이유와 함께 답한다. 대화 기록은 저장하지 않는다. */
+    /** 자연어 요청에 맞는 모집글을 AI가 후보 중에서 골라 이유와 함께 답한다. 대화 기록은 저장하지 않는다. */
     @PostMapping("/v1/ai/recommendations")
     public AiRecommendationResponse recommend(@CurrentUser Long userId,
                                               @Valid @RequestBody AiRecommendationRequest request) {

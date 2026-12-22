@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Claude에게 보내는 글을 만든다. 모집글 제목·설명과 사용자의 말은 모두 사람이 쓴 글이라 믿지 않는다:
+ * AI에게 보내는 글을 만든다. 모집글 제목·설명과 사용자의 말은 모두 사람이 쓴 글이라 믿지 않는다:
  * 태그를 닫고 빠져나오지 못하게 꺾쇠를 바꾸고, 시스템 프롬프트가 이를 지시가 아닌 데이터로만 보라고 알려 준다.
  */
-final class ClaudePrompt {
+final class AiPrompt {
 
     static final String SYSTEM = """
             당신은 광주 지역 운동 모임 앱 OWN의 추천 도우미입니다.
@@ -29,7 +29,7 @@ final class ClaudePrompt {
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("M월 d일(E) HH:mm", Locale.KOREAN);
     private static final int DESCRIPTION_MAX = 200;
 
-    private ClaudePrompt() {
+    private AiPrompt() {
     }
 
     static String user(String message, List<AiRecommender.Candidate> candidates) {
