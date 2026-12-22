@@ -14,9 +14,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * AI 챗봇 추천 (FR-AI-01, PRD BR-24). 회원만 쓴다. 순서는 이렇다:
- * 서버가 후보를 먼저 고르고(AiCandidateFinder) → Claude가 그중에서 고른다(AiRecommender) → 고른 글을 DB 값으로 채워 돌려준다.
- * Claude를 기다리는 동안 DB 트랜잭션을 잡지 않는다. 대화 기록은 저장하지 않고 사용 횟수 제한은 없다.
- * 후보가 하나도 없으면 Claude를 부르지 않고 안내만 한다.
+ * 서버가 후보를 먼저 고르고(AiCandidateFinder) → AI가 그중에서 고른다(AiRecommender) → 고른 글을 DB 값으로 채워 돌려준다.
+ * AI를 기다리는 동안 DB 트랜잭션을 잡지 않는다. 대화 기록은 저장하지 않고 사용 횟수 제한은 없다.
+ * 후보가 하나도 없으면 AI를 부르지 않고 안내만 한다.
  */
 @Service
 public class AiRecommendationService {
@@ -26,7 +26,7 @@ public class AiRecommendationService {
     static final String NO_CANDIDATES_REPLY =
             "지금은 참가할 수 있는 모집 중인 모임이 없어요. 나중에 다시 물어보거나 직접 모집글을 올려 보세요.";
 
-    /** Claude가 고른 글이 모두 후보 밖이어서 버렸을 때의 안내. Claude의 reply는 없는 글을 말할 수 있어 쓰지 않는다 */
+    /** AI가 고른 글이 모두 후보 밖이어서 버렸을 때의 안내. AI의 reply는 없는 글을 말할 수 있어 쓰지 않는다 */
     static final String NO_VALID_PICK_REPLY =
             "조건에 꼭 맞는 모임을 찾지 못했어요. 종목, 지역, 시간을 바꿔서 다시 물어봐 주세요.";
 
@@ -58,7 +58,7 @@ public class AiRecommendationService {
             throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
         }
 
-        // Claude가 고른 글은 후보 안에 있는 것만 받는다 (이중으로 고른 글은 한 번만)
+        // AI가 고른 글은 후보 안에 있는 것만 받는다 (이중으로 고른 글은 한 번만)
         Set<Long> candidateIds = candidates.stream().map(AiRecommender.Candidate::postId).collect(Collectors.toSet());
         Map<Long, String> reasons = new LinkedHashMap<>();
         for (AiRecommender.Pick pick : selection.picks()) {
@@ -67,7 +67,7 @@ public class AiRecommendationService {
             }
         }
 
-        // 화면에 나가는 모집글 정보는 Claude가 쓴 것이 아니라 DB 값이다
+        // 화면에 나가는 모집글 정보는 AI가 쓴 것이 아니라 DB 값이다
         Map<Long, PostSummaryResponse> summaries = finder.summaries(List.copyOf(reasons.keySet())).stream()
                 .collect(Collectors.toMap(PostSummaryResponse::postId, Function.identity()));
         List<AiRecommendationResponse.Item> items = reasons.entrySet().stream()

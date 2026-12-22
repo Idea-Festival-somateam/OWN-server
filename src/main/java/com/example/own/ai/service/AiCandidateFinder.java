@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * AI 챗봇 추천의 1차 필터 (PRD BR-24). 모집 중이고, 차단 관계가 없고, 이 사용자가 참가할 수 있는 글 중
  * 일정이 가까운 순으로 최대 20개를 고른다. 종목이 기타인 글도 포함한다.
- * 참가할 수 있는지는 참가 신청과 같은 JoinCheck로 본다. DB는 여기서만 읽고, Claude를 부르는 동안에는 트랜잭션을 잡지 않는다.
+ * 참가할 수 있는지는 참가 신청과 같은 JoinCheck로 본다. DB는 여기서만 읽고, AI를 부르는 동안에는 트랜잭션을 잡지 않는다.
  */
 @Component
 public class AiCandidateFinder {
@@ -84,7 +84,7 @@ public class AiCandidateFinder {
         return found;
     }
 
-    /** 응답에 넣을 모집글 정보. Claude가 쓴 것이 아니라 DB 값이다. 후보에 있는 글 ID만 넘긴다. */
+    /** 응답에 넣을 모집글 정보. AI가 쓴 것이 아니라 DB 값이다. 후보에 있는 글 ID만 넘긴다. */
     @Transactional(readOnly = true)
     public List<PostSummaryResponse> summaries(List<Long> postIds) {
         if (postIds.isEmpty()) {
