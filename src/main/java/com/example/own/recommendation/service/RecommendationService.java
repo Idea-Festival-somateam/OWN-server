@@ -87,7 +87,8 @@ public class RecommendationService {
                 Set.copyOf(user.getRegions()), levels.keySet(), userId, excludedAuthors, now);
 
         List<Scored> scored = candidates.stream()
-                .filter(post -> JoinCheck.blockedBy(post, applicant(user, levels.get(post.getSport())), now).isEmpty())
+                .filter(post -> JoinCheck.blockedBy(post, applicant(user, levels.get(post.getSport()),
+                        excludedAuthors.contains(post.getAuthorId())), now).isEmpty())
                 .map(post -> new Scored(post, RecommendationScore.of(post, levels.get(post.getSport()),
                         user.getPreferredTimes())))
                 .sorted(comparator(sort))
@@ -107,8 +108,8 @@ public class RecommendationService {
         return PageResponse.of(content, page, size, scored.size());
     }
 
-    private static JoinApplicant applicant(User user, Level level) {
-        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level);
+    private static JoinApplicant applicant(User user, Level level, boolean blockedWithAuthor) {
+        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, blockedWithAuthor);
     }
 
     private static Comparator<Scored> comparator(RecommendationSort sort) {

@@ -40,12 +40,16 @@ public class PostSearchRepository {
     public record Result(List<Post> content, long total) {
     }
 
-    public Result search(PostSearchCriteria criteria, Instant now) {
+    /**
+     * 목록·검색 (FR-POST-01~05). excludedAuthorIds(보는 사람과 차단 관계인 사람)의 글은 전체 개수에서도 빠지게
+     * 처음부터 뺀다 (BR-25). 로그인하지 않았으면 비어 있다.
+     */
+    public Result search(PostSearchCriteria criteria, Collection<Long> excludedAuthorIds, Instant now) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
 
         CriteriaQuery<Long> count = cb.createQuery(Long.class);
         Root<Post> countRoot = count.from(Post.class);
-        count.select(cb.count(countRoot)).where(predicates(cb, countRoot, criteria, now));
+        count.select(cb.count(countRoot)).where(predicates(cb, countRoot, criteria, excludedAuthorIds, now));
         long total = em.createQuery(count).getSingleResult();
         if (total == 0) {
             return new Result(List.of(), 0);
@@ -53,7 +57,8 @@ public class PostSearchRepository {
 
         CriteriaQuery<Post> query = cb.createQuery(Post.class);
         Root<Post> root = query.from(Post.class);
-        query.select(root).where(predicates(cb, root, criteria, now)).orderBy(orders(cb, root, criteria.sort()));
+        query.select(root).where(predicates(cb, root, criteria, excludedAuthorIds, now))
+                .orderBy(orders(cb, root, criteria.sort()));
         List<Post> content = em.createQuery(query)
                 .setFirstResult(criteria.page() * criteria.size())
                 .setMaxResults(criteria.size())
@@ -63,15 +68,19 @@ public class PostSearchRepository {
 
     /**
      * 인기 모집글 (BR-24a). 서버 시간 기준으로 모집 중인 글 중 확정 인원 / 정원 비율이 높은 순이고,
-     * 비율이 같으면 일정(시작 시간)이 가까운 글이 먼저다.
+     * 비율이 같으면 일정(시작 시간)이 가까운 글이 먼저다. excludedAuthorIds(보는 사람과 차단 관계인 사람)의 글은 처음부터 뺀다.
      */
-    public List<Post> popular(int size, Instant now) {
+    public List<Post> popular(int size, Collection<Long> excludedAuthorIds, Instant now) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<Post> query = cb.createQuery(Post.class);
         Root<Post> root = query.from(Post.class);
+        List<Predicate> where = new ArrayList<>();
+        where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        if (!excludedAuthorIds.isEmpty()) {
+            where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
+        }
         var ratio = cb.quot(cb.toDouble(root.<Integer>get("confirmedCount")), root.<Integer>get("capacity"));
-        query.select(root)
-                .where(statusPredicate(cb, root, PostStatusFilter.OPEN, now))
+        query.select(root).where(where.toArray(Predicate[]::new))
                 .orderBy(cb.desc(ratio), cb.asc(root.get("startAt")), cb.asc(root.get("id")));
         return em.createQuery(query).setMaxResults(size).getResultList();
     }
@@ -216,9 +225,13 @@ public class PostSearchRepository {
         return cb.and(cb.equal(root.get("authorId"), authorId), statusPredicate(cb, root, PostStatusFilter.ALL, now));
     }
 
-    private static Predicate[] predicates(CriteriaBuilder cb, Root<Post> root, PostSearchCriteria c, Instant now) {
+    private static Predicate[] predicates(CriteriaBuilder cb, Root<Post> root, PostSearchCriteria c,
+                                          Collection<Long> excludedAuthorIds, Instant now) {
         List<Predicate> where = new ArrayList<>();
         where.add(statusPredicate(cb, root, c.status(), now));
+        if (!excludedAuthorIds.isEmpty()) {
+            where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
+        }
 
         if (c.q() != null && !c.q().isBlank()) {
             where.add(queryPredicate(cb, root, c.q().strip()));

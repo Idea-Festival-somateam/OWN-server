@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.config.ClockConfig;
+import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
@@ -46,6 +48,9 @@ class PostListControllerTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    JwtTokenProvider tokenProvider;
 
     @Autowired
     PostRepository posts;
@@ -637,5 +642,106 @@ class PostListControllerTest {
         list("region=BUK_GU&size=2&page=1").andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.totalElements").value(5)).andExpect(jsonPath("$.totalPages").value(3))
                 .andExpect(jsonPath("$.hasNext").value(true));
+    }
+
+    // --- 차단 (BR-25) ---
+
+    private void block(long blocker, long blocked) {
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blocker, blocked);
+    }
+
+    private ResultActions listAs(long viewerId, String query) throws Exception {
+        return mvc.perform(get("/v1/posts" + (query.isEmpty() ? "" : "?" + query))
+                .header("Authorization", "Bearer " + tokenProvider.issueAccess(viewerId).value()));
+    }
+
+    @Test
+    void 차단_관계인_사람의_글은_어느_쪽이_차단했든_목록과_전체_개수에서_뺀다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blockedByMe = UserRows.insert(jdbc, "차단한사람");
+        long blockedMe = UserRows.insert(jdbc, "나를차단");
+        long visible = post("상관없는 사람 글").save();
+        long mine = post("내 글").author(me).save();
+        post("내가 차단한 사람 글").author(blockedByMe).save();
+        post("나를 차단한 사람 글").author(blockedMe).save();
+        block(me, blockedByMe);
+        block(blockedMe, me);
+
+        listAs(me, "").andExpect(jsonPath("$.totalElements").value(2));
+        assertThat(ids(listAs(me, ""))).containsExactlyInAnyOrder(visible, mine);
+    }
+
+    @Test
+    void 차단은_두_사람_사이에만_적용돼서_비로그인과_다른_회원에게는_모두_보인다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long stranger = UserRows.insert(jdbc, "상관없는사람");
+        long id = post("차단당한 사람 글").save();
+        block(me, authorId);
+
+        assertThat(ids(listAs(me, ""))).isEmpty();
+        assertThat(idsOf("")).containsExactly(id);
+        assertThat(ids(listAs(stranger, ""))).containsExactly(id);
+    }
+
+    @Test
+    void 차단한_사람의_글은_검색_필터_상태를_바꿔도_나오지_않는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long open = post("저녁 배드민턴").save();
+        long cancelled = post("취소된 배드민턴").save();
+        sql("update posts set status = 'CANCELLED' where id = ?", cancelled);
+        block(authorId, me);
+
+        assertThat(idsOf("status=ALL&sport=BADMINTON")).containsExactly(open);
+        assertThat(ids(listAs(me, "status=ALL&sport=BADMINTON"))).isEmpty();
+        assertThat(ids(listAs(me, "status=CANCELLED"))).isEmpty();
+        assertThat(ids(listAs(me, "sort=REMAINING&region=BUK_GU"))).isEmpty();
+        // 종목 이름 검색은 조건끼리 or로 묶이므로 차단 조건이 그 밖에 걸리는지 본다
+        assertThat(ids(mvc.perform(get("/v1/posts").param("q", "배드민턴")
+                .header("Authorization", "Bearer " + tokenProvider.issueAccess(me).value())))).isEmpty();
+    }
+
+    @Test
+    void 차단한_사람의_글이_섞여_있어도_페이지_크기와_전체_페이지_수가_맞는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blocked = UserRows.insert(jdbc, "차단한사람");
+        Instant now = Instant.now();
+        long[] visible = new long[5];
+        // 최신순으로 차단한 사람의 글과 번갈아 나오게 넣는다
+        for (int i = 0; i < 5; i++) {
+            visible[i] = post("보이는 글" + i).createdAt(now.minusSeconds(100 - i * 10L)).save();
+            post("숨길 글" + i).author(blocked).createdAt(now.minusSeconds(95 - i * 10L)).save();
+        }
+        block(me, blocked);
+
+        listAs(me, "size=2&page=0").andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3)).andExpect(jsonPath("$.hasNext").value(true));
+        assertThat(ids(listAs(me, "size=2&page=0"))).containsExactly(visible[4], visible[3]);
+        assertThat(ids(listAs(me, "size=2&page=1"))).containsExactly(visible[2], visible[1]);
+        assertThat(ids(listAs(me, "size=2&page=2"))).containsExactly(visible[0]);
+        listAs(me, "size=2&page=2").andExpect(jsonPath("$.hasNext").value(false));
+        list("size=2&page=0").andExpect(jsonPath("$.totalElements").value(10));
+    }
+
+    @Test
+    void 차단을_해제하면_다시_목록에_나온다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long id = post("글").save();
+        block(me, authorId);
+        assertThat(ids(listAs(me, ""))).isEmpty();
+
+        mvc.perform(delete("/v1/blocks/" + authorId)
+                        .header("Authorization", "Bearer " + tokenProvider.issueAccess(me).value()))
+                .andExpect(status().isNoContent());
+
+        assertThat(ids(listAs(me, ""))).containsExactly(id);
+    }
+
+    @Test
+    void 쿼리로_보낸_userId는_믿지_않는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long id = post("글").save();
+        block(me, authorId);
+
+        assertThat(idsOf("userId=" + me)).containsExactly(id);
     }
 }

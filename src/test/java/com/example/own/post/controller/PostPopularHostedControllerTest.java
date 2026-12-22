@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.config.ClockConfig;
+import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
@@ -42,6 +43,9 @@ class PostPopularHostedControllerTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    JwtTokenProvider tokenProvider;
 
     @Autowired
     PostRepository posts;
@@ -208,6 +212,24 @@ class PostPopularHostedControllerTest {
         save("글", authorId, 6, 3, kst(3, 10));
 
         popular("").andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("글"));
+    }
+
+    @Test
+    void 인기_글에서도_차단_관계인_사람의_글은_어느_쪽이_차단했든_빼고_개수를_채운다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blockedByMe = UserRows.insert(jdbc, "차단한사람");
+        long blockedMe = UserRows.insert(jdbc, "나를차단");
+        long hidden1 = save("내가 차단한 사람 글", blockedByMe, 6, 5, kst(3, 10));
+        long hidden2 = save("나를 차단한 사람 글", blockedMe, 6, 4, kst(3, 10));
+        long first = save("보이는 글 1", authorId, 6, 3, kst(3, 10));
+        long second = save("보이는 글 2", authorId, 6, 2, kst(3, 10));
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", me, blockedByMe);
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blockedMe, me);
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular?size=2")
+                .header("Authorization", "Bearer " + tokenProvider.issueAccess(me).value())))).containsExactly(first, second);
+        // 로그인하지 않았으면 그대로 다 나온다
+        assertThat(arrayIds(popular(""))).containsExactly(hidden1, hidden2, first, second);
     }
 
     // --- 주최 모임 ---

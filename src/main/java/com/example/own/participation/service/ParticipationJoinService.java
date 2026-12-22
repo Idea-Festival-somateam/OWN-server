@@ -1,5 +1,6 @@
 package com.example.own.participation.service;
 
+import com.example.own.block.service.BlockQuery;
 import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
@@ -42,6 +43,7 @@ public class ParticipationJoinService {
     private final UserRepository users;
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
+    private final BlockQuery blockQuery;
     private final EventPublisher events;
     private final ActivityRecorder activityRecorder;
     private final NotificationSender notificationSender;
@@ -52,6 +54,7 @@ public class ParticipationJoinService {
             UserRepository users,
             ParticipationRepository participations,
             SportLevels sportLevels,
+            BlockQuery blockQuery,
             EventPublisher events,
             ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
@@ -60,6 +63,7 @@ public class ParticipationJoinService {
         this.users = users;
         this.participations = participations;
         this.sportLevels = sportLevels;
+        this.blockQuery = blockQuery;
         this.events = events;
         this.activityRecorder = activityRecorder;
         this.notificationSender = notificationSender;
@@ -98,7 +102,8 @@ public class ParticipationJoinService {
                 user.getGender(),
                 user.getBirthDate(),
                 sportLevels.levelOf(userId, post.getSport(), post.getSportOther())
-                        .orElse(null));
+                        .orElse(null),
+                blockQuery.isBlockedBetween(userId, post.getAuthorId()));
 
         Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant, now);
 
