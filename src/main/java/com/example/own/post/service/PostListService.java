@@ -61,15 +61,23 @@ public class PostListService {
         return assembler.summaries(search.popular(size, blockedAuthorIds(viewerId), now), now);
     }
 
-    /** 그 사람이 주최한 모임 (FR-PROF-08, BR-28). 없는 회원이면 USER_NOT_FOUND다. */
+    /**
+     * 그 사람이 주최한 모임 (FR-PROF-08, BR-28). 없는 회원이면 USER_NOT_FOUND다.
+     * 보는 사람과 어느 쪽으로든 차단 관계면 에러가 아니라 빈 목록이다 (BR-25).
+     *
+     * @param viewerId Access 토큰의 사용자 ID. 로그인하지 않았으면 null
+     */
     @Transactional(readOnly = true)
-    public PageResponse<PostSummaryResponse> hosted(long userId, int page, int size) {
+    public PageResponse<PostSummaryResponse> hosted(long userId, int page, int size, Long viewerId) {
         if (page < 0) {
             throw invalid("page");
         }
         validateSize(size);
         if (!users.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (viewerId != null && blockQuery.isBlockedBetween(viewerId, userId)) {
+            return PageResponse.of(List.of(), page, size, 0);
         }
         Instant now = clock.instant();
         PostSearchRepository.Result result = search.hosted(userId, page, size, now);

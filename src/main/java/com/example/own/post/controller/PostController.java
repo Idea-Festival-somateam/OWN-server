@@ -157,11 +157,12 @@ public class PostController {
         return listService.following(userId, page, size);
     }
 
-    /** 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다. */
+    /** 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다. 나와 차단 관계인 사람이면 빈 목록이다. */
     @GetMapping("/v1/users/{userId}/hosted-posts")
     public PageResponse<PostSummaryResponse> hostedPosts(@PathVariable long userId,
+                                                         @CurrentUser(required = false) Long viewerId,
                                                          @RequestParam(defaultValue = "0") int page,
                                                          @RequestParam(defaultValue = "" + PostListService.DEFAULT_SIZE) int size) {
-        return listService.hosted(userId, page, size);
+        return listService.hosted(userId, page, size, viewerId);
     }
 }
