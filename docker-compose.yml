@@ -1,0 +1,58 @@
+# 한 대의 VM에서 Spring, MySQL, Redis를 같이 띄운다 (deploy/README.md).
+#   cp .env.example .env   # 값을 채운다 (.env는 git에 올리지 않는다)
+#   docker compose up -d --build
+# MySQL과 Redis는 컨테이너 안쪽 네트워크로만 열고, 밖으로는 Spring의 80번만 연다.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/own?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: own
+      DB_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 적는다}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # 운영은 validate: 테이블은 아래 mysql의 schema.sql로 만든다
+      JPA_DDL_AUTO: validate
+    ports:
+      - "80:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
+    environment:
+      MYSQL_DATABASE: own
+      MYSQL_USER: own
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 적는다}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env에 MYSQL_ROOT_PASSWORD를 적는다}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 빈 DB를 처음 만들 때 한 번만 실행된다. 이미 데이터가 있으면 db/changes의 SQL을 직접 실행한다.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # 인증코드·속도 제한·이벤트용이라 작게 쓴다. 디스크에 저장하지 않는다.
+    command: ["redis-server", "--maxmemory", "128mb", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  mysql-data:
