@@ -1,7 +1,7 @@
 # 배포 (GSM SV VM 한 대)
 
 Spring, MySQL, Redis를 한 VM에 docker compose로 올린다. 2026-12-22에 GSM SV VM에서 실제로 올려서 확인했다.
-(채팅 Nest 서버는 포함하지 않는다.)
+(채팅 Nest 서버는 아래 "채팅 서버(Nest) 같이 올리기"를 본다.)
 
 ## 구성
 | 파일 | 역할 |
@@ -65,6 +65,23 @@ curl -i https://own-api.https.gsmsv.site/v1/posts                  # 바깥에�
 curl -s -X POST -H 'Content-Type: application/json' -d '{"nickname":"nobody","password":"wrongpass1"}' https://own-api.https.gsmsv.site/v1/auth/login   # 401 LOGIN_FAILED
 ```
 
+## 채팅 서버(Nest) 같이 올리기
+OWN-chat-server를 같은 VM에 올린다. 같은 MySQL(`own`), Redis, Spring 내부 API를 쓴다. 2026-12-22에 이 방법으로 올려서 확인했다.
+1. 소스를 올린다 (Dockerfile은 OWN-chat-server `dev`에 있다):
+   ```
+   git archive origin/dev | ssh -p <SSH 포트> ubuntu@ssh.gsmsv.site 'rm -rf ~/OWN-chat-server && mkdir -p ~/OWN-chat-server && tar -x -C ~/OWN-chat-server'
+   ```
+2. `deploy/gsmsv.override.yml`의 `chat` 서비스가 `docker-compose.override.yml`에 들어 있어야 한다 (이미 복사했다면 그 파일에 `chat` 부분을 더한다).
+3. 채팅 테이블을 만든다 (처음 한 번. 이미 있으면 `db/changes/`의 새 SQL만):
+   ```
+   docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" own' < ~/OWN-chat-server/db/schema.sql
+   ```
+4. `docker compose build chat && docker compose up -d chat` (첫 빌드 몇 분).
+5. 인스턴스 상세 페이지의 **HTTPS 탭**에서 도메인을 하나 더 만든다. 서브도메인 `own-chat`, 내부 포트 **3000**. 웹소켓도 이 게이트웨이를 통과한다.
+6. 확인: `curl -i https://own-chat.https.gsmsv.site/v1/chat/rooms` 는 401, Socket.IO는 네임스페이스 `/chat`에 `auth: { token: accessToken }`으로 연결한다.
+
+메모리 2GB에서 Spring과 채팅을 같이 올리면 약 770MB를 쓴다.
+
 ## 업데이트
 ```
 cd ~/OWN-server && docker compose up -d --build
@@ -88,5 +105,5 @@ crontab -e                              # 매일 자동: 0 18 * * * /home/ubuntu
 
 ## 한계와 주의
 - **VM은 30일 뒤 자동 삭제된다.** 만료 15일 전부터 인스턴스 상세 페이지에서 연장한다. 일반 계정(USER) 기준이다.
-- 채팅(Nest) 서버는 포함하지 않았다.
+- 채팅 서버는 위 "채팅 서버(Nest) 같이 올리기"로 올린다.
 - 비밀값(`.env`, 키, 토큰)은 레포에 올리지 않는다. 대화나 이슈에도 붙이지 않는다.

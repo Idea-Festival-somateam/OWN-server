@@ -11,6 +11,33 @@ services:
       # 이미지를 만들 때 VM의 네트워크를 그대로 쓴다. 안 그러면 컨테이너 안의 HTTPS 내려받기(Gradle 등)가 멈춘다.
       network: host
 
+  # 채팅 서버(Nest, OWN-chat-server). 소스는 ../OWN-chat-server 에 둔다 (git archive로 올린다). 밖으로는 3000번만 연다.
+  chat:
+    build:
+      context: ../OWN-chat-server
+      network: host
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      # .env의 JWT_PUBLIC_KEY는 PEM 머리말이 없는 한 줄 본문이라 감싸서 넘긴다
+      JWT_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\n${JWT_PUBLIC_KEY}\n-----END PUBLIC KEY-----"
+      JWT_KEY_ID: ${JWT_KEY_ID}
+      DB_HOST: mysql
+      DB_NAME: own
+      DB_USERNAME: own
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      SPRING_INTERNAL_URL: http://app:8080
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      NODE_OPTIONS: --max-old-space-size=192
+    ports:
+      - "3000:3000"
+
 networks:
   default:
     driver_opts:
