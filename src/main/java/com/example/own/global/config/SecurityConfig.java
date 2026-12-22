@@ -52,6 +52,9 @@ public class SecurityConfig {
                                 "/v1/posts/{postId}", "/v1/posts/{postId}/participants").permitAll()
                         // 07-server-to-server: InternalSecurityConfig 체인이 먼저 맡는다. 혹시 여기까지 오면 막는다
                         .requestMatchers("/internal/**").denyAll()
+                        // API 문서(Swagger). 문서만 보이고, 요청을 보내는 API는 각각 자기 권한을 따른다
+                        .requestMatchers(HttpMethod.GET,
+                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resource -> resource
