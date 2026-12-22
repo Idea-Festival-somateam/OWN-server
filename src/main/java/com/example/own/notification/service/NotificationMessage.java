@@ -1,0 +1,132 @@
+package com.example.own.notification.service;
+
+import com.example.own.global.config.ClockConfig;
+import com.example.own.notification.domain.Notification;
+import com.example.own.notification.domain.NotificationType;
+import com.example.own.post.domain.ClosedReason;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.TextStyle;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청.
+ * 다른 도메인은 종류별 정적 메서드로 만들어서 {@link NotificationSender}에 넘긴다. 문구는 여기서만 정한다.
+ *
+ * <p>문구는 계약의 SCHEDULE_CHANGED 예시("일정이 바뀌었어요" / "주말 배드민턴 초보 모임이 12/14(일) 14:00로 바뀌었어요.")에
+ * 맞췄고, 나머지 종류의 문구는 제안이다. 팀이 정하면 여기만 바꾼다.
+ */
+public record NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
+                                  Long requestId) {
+
+    public NotificationMessage {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(body, "body");
+        if ((postId == null) == (requestId == null)) {
+            throw new IllegalArgumentException("postId와 requestId 중 하나만 있어야 한다: " + type);
+        }
+        title = cut(title, Notification.TITLE_MAX);
+        body = cut(body, Notification.BODY_MAX);
+    }
+
+    /** 새 참가자가 확정됨 → 작성자 (BR-26). */
+    public static NotificationMessage participationConfirmed(long authorId, long postId, String postTitle,
+                                                             String participantNickname) {
+        return post(authorId, NotificationType.PARTICIPATION_CONFIRMED, "새 참가자가 들어왔어요",
+                participantNickname + "님이 " + postTitle + "에 참가했어요.", postId);
+    }
+
+    /** 참가자가 취소함 → 작성자 (BR-26). */
+    public static NotificationMessage participationCancelled(long authorId, long postId, String postTitle,
+                                                             String participantNickname) {
+        return post(authorId, NotificationType.PARTICIPATION_CANCELLED, "참가가 취소됐어요",
+                participantNickname + "님이 " + postTitle + " 참가를 취소했어요.", postId);
+    }
+
+    /** 정원이 다 차거나(CAPACITY) 마감 시간이 돼서(DEADLINE) 모집 완료 → 작성자 (BR-26). */
+    public static NotificationMessage postClosed(long authorId, long postId, String postTitle, ClosedReason reason) {
+        String body = reason == ClosedReason.CAPACITY
+                ? postTitle + " 정원이 다 차서 모집이 끝났어요."
+                : postTitle + " 마감 시간이 돼서 모집이 끝났어요.";
+        return post(authorId, NotificationType.POST_CLOSED, "모집이 마감됐어요", body, postId);
+    }
+
+    /** 일정 변경 → 확정 참가자 (BR-26). 바뀐 시작 시간을 서울 시간으로 적는다 (FR-NOTI-02). */
+    public static NotificationMessage scheduleChanged(long participantId, long postId, String postTitle,
+                                                      Instant newStartAt) {
+        return post(participantId, NotificationType.SCHEDULE_CHANGED, "일정이 바뀌었어요",
+                postTitle + subjectParticle(postTitle) + " " + shortDateTime(newStartAt) + directionParticle(newStartAt)
+                        + " 바뀌었어요.", postId);
+    }
+
+    /** 모집 취소 → 확정 참가자 (BR-26). 작성자가 적은 취소 사유가 있으면 붙인다 (FR-NOTI-02, 03-posts.md). */
+    public static NotificationMessage postCancelled(long participantId, long postId, String postTitle,
+                                                    String reason) {
+        String body = postTitle + " 모집이 취소됐어요.";
+        if (reason != null && !reason.isBlank()) {
+            body += " 사유: " + reason.strip();
+        }
+        return post(participantId, NotificationType.POST_CANCELLED, "모집이 취소됐어요", body, postId);
+    }
+
+    /** 메시지 요청을 받음 → 받은 사람 (BR-26, FR-NOTI-08). */
+    public static NotificationMessage messageRequestReceived(long receiverId, long requestId, String senderNickname) {
+        return request(receiverId, NotificationType.MESSAGE_REQUEST_RECEIVED, "메시지 요청이 왔어요",
+                senderNickname + "님이 메시지 요청을 보냈어요.", requestId);
+    }
+
+    /** 보낸 메시지 요청이 수락됨 → 보낸 사람 (BR-26, FR-NOTI-08). */
+    public static NotificationMessage messageRequestAccepted(long senderId, long requestId, String accepterNickname) {
+        return request(senderId, NotificationType.MESSAGE_REQUEST_ACCEPTED, "메시지 요청이 수락됐어요",
+                accepterNickname + "님이 메시지 요청을 수락했어요.", requestId);
+    }
+
+    private static NotificationMessage post(long userId, NotificationType type, String title, String body,
+                                            long postId) {
+        return new NotificationMessage(userId, type, title, body, postId, null);
+    }
+
+    private static NotificationMessage request(long userId, NotificationType type, String title, String body,
+                                               long requestId) {
+        return new NotificationMessage(userId, type, title, body, null, requestId);
+    }
+
+    /** "12/14(일) 14:00" (서울 시간) */
+    static String shortDateTime(Instant instant) {
+        OffsetDateTime seoul = ClockConfig.toSeoul(instant);
+        return String.format(Locale.ROOT, "%d/%d(%s) %02d:%02d", seoul.getMonthValue(), seoul.getDayOfMonth(),
+                seoul.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.KOREAN),
+                seoul.getHour(), seoul.getMinute());
+    }
+
+    /** "14:00로"(열네 시로), "14:30으로"(삼십 분으로). 분이 0이 아니면 '분'으로 끝나 받침이 있다 */
+    static String directionParticle(Instant instant) {
+        return ClockConfig.toSeoul(instant).getMinute() == 0 ? "로" : "으로";
+    }
+
+    /** 마지막 글자에 받침이 있으면 "이", 없으면 "가". 한글이 아니면 "이(가)" */
+    static String subjectParticle(String word) {
+        if (word.isEmpty()) {
+            return "이(가)";
+        }
+        char last = word.charAt(word.length() - 1);
+        if (last < '가' || last > '힣') {
+            return "이(가)";
+        }
+        return (last - '가') % 28 == 0 ? "가" : "이";
+    }
+
+    /** 이모지 같은 서로게이트 쌍을 가르지 않게 자른다 */
+    static String cut(String text, int max) {
+        if (text.length() <= max) {
+            return text;
+        }
+        int end = max - 1;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(0, end) + "…";
+    }
+}
