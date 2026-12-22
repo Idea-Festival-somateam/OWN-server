@@ -70,6 +70,10 @@ public final class JoinCheck {
             return Optional.of(notMet("gender", "MISMATCH"));
         }
         if (c.ageMin() != null || c.ageMax() != null) {
+            if (applicant.birthDate() == null) {
+                // 생년월일을 모르면 나이 조건을 만족한다고 볼 수 없다
+                return Optional.of(notMet("age", "OUT_OF_RANGE"));
+            }
             // 나이는 모임 날짜 기준 만 나이다 (BR-02)
             int age = Period.between(applicant.birthDate(), post.getStartAt().atZone(ClockConfig.SEOUL).toLocalDate())
                     .getYears();

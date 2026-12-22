@@ -52,7 +52,7 @@ class NotificationSettingControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "셔틀콕");
+        meId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     @Test
@@ -136,7 +136,7 @@ class NotificationSettingControllerTest {
 
     @Test
     void 남의_설정은_건드리지_않는다() throws Exception {
-        long otherId = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long otherId = UserRows.insert(jdbc, "스매시");
 
         put(meId, ALL_ON.replace("\"messageRequest\":true", "\"messageRequest\":false")).andExpect(status().isOk());
 

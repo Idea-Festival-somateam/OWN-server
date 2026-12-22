@@ -44,7 +44,7 @@ class VisibilityControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "me@example.com", "Banana");
+        userId = UserRows.insert(jdbc, "Banana");
     }
 
     @Test
@@ -103,7 +103,7 @@ class VisibilityControllerTest {
 
     @Test
     void 본문의_userId는_무시하고_토큰의_회원만_바꾼다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         update("{\"userId\":" + other + ",\"genderPublic\":false}").andExpect(status().isOk());
 

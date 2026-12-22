@@ -21,13 +21,10 @@ public class OwnBearerTokenResolver implements BearerTokenResolver {
 
     /** 01-auth.md에서 권한이 '공개'인 경로. SecurityConfig의 공개 목록과 같아야 한다. */
     static final RequestMatcher AUTH_PUBLIC_ENDPOINTS = new OrRequestMatcher(
-            pathPattern(HttpMethod.POST, "/v1/auth/email-codes"),
-            pathPattern(HttpMethod.POST, "/v1/auth/email-codes/verify"),
             pathPattern(HttpMethod.POST, "/v1/auth/signup"),
             pathPattern(HttpMethod.POST, "/v1/auth/login"),
             pathPattern(HttpMethod.POST, "/v1/auth/reissue"),
-            pathPattern(HttpMethod.GET, "/v1/auth/nicknames/availability"),
-            pathPattern(HttpMethod.GET, "/v1/terms"));
+            pathPattern(HttpMethod.GET, "/v1/auth/nicknames/availability"));
 
     private final DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
 

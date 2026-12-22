@@ -21,7 +21,6 @@ import com.example.own.auth.repository.RefreshTokenStore;
 import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.global.security.jwt.JwtTokenProvider.RefreshTokenClaims;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
@@ -30,7 +29,6 @@ import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
-import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -56,7 +54,7 @@ import org.springframework.web.context.WebApplicationContext;
 class LoginControllerTest {
 
     static final String KOREAN_TIME = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00";
-    static final String VALID = "{\"email\":\"user@example.com\",\"password\":\"Own!2026pw\"}";
+    static final String VALID = "{\"nickname\":\"셔틀콕\",\"password\":\"Own!2026pw\"}";
 
     @Autowired
     WebApplicationContext context;
@@ -89,12 +87,11 @@ class LoginControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         when(rateLimiter.tryAcquire(anyString())).thenReturn(true);
-        userId = userRepository.saveAndFlush(User.signUp("user@example.com", passwordEncoder.encode("Own!2026pw"),
-                "셔틀콕", LocalDate.of(2008, 3, 15), Gender.FEMALE, Instant.now())).getId();
+        userId = userRepository.saveAndFlush(User.signUp(passwordEncoder.encode("Own!2026pw"), "셔틀콕", Instant.now())).getId();
     }
 
     @Test
-    void 이메일과_비밀번호가_맞으면_200과_토큰_사용자_정보를_준다() throws Exception {
+    void 닉네임과_비밀번호가_맞으면_200과_토큰_사용자_정보를_준다() throws Exception {
         login(VALID)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(5))
@@ -140,18 +137,20 @@ class LoginControllerTest {
     }
 
     @Test
-    void 이메일은_대소문자가_달라도_로그인된다() throws Exception {
-        login(VALID.replace("user@example.com", "User@Example.COM")).andExpect(status().isOk());
+    void 닉네임은_대소문자가_달라도_로그인된다() throws Exception {
+        userRepository.saveAndFlush(User.signUp(passwordEncoder.encode("Own!2026pw"), "Own_Fan", Instant.now()));
+
+        login(VALID.replace("셔틀콕", "oWN_fAN")).andExpect(status().isOk());
     }
 
     @Test
-    void 비밀번호가_틀린_것과_없는_이메일은_응답이_똑같다() throws Exception {
+    void 비밀번호가_틀린_것과_없는_닉네임은_응답이_똑같다() throws Exception {
         String wrongPassword = expectError(login(VALID.replace("Own!2026pw", "own!2026pw")), 401, "LOGIN_FAILED")
                 .andReturn().getResponse().getContentAsString();
-        String unknownEmail = expectError(login(VALID.replace("user@", "nobody@")), 401, "LOGIN_FAILED")
+        String unknownNickname = expectError(login(VALID.replace("셔틀콕", "없는사람")), 401, "LOGIN_FAILED")
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(wrongPassword).isEqualTo(unknownEmail);
+        assertThat(wrongPassword).isEqualTo(unknownNickname);
         verifyNoInteractions(refreshTokenStore);
     }
 
@@ -166,10 +165,9 @@ class LoginControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "{}",
-            "{\"email\":\"user@example.com\"}",
+            "{\"nickname\":\"셔틀콕\"}",
             "{\"password\":\"Own!2026pw\"}",
-            "{\"email\":\"not-an-email\",\"password\":\"Own!2026pw\"}",
-            "{\"email\":\"user@example.com\",\"password\":\"\"}"})
+            "{\"nickname\":\"셔틀콕\",\"password\":\"\"}"})
     void 필수값이_없거나_형식이_틀리면_INVALID_REQUEST(String body) throws Exception {
         expectError(login(body), 400, "INVALID_REQUEST");
     }

@@ -35,9 +35,9 @@ class BlockQueryTest {
 
     @BeforeEach
     void setUp() {
-        me = UserRows.insert(jdbc, "me@example.com", "나");
-        other = UserRows.insert(jdbc, "other@example.com", "상대");
-        third = UserRows.insert(jdbc, "third@example.com", "제삼자");
+        me = UserRows.insert(jdbc, "나");
+        other = UserRows.insert(jdbc, "상대");
+        third = UserRows.insert(jdbc, "제삼자");
     }
 
     private void block(long blocker, long blocked) {
@@ -112,7 +112,7 @@ class BlockQueryTest {
 
     @Test
     void 목록에서_어느_쪽으로든_차단_관계인_사람만_돌려준다() {
-        long fourth = UserRows.insert(jdbc, "fourth@example.com", "넷째");
+        long fourth = UserRows.insert(jdbc, "넷째");
         block(me, other);
         block(third, me);
 
@@ -150,7 +150,7 @@ class BlockQueryTest {
 
     @Test
     void 목록이_길면_나눠서_조회해도_빠짐없이_찾는다() {
-        long last = UserRows.insert(jdbc, "last@example.com", "마지막");
+        long last = UserRows.insert(jdbc, "마지막");
         block(last, me);
         List<Long> ids = new ArrayList<>();
         // 없는 사용자 번호로 한 묶음을 넘기고, 차단 관계인 사람을 다음 묶음에 둔다
@@ -168,7 +168,7 @@ class BlockQueryTest {
 
     @Test
     void 내가_차단한_사람과_나를_차단한_사람을_모두_돌려준다() {
-        long fourth = UserRows.insert(jdbc, "fourth@example.com", "넷째");
+        long fourth = UserRows.insert(jdbc, "넷째");
         block(me, other);
         block(third, me);
         block(other, fourth);

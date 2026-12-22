@@ -38,10 +38,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 01-auth: 공개
                         .requestMatchers(HttpMethod.POST,
-                                "/v1/auth/email-codes", "/v1/auth/email-codes/verify",
                                 "/v1/auth/signup", "/v1/auth/login", "/v1/auth/reissue").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/v1/auth/nicknames/availability", "/v1/terms").permitAll()
+                                "/v1/auth/nicknames/availability").permitAll()
                         // 02-profile: 공개
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/sports", "/v1/regions",
@@ -53,6 +52,9 @@ public class SecurityConfig {
                                 "/v1/posts/{postId}", "/v1/posts/{postId}/participants").permitAll()
                         // 07-server-to-server: InternalSecurityConfig 체인이 먼저 맡는다. 혹시 여기까지 오면 막는다
                         .requestMatchers("/internal/**").denyAll()
+                        // API 문서(Swagger). 문서만 보이고, 요청을 보내는 API는 각각 자기 권한을 따른다
+                        .requestMatchers(HttpMethod.GET,
+                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resource -> resource

@@ -16,14 +16,11 @@ public final class UserDuplicates {
     private UserDuplicates() {
     }
 
-    /** 이메일·닉네임 제약이면 그 에러를, 아니면 받은 예외를 그대로 돌려준다. */
+    /** 닉네임 제약이면 그 에러를, 아니면 받은 예외를 그대로 돌려준다. */
     public static RuntimeException translate(DataIntegrityViolationException e) {
         if (e.getCause() instanceof ConstraintViolationException violation && violation.getConstraintName() != null) {
             // DB마다 앞뒤에 테이블 이름 등이 붙는다 (예: MySQL은 users.uk_users_email)
             String name = violation.getConstraintName().toLowerCase(Locale.ROOT);
-            if (name.contains(User.UNIQUE_EMAIL)) {
-                return new BusinessException(ErrorCode.EMAIL_ALREADY_REGISTERED);
-            }
             if (name.contains(User.UNIQUE_NICKNAME)) {
                 return new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
             }

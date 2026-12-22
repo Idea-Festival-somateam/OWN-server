@@ -59,7 +59,7 @@ class ParticipantListControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
         Instant start = Instant.now().plus(Duration.ofDays(2));
         Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), null, 6, PostConditions.NONE, List.of(), "라켓 빌려드려요.", Instant.now());
@@ -68,7 +68,7 @@ class ParticipantListControllerTest {
     }
 
     private long confirm(String email, String nickname) {
-        long user = UserRows.insert(jdbc, email, nickname);
+        long user = UserRows.insert(jdbc, nickname);
         participations.saveAndFlush(Participation.confirm(postId, user, Instant.now()));
         em.flush();
         jdbc.update("update posts set confirmed_count = confirmed_count + 1 where id = ?", postId);
@@ -168,7 +168,7 @@ class ParticipantListControllerTest {
     @Test
     void 로그인한_사람이_봐도_같은_목록이다() throws Exception {
         confirm("y@example.com", "참가자");
-        long viewer = UserRows.insert(jdbc, "viewer@example.com", "구경꾼");
+        long viewer = UserRows.insert(jdbc, "구경꾼");
 
         mvc.perform(get("/v1/posts/" + postId + "/participants")
                         .header("Authorization", "Bearer " + tokenProvider.issueAccess(viewer).value()))

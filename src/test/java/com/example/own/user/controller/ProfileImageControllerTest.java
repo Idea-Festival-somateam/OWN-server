@@ -66,7 +66,7 @@ class ProfileImageControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "me@example.com", "셔틀콕");
+        userId = UserRows.insert(jdbc, "셔틀콕");
         when(imageStorage.store(anyString(), anyString(), any())).thenReturn(URL);
         when(uploadLimiter.tryAcquire(userId)).thenReturn(true);
     }

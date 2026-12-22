@@ -1,43 +1,92 @@
 # 배포 (GSM SV VM 한 대)
 
-Spring, MySQL, Redis를 한 VM에 docker compose로 올린다. 아직 GSM SV에서 직접 돌려 보지는 않았다(초안).
+Spring, MySQL, Redis를 한 VM에 docker compose로 올린다. 2026-12-22에 GSM SV VM에서 실제로 올려서 확인했다.
+(채팅 Nest 서버는 포함하지 않는다.)
 
-## 준비
-1. GSM SV에서 VM을 만든다. Ubuntu 22.04, small(2 vCPU, 4GB) 이상.
-2. SSH로 접속한다: `ssh ubuntu@ssh.gsmsv.site -p <SSH 포트>`. 초기 비밀번호는 바꾸거나 SSH Key를 등록한다.
-3. Docker를 설치한다 (GSM SV 문서의 "Docker 사용시 주의사항"을 먼저 본다).
+## 구성
+| 파일 | 역할 |
+|---|---|
+| `Dockerfile` | Spring 이미지 (빌드용 + 실행용 두 단계) |
+| `docker-compose.yml` | Spring, MySQL 8.4, Redis 7. 밖으로 열리는 것은 Spring의 80번뿐이다 |
+| `.env.example` | 환경 변수 목록 (값은 비어 있다). 실제 값은 VM의 `.env`에만 둔다 |
+| `deploy/gsmsv.override.yml` | GSM SV VM(2GB, MTU 1400) 전용 설정. VM에서 `docker-compose.override.yml`로 복사한다 |
+| `deploy/backup.sh` | MySQL 백업 (압축, 14개 보관) |
+
+## VM 만들기 (GSM SV)
+1. `gsmsv.site`에서 VM을 만든다. Ubuntu 22.04. 사양은 **small(2 vCPU, 4GB) 이상을 권한다.** micro(1 vCPU, 2GB)로도 돌아가지만 빠듯하다 (서버 힙 512MB, 스왑 필요).
+2. 인스턴스 상세 페이지의 SSH 포트와 초기 비밀번호로 접속한다: `ssh ubuntu@ssh.gsmsv.site -p <SSH 포트>`. 비밀번호는 바꾸거나 SSH Key를 등록한다 (GSM SV 문서 "SSH Key 등록").
+3. Docker가 이미 설치되어 있는지 본다 (`docker --version`). 없으면 `curl -fsSL https://get.docker.com | sudo sh` 후 `sudo usermod -aG docker ubuntu`.
+4. 메모리 2GB면 스왑을 만든다 (이미지를 처음 만들 때 메모리가 모자랄 수 있다).
    ```
-   curl -fsSL https://get.docker.com | sudo sh
-   sudo usermod -aG docker ubuntu   # 다시 접속하면 sudo 없이 쓴다
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo "/swapfile none swap sw 0 0" | sudo tee -a /etc/fstab
    ```
+5. 인스턴스 상세 페이지의 **HTTPS 탭**에서 도메인을 추가한다. 서브도메인 칸에는 `own-api`처럼 이름만 넣고(영문 소문자·숫자·하이픈), 내부 포트는 **80**으로 한다.
+   만들어진 주소는 `https://own-api.https.gsmsv.site`처럼 `https.gsmsv.site` 아래에 생긴다 (`service.gsmsv.site`가 아니다). 인증서는 자동으로 붙는다.
+
+## 코드 올리기
+레포가 비공개라 VM에서 바로 `git clone`이 안 될 수 있다. 개발 PC에서 소스를 묶어 올리면 된다.
+```
+git archive origin/dev | ssh -p <SSH 포트> ubuntu@ssh.gsmsv.site 'mkdir -p ~/OWN-server && tar -x -C ~/OWN-server'
+```
+업데이트도 같은 방법으로 다시 올리고 아래 "업데이트"를 한다 (`.env`와 `docker-compose.override.yml`은 덮어쓰지 않는다).
+
+## 설정
+VM의 `~/OWN-server`에서:
+```
+cp .env.example .env && chmod 600 .env
+cp deploy/gsmsv.override.yml docker-compose.override.yml
+nano .env
+```
+`.env`에 채울 값:
+- `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`: `openssl rand -hex 16`으로 만든다.
+- `INTERNAL_API_TOKEN`: `openssl rand -hex 32`. 비어 있으면 Nest용 내부 API가 모두 401이다 (서버는 뜬다).
+- `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`: `.env.example`의 방법대로 RSA 키쌍을 만든다. 비어 있으면 서버가 뜨지 않는다.
+- `AWS_S3_BUCKET` 등: 사진 업로드. 비어 있으면 사진만 안 된다.
+- `GEMINI_API_KEY`: AI 챗봇 추천. 비어 있으면 AI 추천만 `AI_UNAVAILABLE`이다.
+- `SWAGGER_ENABLED`: API 문서(Swagger UI). 기본은 켜져 있고 `/swagger-ui.html`에서 본다. 끄려면 `false`.
+- 메모리 2GB VM이면 `JAVA_OPTS=-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Seoul`를 더한다 (기본은 컨테이너 메모리의 50%).
+- **`TRUSTED_PROXIES='10\.0\.0\.\d+|127\.\d+\.\d+\.\d+'`**: GSM SV의 HTTPS 게이트웨이(`10.0.0.x`)가 `X-Forwarded-For`에 진짜 사용자 IP를 넣어 주고, 사용자가 보낸 값은 덮어쓴다. 이 값을 넣으면 서버가 사용자별 IP를 알아서
+  로그인 속도 제한(IP 기준)이 사용자마다 따로 센다. 안 넣으면 모든 사용자가 게이트웨이 한 곳에서 오는 것으로 보여 여러 명이 쓰면 429에 쉽게 걸린다.
 
 ## 실행
 ```
-git clone https://github.com/Idea-Festival-somateam/OWN-server.git && cd OWN-server
-cp .env.example .env && nano .env     # 비밀번호, JWT 키, 메일 등을 채운다
+cd ~/OWN-server
 docker compose up -d --build
-docker compose logs -f app            # "Started OwnApplication"이 보이면 된다
+docker compose logs -f app        # "Started OwnApplication"이 보이면 된다
 ```
-- JWT 키 만들기와 형식은 `.env.example`에 적혀 있다.
-- 처음에 DB가 비어 있으면 `db/schema.sql`이 자동으로 실행된다. 이미 데이터가 있는 DB에는 `db/changes/`의 SQL을 날짜 순서로 직접 실행한다.
-- 밖으로 열리는 것은 VM의 80번(Spring)뿐이다. 접속 주소는 `http://ssh.gsmsv.site:<HTTP 포트>`다. MySQL과 Redis는 열지 않는다.
+- 처음 DB가 비어 있으면 `db/schema.sql`이 자동으로 실행된다. 이미 데이터가 있는 DB에는 `db/changes/`의 SQL을 날짜 순서로, 아직 안 한 것만 직접 실행한다.
+- 첫 빌드는 느리다 (1 vCPU에서 10분 안팎).
 
 ## 확인
 ```
-curl -i http://localhost/v1/auth/login   # 서버가 응답하면 된다(로그인 전이라 오류 응답이어도 서버는 살아 있다)
-docker compose ps
+curl -i http://localhost/v1/posts                                  # VM 안에서. 200
+curl -i https://own-api.https.gsmsv.site/v1/posts                  # 바깥에서. 200
+curl -s -X POST -H 'Content-Type: application/json' -d '{"nickname":"nobody","password":"wrongpass1"}' https://own-api.https.gsmsv.site/v1/auth/login   # 401 LOGIN_FAILED
 ```
 
-## 운영
-- 업데이트: `git pull && docker compose up -d --build`
-- 백업(만료·삭제에 대비): `docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" own' > backup-$(date +%F).sql`. VM 밖(내 PC 등)으로 가져다 둔다.
-- 만료: 일반 계정 VM은 30일 뒤 삭제된다. 만료 15일 전부터 인스턴스 상세 페이지에서 연장한다.
-- 메모리: 서버 힙은 컨테이너 메모리의 50%로 제한했다(`JAVA_OPTS`).
+## 업데이트
+```
+cd ~/OWN-server && docker compose up -d --build
+```
+DB 구조가 바뀐 PR이면 먼저 `db/changes/`의 새 SQL을 실행한다 (`docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" own' < db/changes/파일.sql`). 그 전에 백업한다.
 
-## 알려진 한계
-- 접속 주소가 HTTP다. 모바일 앱이 HTTPS를 요구하면 HTTPS 방법을 따로 정해야 한다(GSM SV 도메인 확인 필요).
+## 백업
+```
+~/OWN-server/deploy/backup.sh           # 바로 한 번
+crontab -e                              # 매일 자동: 0 18 * * * /home/ubuntu/OWN-server/deploy/backup.sh >> /home/ubuntu/backups/backup.log 2>&1
+```
+- `~/backups`에 `own-날짜.sql.gz`로 쌓이고 14개만 남긴다. GSM SV VM의 서버 시간은 UTC라서 18:00 UTC가 한국 새벽 3시다.
+- 복원: `gunzip -c ~/backups/own-날짜.sql.gz | docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" own'`
+- **백업은 같은 VM 안에 있다.** VM이 삭제되면 같이 사라진다. 중요한 데이터가 생기면 `scp`로 VM 밖에도 받아 둔다.
+
+## 문제 해결
+- **컨테이너 안 내려받기가 멈추거나 10초 제한에 걸린다** (Gradle 등): VM의 eth0 MTU(1400)와 Docker 네트워크(1500)가 달라서다. `deploy/gsmsv.override.yml`을 쓰면 된다 (빌드는 host 네트워크, 컨테이너 네트워크는 MTU 1400).
+- **서버가 `UnknownHostException: mysql`이나 `Communications link failure`로 계속 재시작한다**: Docker 내부 이름 조회가 깨진 것이다. `docker compose up -d --force-recreate`로 컨테이너를 다시 만들면 된다. DB 데이터는 볼륨에 있어서 지워지지 않는다.
+- **서버가 안 뜨고 JWT 오류**: `.env`의 키가 PKCS#8(`BEGIN PRIVATE KEY`)인지, 본문이 한 줄(줄바꿈은 글자 그대로 `\n`)인지 본다.
+- **메모리 부족으로 죽는다**: `docker compose logs app`과 `free -h`를 본다. VM을 small(4GB)로 늘리거나 `JAVA_OPTS`의 힙을 줄인다.
+
+## 한계와 주의
+- **VM은 30일 뒤 자동 삭제된다.** 만료 15일 전부터 인스턴스 상세 페이지에서 연장한다. 일반 계정(USER) 기준이다.
 - 채팅(Nest) 서버는 포함하지 않았다.
-- 이미지 빌드와 실행은 Docker가 없는 환경에서 만들어서 아직 확인하지 못했다. compose 파일 문법만 검사했다.
-- 로그인 속도 제한은 사용자 IP로 센다(`LoginController`). GSM SV는 VM 앞에서 NAT를 쓰므로, 서버에 모든 사용자가 같은 IP(게이트웨이)로 보일 수 있다.
-  그러면 여러 사람이 같이 쓸 때 속도 제한(429)에 쉽게 걸린다. 배포 뒤 로그인이 이상하게 막히면 `docker compose logs app`에서 사용자 IP가 어떻게 찍히는지 본다.
-  앞에 프록시를 두면 `.env`의 `TRUSTED_PROXIES`에 그 주소를 넣는다.
+- 비밀값(`.env`, 키, 토큰)은 레포에 올리지 않는다. 대화나 이슈에도 붙이지 않는다.

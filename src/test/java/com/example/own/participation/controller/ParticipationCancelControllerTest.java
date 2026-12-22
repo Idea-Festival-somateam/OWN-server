@@ -75,8 +75,8 @@ class ParticipationCancelControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
-        userId = UserRows.insert(jdbc, "user@example.com", "스매시");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
+        userId = UserRows.insert(jdbc, "스매시");
         postId = savePost();
     }
 
@@ -167,7 +167,7 @@ class ParticipationCancelControllerTest {
     @Test
     void 정원이_차지_않은_모집_중인_글에서_취소해도_모집_중_그대로다() throws Exception {
         confirm(userId);
-        confirm(UserRows.insert(jdbc, "third@example.com", "세번째"));
+        confirm(UserRows.insert(jdbc, "세번째"));
 
         cancel(userId).andExpect(status().isOk()).andExpect(jsonPath("$.post.status").value("OPEN"))
                 .andExpect(jsonPath("$.post.confirmedCount").value(2));
@@ -205,7 +205,7 @@ class ParticipationCancelControllerTest {
     void 정원으로_닫혔다가_취소로_열린_자리에_다른_사람이_신청할_수_있다() throws Exception {
         confirm(userId);
         sql("update posts set confirmed_count = 6, status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
-        long newcomer = UserRows.insert(jdbc, "new@example.com", "새사람");
+        long newcomer = UserRows.insert(jdbc, "새사람");
 
         join(newcomer).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POST_NOT_OPEN"));
         cancel(userId).andExpect(status().isOk());
@@ -269,7 +269,7 @@ class ParticipationCancelControllerTest {
         sql("update posts set deadline_at = ? where id = ?", Timestamp.from(Instant.now().plusSeconds(30)), postId);
         cancel(userId).andExpect(status().isOk());
 
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
         confirm(other);
         sql("update posts set deadline_at = ? where id = ?", Timestamp.from(Instant.now()), postId);
         cancel(other).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CANCEL_DEADLINE_PASSED"));
@@ -291,7 +291,7 @@ class ParticipationCancelControllerTest {
     @Test
     void 남의_참가는_취소할_수_없다_토큰의_사용자의_참가만_다룬다() throws Exception {
         confirm(userId);
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         cancel(other).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_PARTICIPATING"));
 

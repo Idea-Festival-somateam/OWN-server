@@ -32,7 +32,7 @@ class UserSportLevelsTest {
 
     @BeforeEach
     void setUp() {
-        userId = UserRows.insert(jdbc, "user@example.com", "스매시");
+        userId = UserRows.insert(jdbc, "스매시");
     }
 
     private void prefer(Sport sport, String sportOther, Level level) {

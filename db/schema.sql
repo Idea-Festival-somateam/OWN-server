@@ -111,15 +111,6 @@
         primary key (id)
     ) engine=InnoDB;
 
-    create table terms_agreements (
-        version integer not null,
-        agreed_at datetime(6) not null,
-        id bigint not null auto_increment,
-        user_id bigint not null,
-        terms_code varchar(30) not null,
-        primary key (id)
-    ) engine=InnoDB;
-
     create table user_preferred_times (
         display_order integer not null,
         user_id bigint not null,
@@ -148,7 +139,7 @@
 
     create table users (
         age_public bit not null,
-        birth_date date not null,
+        birth_date date,
         gender_public bit not null,
         region_public bit not null,
         created_at datetime(6) not null,
@@ -156,10 +147,9 @@
         nickname varchar(12) not null,
         nickname_key varchar(12) not null,
         bio varchar(150),
-        email varchar(255) not null,
         password_hash varchar(255) not null,
         profile_image_url varchar(255),
-        gender enum ('FEMALE','MALE') not null,
+        gender enum ('FEMALE','MALE'),
         primary key (id)
     ) engine=InnoDB;
 
@@ -214,11 +204,6 @@
     create index idx_posts_author_start 
        on posts (author_id, start_at);
 
-    alter table terms_agreements 
-       add constraint uk_terms_agreements_user_terms_version unique (user_id, terms_code, version);
-
-    alter table users 
-       add constraint uk_users_email unique (email);
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);
@@ -247,11 +232,6 @@
        add constraint FKo1i5va2d8de9mwq727vxh0s05 
        foreign key (post_id) 
        references posts (id);
-
-    alter table terms_agreements 
-       add constraint FKjqdm0qilfnf1ynp0nye43dogk 
-       foreign key (user_id) 
-       references users (id);
 
     alter table user_preferred_times 
        add constraint FK9p9o7vgwanlisymjo53t2s76o 

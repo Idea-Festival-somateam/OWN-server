@@ -49,8 +49,8 @@ class FollowConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        meId = UserRows.insert(jdbc, "concurrent-follower@example.com", "동시팔로워");
-        targetId = UserRows.insert(jdbc, "concurrent-followee@example.com", "동시대상");
+        meId = UserRows.insert(jdbc, "동시팔로워");
+        targetId = UserRows.insert(jdbc, "동시대상");
     }
 
     @AfterEach

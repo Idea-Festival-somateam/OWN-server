@@ -67,8 +67,8 @@ class PostScheduleControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
-        otherId = UserRows.insert(jdbc, "other@example.com", "스매시");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
+        otherId = UserRows.insert(jdbc, "스매시");
         postId = savePost();
     }
 

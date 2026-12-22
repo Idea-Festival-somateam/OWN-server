@@ -50,15 +50,15 @@ class FollowListControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "나");
-        targetId = UserRows.insert(jdbc, "target@example.com", "셔틀콕");
+        meId = UserRows.insert(jdbc, "나");
+        targetId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     // ---------- 응답 모양과 순서 ----------
 
     @Test
     void 팔로워_목록은_계약의_네_필드와_커서_응답이다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "스매시");
+        long a = UserRows.insert(jdbc, "스매시");
         jdbc.update("update users set profile_image_url = 'https://cdn.example.com/a.png' where id = ?", a);
         follow(a, targetId);
 
@@ -73,9 +73,9 @@ class FollowListControllerTest {
 
     @Test
     void 팔로워_목록은_최근에_팔로우한_순이고_그_사람을_팔로우하는_사람만_있다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
-        long c = UserRows.insert(jdbc, "c@example.com", "씨");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
+        long c = UserRows.insert(jdbc, "씨");
         follow(a, targetId);
         follow(c, targetId);
         follow(b, targetId);
@@ -92,8 +92,8 @@ class FollowListControllerTest {
 
     @Test
     void 팔로잉_목록은_최근에_팔로우한_순이고_그_사람이_팔로우하는_사람만_있다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         follow(targetId, b);
         follow(targetId, a);
         follow(a, targetId); // 팔로워 쪽은 팔로잉 목록에 없다
@@ -109,8 +109,8 @@ class FollowListControllerTest {
 
     @Test
     void isFollowing은_보는_사람이_그_사람을_팔로우_중인지다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         follow(a, targetId);
         follow(b, targetId);
         follow(meId, a);  // 나는 a만 팔로우
@@ -130,7 +130,7 @@ class FollowListControllerTest {
 
     @Test
     void 팔로잉_목록에서도_isFollowing은_보는_사람_기준이다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long a = UserRows.insert(jdbc, "에이");
         follow(targetId, a);
         follow(meId, a);
 
@@ -174,9 +174,9 @@ class FollowListControllerTest {
 
     @Test
     void 내가_차단한_사람과_나를_차단한_사람은_팔로워_목록에서_빠진다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long blockedByMe = UserRows.insert(jdbc, "b@example.com", "차단함");
-        long blockingMe = UserRows.insert(jdbc, "c@example.com", "차단당함");
+        long a = UserRows.insert(jdbc, "에이");
+        long blockedByMe = UserRows.insert(jdbc, "차단함");
+        long blockingMe = UserRows.insert(jdbc, "차단당함");
         follow(a, targetId);
         follow(blockedByMe, targetId);
         follow(blockingMe, targetId);
@@ -193,8 +193,8 @@ class FollowListControllerTest {
 
     @Test
     void 차단_관계인_사람은_팔로잉_목록에서도_빠진다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         follow(targetId, a);
         follow(targetId, b);
         block(b, meId);
@@ -206,9 +206,9 @@ class FollowListControllerTest {
 
     @Test
     void 차단으로_빠진_사람이_있어도_페이지_크기와_다음_여부가_맞다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long blocked = UserRows.insert(jdbc, "b@example.com", "비");
-        long c = UserRows.insert(jdbc, "c@example.com", "씨");
+        long a = UserRows.insert(jdbc, "에이");
+        long blocked = UserRows.insert(jdbc, "비");
+        long c = UserRows.insert(jdbc, "씨");
         follow(a, targetId);
         follow(blocked, targetId);
         follow(c, targetId);
@@ -224,7 +224,7 @@ class FollowListControllerTest {
 
     @Test
     void 차단_관계인_상대의_목록도_볼_수_있다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long a = UserRows.insert(jdbc, "에이");
         follow(a, targetId);
         follow(targetId, a);
         block(targetId, meId);
@@ -239,7 +239,7 @@ class FollowListControllerTest {
 
     @Test
     void 차단을_풀면_다시_보인다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long a = UserRows.insert(jdbc, "에이");
         follow(a, targetId);
         block(meId, a);
         followers(meId, targetId, null, null).andExpect(jsonPath("$.content").isEmpty());
@@ -255,7 +255,7 @@ class FollowListControllerTest {
     void 커서로_끝까지_넘기면_빠짐없이_한_번씩_나온다() throws Exception {
         List<Long> expected = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
-            long id = UserRows.insert(jdbc, "u" + i + "@example.com", "사람" + i);
+            long id = UserRows.insert(jdbc, "사람" + i);
             follow(id, targetId);
             expected.add(0, id); // 최근 순
         }
@@ -277,8 +277,8 @@ class FollowListControllerTest {
 
     @Test
     void 팔로잉_목록도_커서로_넘긴다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         follow(targetId, a);
         follow(targetId, b);
 
@@ -306,7 +306,7 @@ class FollowListControllerTest {
     @Test
     void size는_기본_20이고_50까지_된다() throws Exception {
         for (int i = 0; i < 21; i++) {
-            follow(UserRows.insert(jdbc, "s" + i + "@example.com", "사이즈" + i), targetId);
+            follow(UserRows.insert(jdbc, "사이즈" + i), targetId);
         }
         followers(meId, targetId, null, null)
                 .andExpect(jsonPath("$.content.length()").value(20)).andExpect(jsonPath("$.hasNext").value(true));
@@ -334,7 +334,7 @@ class FollowListControllerTest {
 
     @Test
     void 다른_목록의_커서를_써도_그_사람의_목록만_나온다() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long a = UserRows.insert(jdbc, "에이");
         follow(a, meId);
         follow(a, targetId);
 
@@ -371,8 +371,8 @@ class FollowListControllerTest {
 
     @Test
     void 쿼리에_다른_viewer를_넣어도_isFollowing과_차단은_토큰의_회원_기준이다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
+        long other = UserRows.insert(jdbc, "다른사람");
+        long a = UserRows.insert(jdbc, "에이");
         follow(a, targetId);
         follow(other, a);
         block(meId, a);

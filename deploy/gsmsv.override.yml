@@ -1,0 +1,18 @@
+# GSM SV VM(메모리 2GB, eth0 MTU 1400) 전용 설정. VM의 ~/OWN-server 에 docker-compose.override.yml 이름으로 복사해서 쓴다.
+#   cp deploy/gsmsv.override.yml docker-compose.override.yml
+# 이 파일이 있으면 docker compose가 자동으로 합쳐서 읽는다. 일반 개발 PC에서는 필요 없다.
+services:
+  mysql:
+    # 메모리를 줄인다 (기본 설정은 2GB VM에서 너무 크다)
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00", "--innodb-buffer-pool-size=128M", "--performance-schema=OFF", "--max-connections=50"]
+  app:
+    build:
+      context: .
+      # 이미지를 만들 때 VM의 네트워크를 그대로 쓴다. 안 그러면 컨테이너 안의 HTTPS 내려받기(Gradle 등)가 멈춘다.
+      network: host
+
+networks:
+  default:
+    driver_opts:
+      # VM의 eth0 MTU가 1400이라 컨테이너 네트워크도 맞춘다. 안 맞으면 서버가 바깥 HTTPS를 부를 때 멈출 수 있다.
+      com.docker.network.driver.mtu: "1400"

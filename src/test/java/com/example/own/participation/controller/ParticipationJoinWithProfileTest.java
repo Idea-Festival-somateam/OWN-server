@@ -60,7 +60,7 @@ class ParticipationJoinWithProfileTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
         Instant start = Instant.now().plus(Duration.ofDays(2));
         // 배드민턴 초급~중급만
         Post post = Post.create(authorId, "초급 중급 모임", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
@@ -71,7 +71,7 @@ class ParticipationJoinWithProfileTest {
     }
 
     private long userWith(String email, Sport sport, String sportOther, Level level) {
-        long id = UserRows.insert(jdbc, email, email.substring(0, email.indexOf('@')));
+        long id = UserRows.insert(jdbc, email.substring(0, email.indexOf('@')));
         if (sport != null) {
             jdbc.update("insert into user_sports (display_order, user_id, sport, sport_other, sport_level) values (0, ?, ?, ?, ?)",
                     id, sport.name(), sportOther, level.name());

@@ -3,14 +3,11 @@ package com.example.own.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-import com.example.own.auth.domain.TermsCatalog;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.User;
 import java.time.Instant;
-import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,44 +25,30 @@ class UserRegistrarTest {
     UserRegistrar registrar;
 
     @Autowired
-    TermsCatalog termsCatalog;
-
-    @Autowired
     JdbcTemplate jdbc;
 
     @Test
-    void 이메일이_먼저_저장됐으면_EMAIL_ALREADY_REGISTERED() {
-        UserRows.insert(jdbc, "user@example.com", "다른사람");
-
-        expectError("user@example.com", "셔틀콕", ErrorCode.EMAIL_ALREADY_REGISTERED);
-    }
-
-    @Test
     void 대소문자만_다른_닉네임이_먼저_저장됐으면_NICKNAME_DUPLICATED() {
-        UserRows.insert(jdbc, "other@example.com", "OWN");
+        UserRows.insert(jdbc, "OWN");
 
-        expectError("user@example.com", "own", ErrorCode.NICKNAME_DUPLICATED);
+        expectError("own", ErrorCode.NICKNAME_DUPLICATED);
     }
 
     @Test
-    void 시각은_UTC로_저장하고_생년월일은_그대로_저장한다() {
-        register("user@example.com", "셔틀콕");
+    void 시각은_UTC로_저장하고_성별과_생년월일은_비워_둔다() {
+        register("셔틀콕");
 
         assertThat(jdbc.queryForObject("select concat(created_at, '') from users", String.class))
                 .startsWith("2026-12-19 15:30:00");
-        assertThat(jdbc.queryForObject("select concat(agreed_at, '') from terms_agreements where terms_code = 'SERVICE'",
-                String.class)).startsWith("2026-12-19 15:30:00");
-        assertThat(jdbc.queryForObject("select concat(birth_date, '') from users", String.class))
-                .isEqualTo("2008-03-15");
+        assertThat(jdbc.queryForObject("select birth_date from users", String.class)).isNull();
     }
 
-    private void register(String email, String nickname) {
-        registrar.register(User.signUp(email, "hash", nickname, LocalDate.of(2008, 3, 15), Gender.FEMALE, NOW),
-                termsCatalog.current(), NOW);
+    private void register(String nickname) {
+        registrar.register(User.signUp("hash", nickname, NOW));
     }
 
-    private void expectError(String email, String nickname, ErrorCode expected) {
-        BusinessException e = catchThrowableOfType(BusinessException.class, () -> register(email, nickname));
+    private void expectError(String nickname, ErrorCode expected) {
+        BusinessException e = catchThrowableOfType(BusinessException.class, () -> register(nickname));
         assertThat(e).isNotNull();
         assertThat(e.errorCode()).isEqualTo(expected);
     }

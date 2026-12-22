@@ -54,8 +54,8 @@ class UserProfileControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        targetId = UserRows.insert(jdbc, "target@example.com", "셔틀콕");
-        viewerId = UserRows.insert(jdbc, "viewer@example.com", "구경꾼");
+        targetId = UserRows.insert(jdbc, "셔틀콕");
+        viewerId = UserRows.insert(jdbc, "구경꾼");
         jdbc.update("update users set bio = '주말마다 칩니다', birth_date = ? where id = ?",
                 today().minusYears(17), targetId);
         UserRows.insertRegions(jdbc, targetId, Region.BUK_GU, Region.NAM_GU);
@@ -134,8 +134,8 @@ class UserProfileControllerTest {
 
     @Test
     void 팔로워_수와_팔로잉_수를_준다_PRD_BR_27() throws Exception {
-        long a = UserRows.insert(jdbc, "a@example.com", "에이");
-        long b = UserRows.insert(jdbc, "b@example.com", "비");
+        long a = UserRows.insert(jdbc, "에이");
+        long b = UserRows.insert(jdbc, "비");
         follow(a, targetId);
         follow(b, targetId);
         follow(targetId, a);
@@ -149,7 +149,7 @@ class UserProfileControllerTest {
     @Test
     void 보는_사람과_차단_관계인_사람의_팔로우도_수에_들어간다() throws Exception {
         // 목록에서는 빠지지만 수는 줄이지 않는다 (2026-12-21 결정)
-        long blocked = UserRows.insert(jdbc, "blocked@example.com", "차단함");
+        long blocked = UserRows.insert(jdbc, "차단함");
         follow(blocked, targetId);
         follow(targetId, blocked);
         jdbc.update("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')",

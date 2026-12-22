@@ -48,9 +48,9 @@ class FollowControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "나");
-        targetId = UserRows.insert(jdbc, "smash@example.com", "스매시");
-        thirdId = UserRows.insert(jdbc, "third@example.com", "셋째");
+        meId = UserRows.insert(jdbc, "나");
+        targetId = UserRows.insert(jdbc, "스매시");
+        thirdId = UserRows.insert(jdbc, "셋째");
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, long asUser) throws Exception {
@@ -139,7 +139,7 @@ class FollowControllerTest {
 
     @Test
     void 토큰의_회원이_DB에_없으면_404_USER_NOT_FOUND() throws Exception {
-        long gone = UserRows.insert(jdbc, "gone@example.com", "사라짐");
+        long gone = UserRows.insert(jdbc, "사라짐");
         String token = "Bearer " + tokenProvider.issueAccess(gone).value();
         jdbc.update("delete from users where id = ?", gone);
 

@@ -51,7 +51,7 @@ class ProfileUpdateControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "me@example.com", "Banana");
+        userId = UserRows.insert(jdbc, "Banana");
     }
 
     @Test
@@ -59,7 +59,6 @@ class ProfileUpdateControllerTest {
         update("{\"nickname\":\"셔틀콕왕\",\"bio\":\"주말마다 칩니다\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(userId))
-                .andExpect(jsonPath("$.email").value("me@example.com"))
                 .andExpect(jsonPath("$.nickname").value("셔틀콕왕"))
                 .andExpect(jsonPath("$.bio").value("주말마다 칩니다"))
                 .andExpect(jsonPath("$.visibility.genderPublic").value(true))
@@ -120,7 +119,7 @@ class ProfileUpdateControllerTest {
 
     @Test
     void 다른_회원이_쓰는_닉네임은_대소문자만_달라도_409_NICKNAME_DUPLICATED() throws Exception {
-        UserRows.insert(jdbc, "other@example.com", "OWN");
+        UserRows.insert(jdbc, "OWN");
 
         expectError(update("{\"nickname\":\"own\"}"), 409, "NICKNAME_DUPLICATED");
         assertThat(row()).containsEntry("nickname", "Banana");
@@ -145,7 +144,7 @@ class ProfileUpdateControllerTest {
     @Test
     void 중복_확인을_통과한_뒤_다른_사람이_먼저_저장했으면_DB_제약으로_409_NICKNAME_DUPLICATED() throws Exception {
         // 같은 닉네임으로 동시에 바꾸는 상황: 중복 확인은 통과했지만 그 사이 다른 회원이 저장했다
-        UserRows.insert(jdbc, "other@example.com", "동시닉네임");
+        UserRows.insert(jdbc, "동시닉네임");
         doReturn(false).when(userRepository).existsByNicknameKey(anyString());
 
         expectError(update("{\"nickname\":\"동시닉네임\"}"), 409, "NICKNAME_DUPLICATED");
@@ -197,7 +196,7 @@ class ProfileUpdateControllerTest {
 
     @Test
     void 본문의_userId는_무시하고_토큰의_회원만_바꾼다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "다른사람");
+        long other = UserRows.insert(jdbc, "다른사람");
 
         update("{\"userId\":" + other + ",\"nickname\":\"바뀐이름\"}")
                 .andExpect(status().isOk())

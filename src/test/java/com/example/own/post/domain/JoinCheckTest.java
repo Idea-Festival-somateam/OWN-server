@@ -183,6 +183,19 @@ class JoinCheckTest {
     }
 
     @Test
+    void 성별과_생년월일을_모르면_그_조건이_있는_글에는_참가할_수_없고_없는_글에는_참가할_수_있다() {
+        JoinApplicant unknown = applicant(null, null, null);
+
+        assertThat(JoinCheck.blockedBy(post(new PostConditions(null, null, null, null, null)), unknown, NOW)).isEmpty();
+        Optional<JoinBlock> byGender = JoinCheck.blockedBy(post(new PostConditions(null, null, Gender.FEMALE, null, null)), unknown, NOW);
+        assertThat(code(byGender)).contains(ErrorCode.CONDITION_NOT_MET);
+        assertThat(byGender.get().details()).singleElement().extracting("field").isEqualTo("gender");
+        Optional<JoinBlock> byAge = JoinCheck.blockedBy(post(new PostConditions(null, null, null, 20, 26)), unknown, NOW);
+        assertThat(code(byAge)).contains(ErrorCode.CONDITION_NOT_MET);
+        assertThat(byAge.get().details()).singleElement().extracting("field").isEqualTo("age");
+    }
+
+    @Test
     void 나이는_한쪽만_걸려_있어도_검사한다() {
         Post onlyMin = post(new PostConditions(null, null, null, 30, null));
         assertThat(code(JoinCheck.blockedBy(onlyMin, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), null), NOW)))
