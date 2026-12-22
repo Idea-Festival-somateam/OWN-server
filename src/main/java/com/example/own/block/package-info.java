@@ -7,6 +7,6 @@
  *   <li>{@code blockedAmong(userId, ids)}: 이미 가져온 목록에서 거를 때 (참가자, 추천 후보 등)</li>
  *   <li>{@code relatedUserIds(userId)}: 목록 쿼리의 WHERE에서 처음부터 뺄 때 (모집글 목록·검색, 홈 피드)</li>
  * </ul>
- * 차단 이벤트(user.blocked, user.unblocked)는 공통 이벤트 발행(#14)이 dev에 들어오면 BlockService에 더한다.
+ * 차단 이벤트: 차단이 새로 저장되면 user.blocked, 실제로 지워지면 user.unblocked를 보낸다 ({@link com.example.own.block.service.BlockService}).
  */
 package com.example.own.block;
