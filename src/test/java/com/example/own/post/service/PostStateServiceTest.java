@@ -1,4 +1,3 @@
-
 package com.example.own.post.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +35,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * 자동 마감·종료 (PRD 6장 전이표, BR-04, BR-08).
  * 글마다 별도 트랜잭션으로 처리하므로 테스트는 트랜잭션 없이 돌고,
  * 끝나면 만든 데이터를 지운다.
+ * 시간은 정해 둔 NOW를 넘겨서 고정한다.
  */
 @SpringBootTest
 class PostStateServiceTest {
@@ -290,6 +290,10 @@ class PostStateServiceTest {
         assertThat(get(stay).getStatus()).isEqualTo(PostStatus.OPEN);
     }
 
+    /**
+     * 한 글의 트랜잭션이 실패하면 해당 글만 롤백된다.
+     * 다음 주기에는 실패한 글도 다시 조회되어 처리된다.
+     */
     @Test
     void 한_글의_처리가_실패해도_그_글만_되돌아가고_나머지는_처리된다() {
         long fails = save(Duration.ofHours(-3), null, PostStatus.CLOSED, ClosedReason.DEADLINE);
@@ -309,6 +313,10 @@ class PostStateServiceTest {
         assertThat(get(fails).getStatus()).isEqualTo(PostStatus.ENDED);
     }
 
+    /**
+     * 마감 후보로 읽힌 뒤 작성자가 먼저 모집을 취소한 상황.
+     * 행을 잠근 뒤 상태를 다시 확인하므로 취소된 글은 마감 처리하지 않는다.
+     */
     @Test
     void 후보로_읽은_뒤_다른_요청이_먼저_바꾼_글은_건드리지_않는다() {
         long id = save(Duration.ofHours(5), Duration.ofMinutes(-1), PostStatus.OPEN, null);
