@@ -15,5 +15,10 @@
  *   <li>문구는 {@link com.example.own.notification.service.NotificationMessage}에서만 정한다.
  *       일정 변경은 계약 예시를 따랐고 나머지는 제안이다 (팀 확인 필요).</li>
  * </ul>
+ *
+ * <h2>알림 목록·읽음 (FR-NOTI-04, FR-NOTI-05)</h2>
+ * GET /v1/notifications(커서, 최신순), GET /v1/notifications/unread-count, PATCH /v1/notifications/{id}/read,
+ * POST /v1/notifications/read-all. 모두 Access 토큰의 사용자 알림만 다룬다. 남의 알림이나 없는 알림을 읽으면
+ * NOTIFICATION_NOT_FOUND. 이미 읽은 알림을 다시 읽거나 안 읽은 알림이 없을 때 모두 읽음은 그대로 204다.
  */
 package com.example.own.notification;

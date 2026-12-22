@@ -18,8 +18,11 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "notifications",
-        // 알림 목록은 받는 사람의 알림을 최신순(id 역순)으로 읽는다
-        indexes = @Index(name = "idx_notifications_user_id_id", columnList = "user_id, id"))
+        indexes = {
+                // 알림 목록은 받는 사람의 알림을 최신순(id 역순)으로 읽는다
+                @Index(name = "idx_notifications_user_id_id", columnList = "user_id, id"),
+                // 안 읽은 알림 수와 모두 읽음
+                @Index(name = "idx_notifications_user_read", columnList = "user_id, is_read")})
 public class Notification {
 
     public static final int TITLE_MAX = 50;
@@ -68,6 +71,11 @@ public class Notification {
         this.requestId = requestId;
         this.read = false;
         this.createdAt = createdAt;
+    }
+
+    /** 이미 읽었어도 그대로 둔다 */
+    public void markRead() {
+        this.read = true;
     }
 
     public Long getId() {
