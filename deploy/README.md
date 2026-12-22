@@ -82,9 +82,19 @@ OWN-chat-server를 같은 VM에 올린다. 같은 MySQL(`own`), Redis, Spring �
 
 메모리 2GB에서 Spring과 채팅을 같이 올리면 약 770MB를 쓴다.
 
+## 자동 배포 (CI/CD)
+브랜치 규칙: **개발은 `dev`, 배포는 `main`이다.** 기능 브랜치 → PR → `dev`(CI가 빌드·테스트) → 배포할 때 `dev`를 `main`으로 PR 머지 → GitHub Actions가 VM에 자동 배포한다.
+- `.github/workflows/ci.yml`: PR과 `dev` push마다 `./gradlew build`(전체 테스트).
+- `.github/workflows/deploy.yml`: `main` push(또는 Actions 탭에서 수동 실행)하면 소스를 묶어 VM에 올리고 `deploy/remote-deploy.sh`를 돌린다. 연결이 끊겨도 VM에서 계속 돌고, 끝날 때까지 로그를 가져와 성공·실패를 알린다.
+- `deploy/remote-deploy.sh`: 백업 → 이전 이미지 보관 → 빌드 → **새 DB 변경 SQL 실행** → 재시작 → 응답 확인. 확인이 안 되면 이전 이미지로 되돌린다 (이미 실행한 DB 변경은 되돌리지 않는다).
+- 이미 실행한 변경 SQL은 VM의 `~/.own-applied-migrations`에 적힌다. 새 `db/changes/*.sql`은 배포할 때 자동으로 실행되니, **되돌릴 수 없는 변경(칸·테이블 삭제)은 PR 설명에 적고 백업이 되어 있는지 확인한 뒤 `main`에 머지한다.**
+- 필요한 GitHub 시크릿: `VM_HOST`, `VM_PORT`, `VM_USER`, `VM_SSH_KEY`(배포 전용 키), `VM_KNOWN_HOSTS`. 키는 VM의 `~/.ssh/authorized_keys`에 공개 키를 등록한다. 시크릿은 코드에 넣지 않는다 (이 저장소는 공개다).
+- 서버와 채팅 서버가 같은 VM을 쓰므로 배포는 한 번에 하나씩 순서대로 돈다.
+
 ## 업데이트
+
 ```
-cd ~/OWN-server && docker compose up -d --build
+cd ~/OWN-server && bash deploy/remote-deploy.sh   # 손으로 할 때. 보통은 main에 머지하면 자동으로 된다
 ```
 DB 구조가 바뀐 PR이면 먼저 `db/changes/`의 새 SQL을 실행한다 (`docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" own' < db/changes/파일.sql`). 그 전에 백업한다.
 
