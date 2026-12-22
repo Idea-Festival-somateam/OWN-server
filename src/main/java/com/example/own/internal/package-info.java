@@ -12,6 +12,14 @@
  *       없는 회원)은 NONE. readOnly는 서버 시간 기준 종료, closed는 모집 취소. 없거나 삭제된 글은 404 POST_NOT_FOUND (BR-21).</li>
  *   <li>GET /internal/v1/posts/{postId}/summary: postId, authorId, title, startAt(+09:00), 서버 시간 기준 status.
  *       없거나 삭제된 글은 404 POST_NOT_FOUND.</li>
+ *   <li>GET /internal/v1/direct-chat/permission: 어느 한쪽이 없는 회원이면 USER_WITHDRAWN, 어느 쪽으로든 차단 관계면
+ *       BLOCKED (BR-25), 아니면 allowed true에 reason null. 쿼리가 빠지면 400 INVALID_REQUEST. 자기 자신이면 허용으로
+ *       답한다 (Nest가 CANNOT_REQUEST_SELF로 거른다). 없는 회원을 404가 아니라 USER_WITHDRAWN으로 답하는 것은 계약에
+ *       없는 제안이라 확인이 필요하다.</li>
+ *   <li>POST /internal/v1/notifications: MESSAGE_REQUEST_RECEIVED·ACCEPTED만 받고 (그 밖은 400 INVALID_REQUEST),
+ *       받는 사람·actor가 없으면 404 USER_NOT_FOUND (계약에 없는 제안이라 확인이 필요하다). 문구의 이름은 actor의 지금 닉네임. 받는 사람이 메시지 요청
+ *       알림을 껐으면 만들지 않고 201 {"notificationId": null}. 저장이 실패하면 500이고, 메시지 요청은 Nest가
+ *       그대로 진행한다 (BR-26).</li>
  * </ul>
  */
 package com.example.own.internal;
