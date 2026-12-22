@@ -65,6 +65,7 @@ out/
 ### 환경 변수·비밀 값 ###
 .env
 .env.*
+!.env.example
 src/main/resources/application-prod*.properties
 
 ### Claude Code 개인 설정 ###
