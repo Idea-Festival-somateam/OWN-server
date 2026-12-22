@@ -20,9 +20,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * 01-auth의 공개 API(가입, 로그인, 재발급 등)는 Access 토큰 헤더를 무시한다.
  * 그 밖의 공개 API도 틀리거나 만료된 토큰이면 401이다 (jwt.md '공개 API에 토큰을 보냈을 때').
  *
- * 내부 API용 X-Internal-Token 필터는 아직 없다. 만들 때는 이 체인에 필터만 더하지 말고,
- * securityMatcher("/internal/**")를 건 SecurityFilterChain을 따로 만들어 @Order로 앞에 둔다.
- * 그래야 Bearer 인증이 내부 API에 섞이지 않는다.
+ * 내부 API(/internal/**)는 X-Internal-Token만 보는 별도 체인(internal.security.InternalSecurityConfig)이 먼저 맡는다.
+ * 그래서 이 체인까지 오지 않고, Bearer 인증이 내부 API에 섞이지 않는다.
  */
 @Configuration
 public class SecurityConfig {
@@ -52,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/posts", "/v1/posts/popular",
                                 "/v1/posts/{postId}", "/v1/posts/{postId}/participants").permitAll()
-                        // 07-server-to-server: Nest 전용. X-Internal-Token 필터를 만들기 전까지 막아 둔다
+                        // 07-server-to-server: InternalSecurityConfig 체인이 먼저 맡는다. 혹시 여기까지 오면 막는다
                         .requestMatchers("/internal/**").denyAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())

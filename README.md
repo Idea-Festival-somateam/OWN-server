@@ -32,6 +32,7 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `JWT_PRIVATE_KEY` | (없음, 필수) | JWT 서명용 RSA 개인 키 PEM (PKCS#8). Spring에만 둔다 |
 | `JWT_PUBLIC_KEY` | (없음, 필수) | JWT 검증용 RSA 공개 키 PEM. Nest도 같은 값 |
 | `JWT_KEY_ID` | (없음, 필수) | 토큰 헤더 kid. Nest도 같은 값 |
+| `INTERNAL_API_TOKEN` | (없음) | Nest가 내부 API(`/internal/**`)를 부를 때 `X-Internal-Token` 헤더로 보내는 비밀 값. Nest도 같은 값. 없으면 서버는 뜨지만 내부 API가 모두 401이다. 32자 이상 무작위 값을 쓴다 (예: `openssl rand -hex 32`) |
 | `MAIL_USERNAME` | (없음) | 인증코드를 보내는 Gmail 주소. 없으면 서버는 뜨지만 인증코드 발송이 실패한다 |
 | `MAIL_PASSWORD` | (없음) | Gmail 앱 비밀번호 (Google 계정 비밀번호가 아니다) |
 | `MAIL_FROM` | `MAIL_USERNAME` 값 | 보내는 사람 주소 |
