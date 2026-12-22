@@ -5,6 +5,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.notification.service.NotificationMessage;
 import com.example.own.notification.service.NotificationSender;
 import com.example.own.participation.domain.Participation;
@@ -41,6 +43,7 @@ public class ParticipationJoinService {
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
     private final NotificationSender notificationSender;
     private final Clock clock;
 
@@ -50,6 +53,7 @@ public class ParticipationJoinService {
             ParticipationRepository participations,
             SportLevels sportLevels,
             EventPublisher events,
+            ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
             Clock clock) {
         this.posts = posts;
@@ -57,6 +61,7 @@ public class ParticipationJoinService {
         this.participations = participations;
         this.sportLevels = sportLevels;
         this.events = events;
+        this.activityRecorder = activityRecorder;
         this.notificationSender = notificationSender;
         this.clock = clock;
     }
@@ -75,8 +80,10 @@ public class ParticipationJoinService {
 
         Instant now = clock.instant();
 
-        // 이미 확정된 사람이 다시 요청하면 기존 참가 정보를 반환한다.
-        // 중복 알림을 보내지 않는다.
+        // 이미 확정된 사람이 다시 요청하면 200과 기존 참가 정보를 준다.
+        // 마지막 자리를 채운 그 신청의 재시도가 '모집 중이 아님'으로 실패하지 않도록
+        // 다른 검사보다 먼저 본다.
+        // 재요청에서는 활동 내역과 알림을 중복 기록하지 않는다.
         Optional<Participation> existing =
                 participations.findByPostIdAndUserIdAndStatus(
                         postId, userId, ParticipationStatus.CONFIRMED);
@@ -103,6 +110,9 @@ public class ParticipationJoinService {
 
         Participation saved = participations.saveAndFlush(
                 Participation.confirm(postId, userId, now));
+
+        // 마이페이지 활동 내역 기록 (FR-MY-03)
+        activityRecorder.record(userId, ActivityType.JOINED, postId, now);
 
         events.publish(new EventPayload.ParticipationConfirmed(postId, userId));
 

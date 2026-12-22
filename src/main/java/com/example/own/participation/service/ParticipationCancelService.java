@@ -5,6 +5,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.notification.service.NotificationMessage;
 import com.example.own.notification.service.NotificationSender;
 import com.example.own.participation.domain.Participation;
@@ -37,6 +39,7 @@ public class ParticipationCancelService {
     private final ParticipationRepository participations;
     private final UserRepository users;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
     private final NotificationSender notificationSender;
     private final Clock clock;
 
@@ -45,16 +48,21 @@ public class ParticipationCancelService {
             ParticipationRepository participations,
             UserRepository users,
             EventPublisher events,
+            ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
             Clock clock) {
         this.posts = posts;
         this.participations = participations;
         this.users = users;
         this.events = events;
+        this.activityRecorder = activityRecorder;
         this.notificationSender = notificationSender;
         this.clock = clock;
     }
 
+    /**
+     * @param userId 인증 토큰에서 꺼낸 사용자 ID. 내 참가만 취소할 수 있다.
+     */
     @Transactional
     public ParticipationCancelResponse cancel(long postId, long userId) {
         Post post = posts.findByIdForUpdate(postId)
@@ -67,6 +75,8 @@ public class ParticipationCancelService {
                         postId, userId, ParticipationStatus.CONFIRMED);
 
         if (confirmed.isEmpty()) {
+            // 이미 취소한 사람이 다시 요청하면 에러가 아니라 200과 현재 상태를 준다.
+            // 재취소에서는 활동 내역과 알림을 중복 기록하지 않는다.
             if (participations.existsByPostIdAndUserIdAndStatus(
                     postId, userId, ParticipationStatus.CANCELLED)) {
                 return response(ParticipationStatus.CANCELLED, post, now);
@@ -75,6 +85,8 @@ public class ParticipationCancelService {
             throw new BusinessException(ErrorCode.NOT_PARTICIPATING);
         }
 
+        // 마감 시간 전까지만 취소할 수 있다.
+        // 자동 마감 전이라도 서버 시간으로 판단한다 (BR-11, FR-STATE-03).
         if (!now.isBefore(post.getDeadlineAt())) {
             throw new BusinessException(ErrorCode.CANCEL_DEADLINE_PASSED);
         }
@@ -83,8 +95,16 @@ public class ParticipationCancelService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
         confirmed.get().cancel(now);
+
+        // 확정 인원을 줄이고, 정원 때문에 닫힌 글이면 다시 모집 중으로 돌린다.
+        // (PRD 6장, BR-12)
         post.cancelParticipant(now);
+
         participations.flush();
+
+        // 마이페이지 활동 내역 기록 (FR-MY-03)
+        activityRecorder.record(
+                userId, ActivityType.PARTICIPATION_CANCELLED, postId, now);
 
         events.publish(new EventPayload.ParticipationCancelled(
                 postId,
@@ -92,6 +112,7 @@ public class ParticipationCancelService {
                 EventPayload.CancelReason.USER_CANCELLED));
 
         // 참가 취소 알림 → 모집글 작성자
+        // NotificationSender가 본 작업의 커밋 이후 알림을 생성한다.
         notificationSender.send(
                 NotificationMessage.participationCancelled(
                         post.getAuthorId(),
@@ -106,6 +127,7 @@ public class ParticipationCancelService {
 
     private static ParticipationCancelResponse response(
             ParticipationStatus status, Post post, Instant now) {
+
         PostState state = post.effectiveState(now);
 
         return new ParticipationCancelResponse(
