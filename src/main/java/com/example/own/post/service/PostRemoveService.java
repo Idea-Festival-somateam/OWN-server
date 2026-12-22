@@ -4,6 +4,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
@@ -24,9 +26,12 @@ public class PostRemoveService {
     private final PostRepository posts;
     private final PostDetailAssembler assembler;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
     private final Clock clock;
 
-    PostRemoveService(PostRepository posts, PostDetailAssembler assembler, EventPublisher events, Clock clock) {
+    PostRemoveService(PostRepository posts, PostDetailAssembler assembler, EventPublisher events,
+                      ActivityRecorder activityRecorder, Clock clock) {
+        this.activityRecorder = activityRecorder;
         this.posts = posts;
         this.assembler = assembler;
         this.events = events;
@@ -48,6 +53,7 @@ public class PostRemoveService {
             throw new BusinessException(ErrorCode.POST_HAS_PARTICIPANTS);
         }
         posts.delete(post);
+        activityRecorder.forgetPost(postId);
         events.publish(new EventPayload.PostDeleted(postId));
     }
 
@@ -69,6 +75,7 @@ public class PostRemoveService {
             throw new BusinessException(ErrorCode.POST_HAS_NO_PARTICIPANTS);
         }
         post.cancel(now);
+        activityRecorder.record(userId, ActivityType.POST_CANCELLED, postId, now);
         events.publish(new EventPayload.PostCancelled(postId));
 
         return assembler.assemble(post, userId, now);

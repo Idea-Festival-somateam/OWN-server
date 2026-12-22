@@ -4,6 +4,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostPolicy;
@@ -27,10 +29,13 @@ public class PostCreateService {
     private final PostImageUrls postImageUrls;
     private final EventPublisher events;
     private final PostDetailAssembler assembler;
+    private final ActivityRecorder activityRecorder;
     private final Clock clock;
 
     PostCreateService(PostRepository posts, UserRepository users, PostImageUrls postImageUrls,
-                      EventPublisher events, PostDetailAssembler assembler, Clock clock) {
+                      EventPublisher events, PostDetailAssembler assembler, ActivityRecorder activityRecorder,
+                      Clock clock) {
+        this.activityRecorder = activityRecorder;
         this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.users = users;
@@ -61,6 +66,7 @@ public class PostCreateService {
                 request.region(), request.place().strip(), startAt, endAt, deadlineAt, request.capacity(),
                 conditions, imageUrls, request.description(), now));
         // 커밋된 뒤에만 나간다. Nest가 받아서 단체 채팅방을 만든다 (BR-21).
+        activityRecorder.record(authorId, ActivityType.POST_CREATED, post.getId(), now);
         events.publish(new EventPayload.PostCreated(post.getId(), authorId));
         return assembler.assemble(post, authorId, now);
     }

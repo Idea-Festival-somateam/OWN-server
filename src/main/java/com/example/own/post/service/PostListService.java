@@ -1,5 +1,6 @@
 package com.example.own.post.service;
 
+import com.example.own.block.service.BlockQuery;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.global.error.ErrorResponse.Detail;
@@ -25,12 +26,15 @@ public class PostListService {
     private final PostSearchRepository search;
     private final UserRepository users;
     private final PostSummaryAssembler assembler;
+    private final BlockQuery blockQuery;
     private final Clock clock;
 
-    PostListService(PostSearchRepository search, UserRepository users, PostSummaryAssembler assembler, Clock clock) {
+    PostListService(PostSearchRepository search, UserRepository users, PostSummaryAssembler assembler,
+                    BlockQuery blockQuery, Clock clock) {
         this.search = search;
         this.users = users;
         this.assembler = assembler;
+        this.blockQuery = blockQuery;
         this.clock = clock;
     }
 
@@ -63,6 +67,23 @@ public class PostListService {
         }
         Instant now = clock.instant();
         PostSearchRepository.Result result = search.hosted(userId, page, size, now);
+        return PageResponse.of(assembler.summaries(result.content(), now), page, size, result.total());
+    }
+
+    /**
+     * 홈의 팔로잉 모집글 (FR-HOME-03, BR-27). 내가 팔로우한 사람들의 모집 중인 글을 최신순으로 준다.
+     * 팔로우한 사람이 없거나 글이 없으면 빈 배열이다. 나와 차단 관계인 사람의 글은 팔로우가 남아 있어도 뺀다 (BR-25).
+     *
+     * @param userId Access 토큰의 사용자 ID
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<PostSummaryResponse> following(long userId, int page, int size) {
+        if (page < 0) {
+            throw invalid("page");
+        }
+        validateSize(size);
+        Instant now = clock.instant();
+        PostSearchRepository.Result result = search.following(userId, blockQuery.relatedUserIds(userId), page, size, now);
         return PageResponse.of(assembler.summaries(result.content(), now), page, size, result.total());
     }
 
