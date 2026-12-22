@@ -1,10 +1,15 @@
+
 package com.example.own.post.service;
 
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
+import com.example.own.participation.domain.Participation;
+import com.example.own.participation.domain.ParticipationStatus;
+import com.example.own.participation.repository.ParticipationRepository;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostPolicy;
-import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
 import com.example.own.post.repository.PostRepository;
@@ -13,53 +18,108 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 일정 변경 (FR-POST-10, BR-05). 모임이 종료되기 전까지, 시작한 뒤에도 바꿀 수 있다.
- * TODO 확정 참가자 전원에게 SCHEDULE_CHANGED 알림 (알림 만들기 메서드가 생기면 연결한다)
- */
 @Service
 public class PostScheduleService {
 
     private final PostRepository posts;
+    private final ParticipationRepository participations;
     private final PostDetailAssembler assembler;
+    private final NotificationSender notificationSender;
     private final Clock clock;
 
-    PostScheduleService(PostRepository posts, PostDetailAssembler assembler, Clock clock) {
+    PostScheduleService(
+            PostRepository posts,
+            ParticipationRepository participations,
+            PostDetailAssembler assembler,
+            NotificationSender notificationSender,
+            Clock clock) {
         this.posts = posts;
+        this.participations = participations;
         this.assembler = assembler;
+        this.notificationSender = notificationSender;
         this.clock = clock;
     }
 
-    /** @param userId 인증 토큰에서 꺼낸 사용자 ID */
+    /**
+     * 일정 변경 (FR-POST-10, BR-05).
+     * 모임이 종료되기 전까지, 시작한 뒤에도 바꿀 수 있다.
+     * 확정 참가자 전원에게 SCHEDULE_CHANGED 알림을 보낸다 (BR-26).
+     */
     @Transactional
-    public PostScheduleResponse change(long postId, long userId, PostScheduleRequest request) {
-        // 상태 전이가 다른 요청과 겹치지 않게 모집글 행을 먼저 잠근다 (PRD 13장)
+    public PostScheduleResponse change(
+            long postId,
+            long userId,
+            PostScheduleRequest request) {
+
+        // 상태 전이가 다른 요청과 겹치지 않게 모집글 행을 먼저 잠근다.
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+
         if (!post.getAuthorId().equals(userId)) {
             throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
         }
+
         Instant now = clock.instant();
-        // 종료·취소된 글은 바꿀 수 없다. 종료 시간이 지났으면 자동 종료 전이라도 종료로 본다 (BR-08)
+
         if (!post.isChangeable(now)) {
             throw new BusinessException(ErrorCode.POST_NOT_EDITABLE);
         }
-        // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 재모집 여부를 제대로 묻는다 (FR-STATE-03, BR-05)
+
+        // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다.
         post.autoClose(now);
 
         Instant startAt = request.startAt().toInstant();
         Instant endAt = request.endAt().toInstant();
-        Instant deadlineAt = request.deadlineAt() == null ? null : request.deadlineAt().toInstant();
-        PostPolicy.validateScheduleChange(now, post.getStartAt(), startAt, endAt, deadlineAt);
+        Instant deadlineAt = request.deadlineAt() == null
+                ? null
+                : request.deadlineAt().toInstant();
 
-        // 마감이 다시 미래가 되고 자리가 남으면 작성자가 재모집 여부를 골라야 한다. 안 보냈으면 아무것도 바꾸지 않는다
-        if (post.needsReopenDecision(Post.effectiveDeadline(startAt, deadlineAt), now) && request.reopen() == null) {
+        PostPolicy.validateScheduleChange(
+                now,
+                post.getStartAt(),
+                startAt,
+                endAt,
+                deadlineAt);
+
+        // 재모집 여부를 명시하지 않았다면 아무것도 변경하지 않는다.
+        if (post.needsReopenDecision(
+                Post.effectiveDeadline(startAt, deadlineAt), now)
+                && request.reopen() == null) {
             throw new BusinessException(ErrorCode.REOPEN_DECISION_REQUIRED);
         }
 
-        boolean reopened = post.changeSchedule(startAt, endAt, deadlineAt, request.region(), request.place().strip(),
-                request.reopen(), now);
+        boolean reopened = post.changeSchedule(
+                startAt,
+                endAt,
+                deadlineAt,
+                request.region(),
+                request.place().strip(),
+                request.reopen(),
+                now);
 
-        return new PostScheduleResponse(assembler.assemble(post, userId, now), reopened);
+        // 확정 참가자에게 일정 변경 알림을 보낸다.
+        // 필수 알림이므로 수신자가 알림 설정을 꺼도 전송 대상이다.
+        for (Participation participation :
+                participations.findByPostIdAndStatusOrderByIdAsc(
+                        postId, ParticipationStatus.CONFIRMED)) {
+
+            long participantId = participation.getUserId();
+
+            // 작성자는 알림 대상에서 제외한다.
+            if (participantId == post.getAuthorId()) {
+                continue;
+            }
+
+            notificationSender.send(
+                    NotificationMessage.scheduleChanged(
+                            participantId,
+                            post.getId(),
+                            post.getTitle(),
+                            startAt));
+        }
+
+        return new PostScheduleResponse(
+                assembler.assemble(post, userId, now),
+                reopened);
     }
 }
