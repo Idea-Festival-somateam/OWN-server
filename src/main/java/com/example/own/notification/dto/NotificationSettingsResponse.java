@@ -1,0 +1,14 @@
+package com.example.own.notification.dto;
+
+import com.example.own.notification.domain.NotificationSetting;
+
+/** GET·PUT /v1/me/notification-settings 응답 (contracts/api/05-mypage-notification.md). 필수 알림은 늘 true */
+public record NotificationSettingsResponse(boolean participationConfirmed, boolean scheduleChanged,
+                                           boolean postCancelled, boolean participationCancelled,
+                                           boolean postClosed, boolean messageRequest, boolean chatBanner) {
+
+    public static NotificationSettingsResponse from(NotificationSetting s) {
+        return new NotificationSettingsResponse(true, true, s.isPostCancelled(), s.isParticipationCancelled(),
+                s.isPostClosed(), s.isMessageRequest(), s.isChatBanner());
+    }
+}

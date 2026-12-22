@@ -29,6 +29,16 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table notification_settings (
+        chat_banner bit not null,
+        message_request bit not null,
+        participation_cancelled bit not null,
+        post_cancelled bit not null,
+        post_closed bit not null,
+        user_id bigint not null,
+        primary key (user_id)
+    ) engine=InnoDB;
+
     create table notifications (
         is_read bit not null,
         created_at datetime(6) not null,

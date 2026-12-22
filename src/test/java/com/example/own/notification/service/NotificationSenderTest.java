@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mockingDetails;
 
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.repository.NotificationRepository;
+import com.example.own.post.domain.ClosedReason;
 import com.example.own.support.UserRows;
 import java.time.Instant;
 import java.util.List;
@@ -63,6 +64,7 @@ class NotificationSenderTest {
     @AfterEach
     void tearDown() {
         jdbc.update("delete from notifications where id > ?", notificationBaseline);
+        jdbc.update("delete from notification_settings where user_id = ?", receiverId);
         jdbc.update("delete from users where email in ('receiver@example.com', 'work@example.com')");
     }
 
@@ -209,7 +211,7 @@ class NotificationSenderTest {
 
     @Test
     void create는_바로_만들고_번호를_돌려준다() {
-        long id = sender.create(NotificationMessage.messageRequestReceived(receiverId, 501, "셔틀콕"));
+        Long id = sender.create(NotificationMessage.messageRequestReceived(receiverId, 501, "셔틀콕"));
 
         Map<String, Object> row = jdbc.queryForMap("select * from notifications where id = ?", id);
         assertThat(row.get("type")).isEqualTo("MESSAGE_REQUEST_RECEIVED");
@@ -224,6 +226,59 @@ class NotificationSenderTest {
                 .when(notificationRepository).save(any(Notification.class));
 
         assertThatThrownBy(() -> sender.create(message())).isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    // ---------- 알림 설정 (#32) ----------
+
+    @Test
+    void 받는_사람이_끈_종류는_만들지_않는다() {
+        turnOffAllOptional();
+
+        sender.send(NotificationMessage.postCancelled(receiverId, 42, "배드민턴", null));
+        sender.send(NotificationMessage.participationCancelled(receiverId, 42, "배드민턴", "스매시"));
+        sender.send(NotificationMessage.postClosed(receiverId, 42, "배드민턴", ClosedReason.CAPACITY));
+        sender.send(NotificationMessage.messageRequestAccepted(receiverId, 501, "스매시"));
+
+        assertThat(notifications()).isEmpty();
+    }
+
+    @Test
+    void 필수_알림은_설정과_상관없이_만든다() {
+        turnOffAllOptional();
+
+        sender.send(message());
+        sender.send(NotificationMessage.scheduleChanged(receiverId, 42, "배드민턴", Instant.now()));
+
+        assertThat(notifications()).extracting(row -> row.get("type"))
+                .containsExactlyInAnyOrder("PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED");
+    }
+
+    @Test
+    void 끈_종류면_create는_만들지_않고_null을_준다() {
+        turnOffAllOptional();
+
+        assertThat(sender.create(NotificationMessage.messageRequestReceived(receiverId, 501, "셔틀콕"))).isNull();
+        assertThat(notifications()).isEmpty();
+    }
+
+    @Test
+    void 켜_둔_종류는_만든다() {
+        settings(true, false);
+
+        sender.send(NotificationMessage.postCancelled(receiverId, 42, "배드민턴", null));
+
+        assertThat(notifications()).hasSize(1);
+    }
+
+    private void turnOffAllOptional() {
+        settings(false, false);
+    }
+
+    /** postCancelled 하나와 나머지 끌 수 있는 종류(participationCancelled, postClosed, messageRequest)를 정한다 */
+    private void settings(boolean postCancelled, boolean others) {
+        jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
+                + " message_request, chat_banner) values (?, ?, ?, ?, ?, true)",
+                receiverId, postCancelled, others, others, others);
     }
 
     private NotificationMessage message() {
