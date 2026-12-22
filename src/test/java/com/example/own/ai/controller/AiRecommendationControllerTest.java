@@ -282,6 +282,84 @@ class AiRecommendationControllerTest {
                 .andExpect(jsonPath("$.recommendations[0].post.author.userId").value(host));
     }
 
+    // --- 실패 처리 (FR-AI-02, FR-AI-03) ---
+
+    @Test
+    void Claude가_시간_안에_답하지_못하면_504_AI_TIMEOUT() throws Exception {
+        save(3);
+        when(recommender.choose(any(), any())).thenThrow(new com.example.own.global.error.BusinessException(
+                com.example.own.global.error.ErrorCode.AI_TIMEOUT));
+
+        ask("추천").andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.code").value("AI_TIMEOUT"));
+    }
+
+    @Test
+    void Claude가_장애면_503_AI_UNAVAILABLE이고_조건_추천으로_대신하지_않는다() throws Exception {
+        save(3);
+        when(recommender.choose(any(), any())).thenThrow(new com.example.own.global.error.BusinessException(
+                com.example.own.global.error.ErrorCode.AI_UNAVAILABLE));
+
+        ask("추천").andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"))
+                .andExpect(jsonPath("$.recommendations").doesNotExist());
+    }
+
+    @Test
+    void 안내_문장이_비어_있으면_503_AI_UNAVAILABLE() throws Exception {
+        save(3);
+        claudePicks("   ");
+
+        ask("추천").andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
+    }
+
+    @Test
+    void 응답_형식이_깨져_안내_문장이나_추천_목록이_null이면_503_AI_UNAVAILABLE() throws Exception {
+        save(3);
+        when(recommender.choose(any(), any())).thenReturn(new AiRecommender.Selection(null, List.of()));
+        ask("추천").andExpect(status().isServiceUnavailable());
+
+        when(recommender.choose(any(), any())).thenReturn(new AiRecommender.Selection("답", null));
+        ask("추천").andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
+    }
+
+    @Test
+    void 고른_글이_모두_후보_밖이면_Claude의_안내_대신_서버의_안내와_빈_추천을_준다() throws Exception {
+        long candidate = save(3);
+        claudePicks("99번 글을 추천해요", new AiRecommender.Pick(candidate + 9999, "없는 글"));
+
+        ask("추천").andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value(org.hamcrest.Matchers.not("99번 글을 추천해요")))
+                .andExpect(jsonPath("$.reply").isNotEmpty())
+                .andExpect(jsonPath("$.recommendations", hasSize(0)));
+    }
+
+    @Test
+    void Claude가_일부만_후보_밖으로_골랐으면_맞는_글만_나가고_Claude의_안내를_쓴다() throws Exception {
+        long candidate = save(3);
+        claudePicks("하나 골랐어요", new AiRecommender.Pick(candidate + 9999, "없는 글"), new AiRecommender.Pick(candidate, "좋아요"));
+
+        ask("추천").andExpect(status().isOk()).andExpect(jsonPath("$.reply").value("하나 골랐어요"))
+                .andExpect(jsonPath("$.recommendations", hasSize(1)));
+    }
+
+    @Test
+    void 이유가_비어_있거나_null인_추천은_버린다() throws Exception {
+        long a = save(3);
+        long b = save(4);
+        claudePicks("답", new AiRecommender.Pick(a, " "), new AiRecommender.Pick(b, null));
+
+        ask("추천").andExpect(status().isOk()).andExpect(jsonPath("$.recommendations", hasSize(0)));
+    }
+
+    @Test
+    void Claude가_추천_없이_안내만_주면_그대로_빈_배열과_안내를_준다() throws Exception {
+        save(3);
+        claudePicks("지금 조건에 맞는 모임이 없어요. 다른 종목은 어때요?");
+
+        ask("추천").andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("지금 조건에 맞는 모임이 없어요. 다른 종목은 어때요?"))
+                .andExpect(jsonPath("$.recommendations", hasSize(0)));
+    }
+
     // --- 요청 검증·권한 ---
 
     @Test
