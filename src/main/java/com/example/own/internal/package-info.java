@@ -8,6 +8,14 @@
  *   <li>내부 API의 userId 쿼리·본문은 Nest가 보낸 값이라 써도 된다. 응답은 항상 DB의 최신 상태로 만든다.</li>
  *   <li>POST /internal/v1/users/summaries: 요청 순서대로, 같은 ID는 한 번, 없는 사용자는 뺀다. 한 번에 최대 100명.
  *       withdrawn은 탈퇴가 MVP 이후라 항상 false. 최대 100명과 없는 사용자 빼기는 계약에 없는 제안이라 확인이 필요하다.</li>
+ *   <li>GET /internal/v1/direct-chat/permission: 어느 한쪽이 없는 회원이면 USER_WITHDRAWN, 어느 쪽으로든 차단 관계면
+ *       BLOCKED (BR-25), 아니면 allowed true에 reason null. 쿼리가 빠지면 400 INVALID_REQUEST. 자기 자신이면 허용으로
+ *       답한다 (Nest가 CANNOT_REQUEST_SELF로 거른다). 없는 회원을 404가 아니라 USER_WITHDRAWN으로 답하는 것은 계약에
+ *       없는 제안이라 확인이 필요하다.</li>
+ *   <li>POST /internal/v1/notifications: MESSAGE_REQUEST_RECEIVED·ACCEPTED만 받고 (그 밖은 400 INVALID_REQUEST),
+ *       받는 사람·actor가 없으면 404 USER_NOT_FOUND (계약에 없는 제안이라 확인이 필요하다). 문구의 이름은 actor의 지금 닉네임. 받는 사람이 메시지 요청
+ *       알림을 껐으면 만들지 않고 201 {"notificationId": null}. 저장이 실패하면 500이고, 메시지 요청은 Nest가
+ *       그대로 진행한다 (BR-26).</li>
  * </ul>
  */
 package com.example.own.internal;
