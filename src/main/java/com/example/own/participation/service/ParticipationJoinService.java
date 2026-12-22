@@ -1,4 +1,3 @@
-
 package com.example.own.participation.service;
 
 import com.example.own.event.EventPayload;
