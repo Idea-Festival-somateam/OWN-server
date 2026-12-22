@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 내 정보 전체 (contracts/api/02-profile.md의 GET /v1/me).
- * 본인에게는 이메일, 생년월일, 성별을 공개 설정과 상관없이 보여준다.
+ * 본인에게는 생년월일, 성별을 공개 설정과 상관없이 보여준다.
  * 프로필 수정·선호 조건 저장의 응답도 이 모양이다.
  */
 public record MeResponse(
