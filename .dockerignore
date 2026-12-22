@@ -1,0 +1,11 @@
+.git
+.gradle
+build
+docs
+*.md
+.env
+.env.*
+!.env.example
+.claude
+.vscode
+.idea
