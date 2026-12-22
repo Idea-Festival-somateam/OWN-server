@@ -42,7 +42,6 @@ nano .env
 - `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`: `openssl rand -hex 16`으로 만든다.
 - `INTERNAL_API_TOKEN`: `openssl rand -hex 32`. 비어 있으면 Nest용 내부 API가 모두 401이다 (서버는 뜬다).
 - `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`: `.env.example`의 방법대로 RSA 키쌍을 만든다. 비어 있으면 서버가 뜨지 않는다.
-- `TERMS_SERVICE_URL`, `TERMS_PRIVACY_URL`: 약관 주소.
 - `AWS_S3_BUCKET` 등: 사진 업로드. 비어 있으면 사진만 안 된다.
 - `GEMINI_API_KEY`: AI 챗봇 추천. 비어 있으면 AI 추천만 `AI_UNAVAILABLE`이다.
 - `SWAGGER_ENABLED`: API 문서(Swagger UI). 기본은 켜져 있고 `/swagger-ui.html`에서 본다. 끄려면 `false`.

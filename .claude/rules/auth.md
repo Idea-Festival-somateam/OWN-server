@@ -10,13 +10,11 @@ paths:
 
 ## 정한 것
 
-- 가입: 이메일, 비밀번호, 닉네임, 생년월일, 성별 모두 필수. 만 14세 이상 (`UNDER_AGE`). 필수 약관 미동의는 `REQUIRED_TERMS_NOT_AGREED`.
+- 가입·로그인: 닉네임과 비밀번호만 쓴다 (앱이 그렇게 한다, 이슈 #120). 이메일, 인증코드, 생년월일·성별 입력, 약관 동의는 없다. 성별·생년월일을 모르는 회원은 그 조건이 있는 모집글에 참가할 수 없다.
 - 비밀번호: 8~16자, 영문·숫자·특수문자 모두 포함, 이 세 가지만 (한글·공백 불가, `PASSWORD_POLICY_VIOLATION`). 저장은 단방향 해시. 검사는 `SignupPolicy`.
 - 닉네임 2~12자, 한글·영문·숫자·밑줄만, 중복 불가 (`NICKNAME_DUPLICATED`). 영문 대소문자만 달라도 중복이다. 가입과 프로필 수정 모두 `Nicknames`를 쓴다.
-- 이메일 인증코드: 6자리, 5분 만료 (`CODE_EXPIRED`), 재전송은 1분 뒤부터 (`CODE_RESEND_TOO_SOON`), 5번 틀리면 새 코드 (`CODE_ATTEMPTS_EXCEEDED`). 인증 뒤 30분 안에 가입해야 한다.
 - 로그인 실패 횟수에 따른 잠금은 없다 (BR-14). 잠금을 만들지 않는다.
-- 요청 속도 제한 (`RATE_LIMITED`): 인증코드는 같은 이메일로 1시간에 5번 (`EmailCodeStore`), 로그인은 같은 IP에서 1분에 30번 (`LoginRateLimiter`, 성공·실패 모두 셈).
-- 인증코드 메일은 Gmail SMTP로 보낸다. 계정과 앱 비밀번호는 환경 변수로만 넣는다.
+- 요청 속도 제한 (`RATE_LIMITED`): 로그인은 같은 IP에서 1분에 30번 (`LoginRateLimiter`, 성공·실패 모두 셈).
 - 공개 API 목록은 `SecurityConfig`에 있고 기준은 contracts 각 페이지의 '권한' 열이다.
 
 ## JWT (원문: `docs/contracts/jwt.md`, Nest와 같은 약속)

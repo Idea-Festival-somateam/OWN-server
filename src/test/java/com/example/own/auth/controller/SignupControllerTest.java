@@ -49,11 +49,7 @@ class SignupControllerTest {
     static final String VALID = """
             {
               "password": "Own!2026pw",
-              "nickname": "셔틀콕",
-              "agreements": [
-                { "termsCode": "SERVICE", "version": 1, "agreed": true },
-                { "termsCode": "PRIVACY", "version": 1, "agreed": true }
-              ]
+              "nickname": "셔틀콕"
             }
             """;
 
@@ -127,13 +123,9 @@ class SignupControllerTest {
     }
 
     @Test
-    void 동의한_약관의_버전과_시각을_기록한다() throws Exception {
-        signUp(VALID);
-
-        assertThat(jdbc.queryForList("select terms_code, version from terms_agreements order by terms_code"))
-                .containsExactly(Map.of("terms_code", "PRIVACY", "version", 1),
-                        Map.of("terms_code", "SERVICE", "version", 1));
-        assertThat(jdbc.queryForObject("select count(*) from terms_agreements where agreed_at is null", Long.class)).isZero();
+    void 예전_앱이_보내는_agreements_필드는_무시한다() throws Exception {
+        signUp(VALID.replace("\"nickname\"", "\"agreements\": [], \"nickname\""))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -149,18 +141,7 @@ class SignupControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "\"PRIVACY\", \"version\": 1, \"agreed\": true | \"PRIVACY\", \"version\": 1, \"agreed\": false",
-            "\"PRIVACY\", \"version\": 1 | \"PRIVACY\", \"version\": 2",
-            "\"PRIVACY\" | \"MARKETING\""})
-    void 필수_약관에_동의하지_않았거나_버전이_다르면_REQUIRED_TERMS_NOT_AGREED(String from, String to) throws Exception {
-        assertThat(VALID).contains(from);
-
-        expectRejected(VALID.replace(from, to), 400, "REQUIRED_TERMS_NOT_AGREED");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"password", "nickname", "agreements"})
+    @ValueSource(strings = {"password", "nickname"})
     void 필수값이_하나라도_없으면_INVALID_REQUEST(String field) throws Exception {
         expectRejected(VALID.replace("\"" + field + "\"", "\"unknown\""), 400, "INVALID_REQUEST");
     }
