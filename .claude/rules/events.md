@@ -21,6 +21,6 @@ paths:
 
 - 경로는 `/internal/v1/...`이고 앱에는 열지 않는다.
 - `X-Internal-Token` 헤더로 인증한다. 토큰 값은 환경 변수로 받고 코드·로그에 남기지 않는다.
-- `SecurityConfig`는 이 필터가 생기기 전까지 `/internal/**`을 `denyAll`로 막아 둔다. 필터를 만들면 그때 연다.
+- `/internal/**`은 `internal.security.InternalSecurityConfig` 체인(HIGHEST_PRECEDENCE)이 맡는다. Bearer(JWT) 인증은 섞지 않는다. `SecurityConfig`에 남은 `denyAll`은 혹시 넘어올 때를 막는 예비다.
 - 내부 API의 `userId` 쿼리는 Nest가 보낸 값이라 써도 된다. 앱용 API에서는 사용자 ID를 토큰에서만 꺼낸다.
 - 응답은 항상 DB의 최신 상태로 만든다 (Nest가 이벤트를 받은 뒤 다시 확인하는 용도).

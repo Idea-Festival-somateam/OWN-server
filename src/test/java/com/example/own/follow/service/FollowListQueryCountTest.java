@@ -3,7 +3,9 @@ package com.example.own.follow.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.own.support.UserRows;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceContext;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +31,9 @@ class FollowListQueryCountTest {
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
+
+    @PersistenceContext
+    EntityManager entityManager;
 
     Statistics statistics;
     long viewerId;
@@ -68,10 +73,21 @@ class FollowListQueryCountTest {
         assertThat(twenty).isEqualTo(one);
     }
 
+    /**
+     * 통계는 SessionFactory 전체라서 다른 스레드(커밋 뒤 이벤트 발행, 스케줄러)의 쿼리가 섞일 수 있다.
+     * 세 번 재서 가장 작은 값을 쓴다. 매번 영속성 컨텍스트를 비우니 지연 로딩이나 항목마다 하는 쿼리는
+     * 세 번 모두 20개 넘게 늘어나서 잡아낸다.
+     */
     private long queries(Runnable call) {
-        statistics.clear();
-        call.run();
-        return statistics.getPrepareStatementCount();
+        long min = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            entityManager.flush();
+            entityManager.clear();
+            statistics.clear();
+            call.run();
+            min = Math.min(min, statistics.getPrepareStatementCount());
+        }
+        return min;
     }
 
     private void follow(long follower, long followee) {
