@@ -4,6 +4,14 @@
 -- SchemaFileTest가 이 파일을 엔티티와 비교한다. 엔티티를 바꾸면 build/generated-schema.sql 내용으로 바꾸고
 -- db/changes/에 변경 SQL을 더한다. 이 설명 줄('--')은 비교하지 않는다.
 
+    create table activities (
+        id bigint not null auto_increment,
+        occurred_at datetime(6) not null,
+        post_id bigint not null,
+        user_id bigint not null,
+        type enum ('ENDED','JOINED','PARTICIPATION_CANCELLED','POST_CANCELLED','POST_CREATED') not null,
+        primary key (id)
+    ) engine=InnoDB;
 
     create table blocks (
         blocked_at datetime(6) not null,
@@ -131,6 +139,12 @@
         gender enum ('FEMALE','MALE') not null,
         primary key (id)
     ) engine=InnoDB;
+
+    create index idx_activities_user_id_id 
+       on activities (user_id, id);
+
+    create index idx_activities_post_id 
+       on activities (post_id);
 
     create index idx_blocks_blocker_id_id 
        on blocks (blocker_id, id);

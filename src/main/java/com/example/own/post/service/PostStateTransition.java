@@ -2,6 +2,7 @@ package com.example.own.post.service;
 
 import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.post.domain.Post;
 import com.example.own.post.repository.PostRepository;
 import java.time.Instant;
@@ -27,8 +28,10 @@ public class PostStateTransition {
 
     private final PostRepository posts;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
 
-    PostStateTransition(PostRepository posts, EventPublisher events) {
+    PostStateTransition(PostRepository posts, EventPublisher events, ActivityRecorder activityRecorder) {
+        this.activityRecorder = activityRecorder;
         this.posts = posts;
         this.events = events;
     }
@@ -46,6 +49,7 @@ public class PostStateTransition {
             return Result.NONE;
         }
         if (post.autoEnd(now)) {
+            activityRecorder.recordEnded(post);
             events.publish(new EventPayload.PostEnded(postId));
             return Result.ENDED;
         }
