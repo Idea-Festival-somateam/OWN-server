@@ -38,3 +38,6 @@ docker compose ps
 - 접속 주소가 HTTP다. 모바일 앱이 HTTPS를 요구하면 HTTPS 방법을 따로 정해야 한다(GSM SV 도메인 확인 필요).
 - 채팅(Nest) 서버는 포함하지 않았다.
 - 이미지 빌드와 실행은 Docker가 없는 환경에서 만들어서 아직 확인하지 못했다. compose 파일 문법만 검사했다.
+- 로그인 속도 제한은 사용자 IP로 센다(`LoginController`). GSM SV는 VM 앞에서 NAT를 쓰므로, 서버에 모든 사용자가 같은 IP(게이트웨이)로 보일 수 있다.
+  그러면 여러 사람이 같이 쓸 때 속도 제한(429)에 쉽게 걸린다. 배포 뒤 로그인이 이상하게 막히면 `docker compose logs app`에서 사용자 IP가 어떻게 찍히는지 본다.
+  앞에 프록시를 두면 `.env`의 `TRUSTED_PROXIES`에 그 주소를 넣는다.
