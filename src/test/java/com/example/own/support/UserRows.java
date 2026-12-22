@@ -15,13 +15,13 @@ public final class UserRows {
     private UserRows() {
     }
 
-    public static long insert(JdbcTemplate jdbc, String email, String nickname) {
+    public static long insert(JdbcTemplate jdbc, String nickname) {
         jdbc.update("""
-                insert into users (email, password_hash, nickname, nickname_key, birth_date, gender,
+                insert into users (password_hash, nickname, nickname_key, birth_date, gender,
                                    gender_public, age_public, region_public, created_at)
-                values (?, 'x', ?, ?, '2000-01-01', 'FEMALE', true, true, true, '2026-12-01 00:00:00')
-                """, email, nickname, Nicknames.key(nickname));
-        return jdbc.queryForObject("select id from users where email = ?", Long.class, email);
+                values ('x', ?, ?, '2000-01-01', 'FEMALE', true, true, true, '2026-12-01 00:00:00')
+                """, nickname, Nicknames.key(nickname));
+        return jdbc.queryForObject("select id from users where nickname_key = ?", Long.class, Nicknames.key(nickname));
     }
 
     public static void insertRegions(JdbcTemplate jdbc, long userId, Region... regions) {

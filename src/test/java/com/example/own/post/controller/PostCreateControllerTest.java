@@ -66,7 +66,7 @@ class PostCreateControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        userId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        userId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     private String img(int n) {
@@ -194,7 +194,7 @@ class PostCreateControllerTest {
 
     @Test
     void 작성자는_요청_본문이_아니라_토큰의_사용자다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long other = UserRows.insert(jdbc, "스매시");
 
         String response = create(body().replace("\"capacity\": 6,", "\"capacity\": 6, \"authorId\": " + other + ","))
                 .andExpect(status().isCreated())

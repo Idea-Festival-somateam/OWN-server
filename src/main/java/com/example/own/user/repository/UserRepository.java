@@ -12,8 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    boolean existsByEmail(String email);
-
     /**
      * 회원 행에 쓰기 락(SELECT ... FOR UPDATE)을 잡고 읽는다. 트랜잭션이 끝날 때까지 같은 회원을 잡으려는 요청은 기다린다.
      * 선호 조건 덮어쓰기처럼 목록을 통째로 바꿀 때 쓴다. 트랜잭션의 첫 조회로 불러야 앞 요청이 커밋한 목록을 읽는다.
@@ -22,7 +20,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Long userId);
 
-    Optional<User> findByEmail(String email);
+    /** @param nicknameKey Nicknames.key로 바꾼 값 */
+    Optional<User> findByNicknameKey(String nicknameKey);
 
     /** @param nicknameKey Nicknames.key로 바꾼 값 */
     boolean existsByNicknameKey(String nicknameKey);

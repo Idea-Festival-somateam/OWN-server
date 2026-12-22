@@ -34,7 +34,7 @@ class LoginUntrustedProxyTest {
                     .header("Content-Type", "application/json")
                     .header("X-Forwarded-For", "203.0.113.9")
                     .POST(HttpRequest.BodyPublishers.ofString(
-                            "{\"email\":\"user@example.com\",\"password\":\"Own!2026pw\"}"))
+                            "{\"nickname\":\"셔틀콕\",\"password\":\"Own!2026pw\"}"))
                     .build(), HttpResponse.BodyHandlers.discarding()).statusCode();
             assertThat(status).isEqualTo(429);
         }

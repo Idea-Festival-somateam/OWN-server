@@ -49,7 +49,7 @@ class PreferencesConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        userId = UserRows.insert(jdbc, "concurrent@example.com", "동시저장");
+        userId = UserRows.insert(jdbc, "동시저장");
         UserRows.insertRegions(jdbc, userId, Region.DONG_GU, Region.SEO_GU, Region.NAM_GU);
         UserRows.insertSports(jdbc, userId,
                 new SportPreference(Sport.SOCCER, null, Level.ENTRY),

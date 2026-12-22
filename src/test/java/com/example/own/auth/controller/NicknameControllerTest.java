@@ -49,7 +49,7 @@ class NicknameControllerTest {
 
     @Test
     void 이미_쓰는_닉네임이면_대소문자가_달라도_false() throws Exception {
-        UserRows.insert(jdbc, "a@example.com", "Own_셔틀");
+        UserRows.insert(jdbc, "Own_셔틀");
 
         check("Own_셔틀").andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
         check("oWN_셔틀").andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
@@ -58,9 +58,9 @@ class NicknameControllerTest {
 
     @Test
     void 대소문자만_다른_닉네임은_DB에도_두_번_저장되지_않는다() {
-        UserRows.insert(jdbc, "a@example.com", "Own");
+        UserRows.insert(jdbc, "Own");
 
-        assertThatThrownBy(() -> UserRows.insert(jdbc, "b@example.com", "OWN"))
+        assertThatThrownBy(() -> UserRows.insert(jdbc, "OWN"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

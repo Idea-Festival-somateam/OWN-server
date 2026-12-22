@@ -58,20 +58,20 @@ class NotificationSenderTest {
     void setUp() {
         tx = new TransactionTemplate(txManager);
         notificationBaseline = jdbc.queryForObject("select coalesce(max(id), 0) from notifications", Long.class);
-        receiverId = UserRows.insert(jdbc, "receiver@example.com", "받는사람");
+        receiverId = UserRows.insert(jdbc, "받는사람");
     }
 
     @AfterEach
     void tearDown() {
         jdbc.update("delete from notifications where id > ?", notificationBaseline);
         jdbc.update("delete from notification_settings where user_id = ?", receiverId);
-        jdbc.update("delete from users where email in ('receiver@example.com', 'work@example.com')");
+        jdbc.update("delete from users where nickname in ('받는사람', '본작업')");
     }
 
     @Test
     void 본_작업이_커밋되면_알림이_만들어진다() {
         tx.executeWithoutResult(status -> {
-            UserRows.insert(jdbc, "work@example.com", "본작업");
+            UserRows.insert(jdbc, "본작업");
             sender.send(message());
             assertThat(notifications()).as("커밋 전에는 만들지 않는다").isEmpty();
         });
@@ -95,7 +95,7 @@ class NotificationSenderTest {
     @Test
     void 본_작업이_롤백되면_알림도_만들지_않는다() {
         assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
-            UserRows.insert(jdbc, "work@example.com", "본작업");
+            UserRows.insert(jdbc, "본작업");
             sender.send(message());
             throw new IllegalStateException("본 작업 실패");
         })).isInstanceOf(IllegalStateException.class);
@@ -110,7 +110,7 @@ class NotificationSenderTest {
                 .when(notificationRepository).save(any(Notification.class));
 
         assertThatCode(() -> tx.executeWithoutResult(status -> {
-            UserRows.insert(jdbc, "work@example.com", "본작업");
+            UserRows.insert(jdbc, "본작업");
             sender.send(message());
         })).doesNotThrowAnyException();
 
@@ -165,7 +165,7 @@ class NotificationSenderTest {
 
     @Test
     void 한_트랜잭션에서_여러_명에게_보내면_하나가_실패해도_나머지는_만들어진다() {
-        long second = UserRows.insert(jdbc, "work@example.com", "본작업");
+        long second = UserRows.insert(jdbc, "본작업");
         // 첫 저장만 실패하고 그다음은 실제 저장소로 보낸다 (저장소가 인터페이스라 callRealMethod는 못 쓴다)
         Answer<?> real = mockingDetails(notificationRepository).getMockCreationSettings().getDefaultAnswer();
         AtomicBoolean first = new AtomicBoolean(true);
@@ -291,6 +291,6 @@ class NotificationSenderTest {
     }
 
     private int workCount() {
-        return jdbc.queryForObject("select count(*) from users where email = 'work@example.com'", Integer.class);
+        return jdbc.queryForObject("select count(*) from users where nickname = '본작업'", Integer.class);
     }
 }

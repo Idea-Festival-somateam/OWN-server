@@ -108,7 +108,7 @@ class ParticipationConcurrencyTest {
 
     private long newUser() {
         String key = UUID.randomUUID().toString().substring(0, 8);
-        long id = UserRows.insert(jdbc, key + "@example.com", "u" + key);
+        long id = UserRows.insert(jdbc, "u" + key);
         userIds.add(id);
         return id;
     }

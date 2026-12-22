@@ -42,13 +42,13 @@ class FollowListQueryCountTest {
     @BeforeEach
     void setUp() {
         statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        viewerId = UserRows.insert(jdbc, "viewer@example.com", "구경꾼");
-        targetId = UserRows.insert(jdbc, "target@example.com", "셔틀콕");
-        long blocked = UserRows.insert(jdbc, "blocked@example.com", "차단함");
+        viewerId = UserRows.insert(jdbc, "구경꾼");
+        targetId = UserRows.insert(jdbc, "셔틀콕");
+        long blocked = UserRows.insert(jdbc, "차단함");
         jdbc.update("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')",
                 viewerId, blocked);
         for (int i = 0; i < 20; i++) {
-            long id = UserRows.insert(jdbc, "u" + i + "@example.com", "사람" + i);
+            long id = UserRows.insert(jdbc, "사람" + i);
             follow(id, targetId);
             follow(targetId, id);
             if (i % 2 == 0) {

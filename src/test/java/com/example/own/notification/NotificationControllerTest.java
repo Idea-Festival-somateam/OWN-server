@@ -68,8 +68,8 @@ class NotificationControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "me@example.com", "셔틀콕");
-        otherId = UserRows.insert(jdbc, "other@example.com", "스매시");
+        meId = UserRows.insert(jdbc, "셔틀콕");
+        otherId = UserRows.insert(jdbc, "스매시");
     }
 
     // ---------- GET /v1/notifications ----------

@@ -59,7 +59,7 @@ class PostStateSchedulingTest {
     void setUp() {
         reset(sender);
         jdbc.update("delete from outbox_event");
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     @AfterEach

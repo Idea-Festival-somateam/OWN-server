@@ -56,8 +56,8 @@ class BlockConcurrencyTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        meId = UserRows.insert(jdbc, "concurrent-blocker@example.com", "동시차단");
-        targetId = UserRows.insert(jdbc, "concurrent-target@example.com", "동시상대");
+        meId = UserRows.insert(jdbc, "동시차단");
+        targetId = UserRows.insert(jdbc, "동시상대");
     }
 
     @AfterEach

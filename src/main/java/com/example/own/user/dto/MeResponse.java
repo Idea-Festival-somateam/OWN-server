@@ -13,7 +13,6 @@ import java.util.List;
  */
 public record MeResponse(
         long userId,
-        String email,
         String nickname,
         String profileImageUrl,
         String bio,

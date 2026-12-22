@@ -36,8 +36,8 @@ class BlockEventAtomicityTest {
 
     @BeforeEach
     void setUp() {
-        meId = UserRows.insert(jdbc, "atomic-blocker@example.com", "원자차단");
-        targetId = UserRows.insert(jdbc, "atomic-target@example.com", "원자상대");
+        meId = UserRows.insert(jdbc, "원자차단");
+        targetId = UserRows.insert(jdbc, "원자상대");
         when(eventPublisher.publish(any())).thenThrow(new IllegalStateException("Outbox 저장 실패"));
     }
 

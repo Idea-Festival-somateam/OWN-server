@@ -33,8 +33,8 @@ class InternalNotificationControllerTest {
 
     static final String TOKEN = "test-internal-token";
     static final long MISSING_ID = Long.MAX_VALUE;
-    static final String RECEIVER_EMAIL = "receiver-35@example.com";
-    static final String ACTOR_EMAIL = "actor-35@example.com";
+    static final String RECEIVER_NICK = "알림받는이35";
+    static final String ACTOR_NICK = "요청한이35";
 
     @Autowired
     WebApplicationContext context;
@@ -51,17 +51,17 @@ class InternalNotificationControllerTest {
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         notificationBaseline = jdbc.queryForObject("select coalesce(max(id), 0) from notifications", Long.class);
-        receiverId = UserRows.insert(jdbc, RECEIVER_EMAIL, "알림받는이35");
-        actorId = UserRows.insert(jdbc, ACTOR_EMAIL, "요청한이35");
+        receiverId = UserRows.insert(jdbc, RECEIVER_NICK);
+        actorId = UserRows.insert(jdbc, ACTOR_NICK);
     }
 
     @AfterEach
     void tearDown() {
-        // setUp이 중간에 실패해도 남지 않게 이메일로 지운다
+        // setUp이 중간에 실패해도 남지 않게 닉네임으로 지운다
         jdbc.update("delete from notifications where id > ?", notificationBaseline);
-        jdbc.update("delete from notification_settings where user_id in (select id from users where email in (?, ?))",
-                RECEIVER_EMAIL, ACTOR_EMAIL);
-        jdbc.update("delete from users where email in (?, ?)", RECEIVER_EMAIL, ACTOR_EMAIL);
+        jdbc.update("delete from notification_settings where user_id in (select id from users where nickname in (?, ?))",
+                RECEIVER_NICK, ACTOR_NICK);
+        jdbc.update("delete from users where nickname in (?, ?)", RECEIVER_NICK, ACTOR_NICK);
     }
 
     @Test

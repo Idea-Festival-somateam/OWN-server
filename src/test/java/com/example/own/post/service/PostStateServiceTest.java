@@ -61,7 +61,7 @@ class PostStateServiceTest {
     @BeforeEach
     void setUp() {
         reset(events);
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     @AfterEach

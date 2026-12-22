@@ -14,7 +14,7 @@ Spring, MySQL, Redis를 한 VM에 docker compose로 올린다. 아직 GSM SV에�
 ## 실행
 ```
 git clone https://github.com/Idea-Festival-somateam/OWN-server.git && cd OWN-server
-cp .env.example .env && nano .env     # 비밀번호, JWT 키, 메일 등을 채운다
+cp .env.example .env && nano .env     # 비밀번호, JWT 키 등을 채운다
 docker compose up -d --build
 docker compose logs -f app            # "Started OwnApplication"이 보이면 된다
 ```

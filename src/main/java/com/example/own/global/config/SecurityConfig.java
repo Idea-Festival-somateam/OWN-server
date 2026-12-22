@@ -38,7 +38,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 01-auth: 공개
                         .requestMatchers(HttpMethod.POST,
-                                "/v1/auth/email-codes", "/v1/auth/email-codes/verify",
                                 "/v1/auth/signup", "/v1/auth/login", "/v1/auth/reissue").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/auth/nicknames/availability", "/v1/terms").permitAll()

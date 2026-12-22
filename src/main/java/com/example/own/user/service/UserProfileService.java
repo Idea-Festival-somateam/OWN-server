@@ -53,7 +53,7 @@ public class UserProfileService {
                 user.isRegionPublic() ? List.copyOf(user.getRegions()) : null,
                 sports,
                 user.isGenderPublic() ? user.getGender() : null,
-                user.isAgePublic() ? Ages.ageGroup(user.getBirthDate(), today) : null,
+                user.isAgePublic() && user.getBirthDate() != null ? Ages.ageGroup(user.getBirthDate(), today) : null,
                 followQuery.countFollowers(userId),
                 followQuery.countFollowings(userId),
                 // 로그인하지 않았거나 본인 프로필이면 false

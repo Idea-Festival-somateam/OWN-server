@@ -60,7 +60,7 @@ class PostListControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        authorId = UserRows.insert(jdbc, "author@example.com", "셔틀콕");
+        authorId = UserRows.insert(jdbc, "셔틀콕");
     }
 
     /** 오늘로부터 daysAhead일 뒤 한국 시간 hour시 minute분 (초는 0). */
@@ -257,7 +257,7 @@ class PostListControllerTest {
 
     @Test
     void 작성자가_다른_글은_각자의_작성자_정보가_붙는다() throws Exception {
-        long other = UserRows.insert(jdbc, "other@example.com", "스매시");
+        long other = UserRows.insert(jdbc, "스매시");
         long a = post("가").author(authorId).createdAt(Instant.now().minusSeconds(10)).save();
         long b = post("나").author(other).createdAt(Instant.now()).save();
 

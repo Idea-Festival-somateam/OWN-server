@@ -31,12 +31,10 @@ import org.hibernate.annotations.DynamicUpdate;
 @Entity
 @DynamicUpdate
 @Table(name = "users", uniqueConstraints = {
-        @UniqueConstraint(name = User.UNIQUE_EMAIL, columnNames = "email"),
         @UniqueConstraint(name = User.UNIQUE_NICKNAME, columnNames = "nickname_key")
 })
 public class User {
 
-    public static final String UNIQUE_EMAIL = "uk_users_email";
     public static final String UNIQUE_NICKNAME = "uk_users_nickname_key";
 
     /** 자기소개 최대 길이 (contracts/api/02-profile.md) */
@@ -45,10 +43,6 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    /** 소문자로 바꾼 이메일 (EmailAddresses.normalize) */
-    @Column(nullable = false)
-    private String email;
 
     /** 단방향 해시. 원문은 어디에도 저장하지 않는다. */
     @Column(name = "password_hash", nullable = false)
@@ -62,11 +56,12 @@ public class User {
     @Column(name = "nickname_key", nullable = false, length = Nicknames.MAX_LENGTH)
     private String nicknameKey;
 
-    @Column(name = "birth_date", nullable = false)
+    /** 가입할 때 받지 않는다. 정해지지 않았으면 null */
+    @Column(name = "birth_date")
     private LocalDate birthDate;
 
+    /** 가입할 때 받지 않는다. 정해지지 않았으면 null */
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private Gender gender;
 
     @Column(name = "profile_image_url")
@@ -114,16 +109,12 @@ public class User {
     protected User() {
     }
 
-    /** @param email 소문자로 바꾼 이메일 (EmailAddresses.normalize) */
-    public static User signUp(String email, String passwordHash, String nickname, LocalDate birthDate, Gender gender,
-                              Instant now) {
+    /** 가입할 때는 닉네임과 비밀번호만 받는다. 성별과 생년월일은 비어 있다. */
+    public static User signUp(String passwordHash, String nickname, Instant now) {
         User user = new User();
-        user.email = email;
         user.passwordHash = passwordHash;
         user.nickname = nickname;
         user.nicknameKey = Nicknames.key(nickname);
-        user.birthDate = birthDate;
-        user.gender = gender;
         user.createdAt = now;
         return user;
     }
@@ -171,10 +162,6 @@ public class User {
 
     public Long getId() {
         return id;
-    }
-
-    public String getEmail() {
-        return email;
     }
 
     public String getPasswordHash() {
