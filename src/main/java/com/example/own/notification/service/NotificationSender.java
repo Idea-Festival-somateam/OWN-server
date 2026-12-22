@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>본 작업(send를 부른 트랜잭션)이 커밋된 뒤에 새 트랜잭션으로 만든다. 롤백되면 알림도 만들지 않는다.
  *       부른 트랜잭션이 REQUIRES_NEW로 중첩돼 있으면 그 트랜잭션이 커밋될 때 만든다 (바깥이 나중에 롤백돼도 남는다).</li>
  *   <li>알림 만들기가 실패해도 본 작업은 되돌리지 않고, 예외도 부른 쪽에 던지지 않는다. 실패는 로그로 남긴다.</li>
+ *   <li>받는 사람이 그 종류를 꺼 두었으면 만들지 않는다 (필수 알림인 참가 확정·일정 변경은 늘 만든다).</li>
  *   <li>트랜잭션 밖에서 부르면 바로 만든다 (실패해도 던지지 않는 것은 같다). {@code @TransactionalEventListener(AFTER_COMMIT)}
  *       안도 여기에 해당해서 바로 만든다. AFTER_ROLLBACK·AFTER_COMPLETION 리스너나 NOT_SUPPORTED 메서드 안에서 부르면
  *       바깥 결과와 상관없이 바로 만드니, 그런 곳에서는 부르지 않는다.</li>
@@ -36,12 +37,14 @@ public class NotificationSender {
     private static final Logger log = LoggerFactory.getLogger(NotificationSender.class);
 
     private final NotificationRepository notificationRepository;
+    private final NotificationSettingService settingService;
     private final Clock clock;
     private final TransactionTemplate newTransaction;
 
-    public NotificationSender(NotificationRepository notificationRepository, Clock clock,
-                              PlatformTransactionManager txManager) {
+    public NotificationSender(NotificationRepository notificationRepository, NotificationSettingService settingService,
+                              Clock clock, PlatformTransactionManager txManager) {
         this.notificationRepository = notificationRepository;
+        this.settingService = settingService;
         this.clock = clock;
         this.newTransaction = new TransactionTemplate(txManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -68,14 +71,19 @@ public class NotificationSender {
     }
 
     /**
-     * 지금 새 트랜잭션으로 알림을 만들고 번호를 돌려준다. 실패하면 예외가 그대로 나간다.
+     * 지금 새 트랜잭션으로 알림을 만들고 번호를 돌려준다. 받는 사람이 이 종류를 꺼 두었으면 만들지 않고 null이다
+     * (필수 알림은 끌 수 없다, BR-26). 실패하면 예외가 그대로 나간다.
      * 응답에 번호를 줘야 하는 내부 API(POST /internal/v1/notifications)가 쓴다.
      */
-    public long create(NotificationMessage message) {
-        Long id = newTransaction.execute(status -> notificationRepository.save(new Notification(
-                message.userId(), message.type(), message.title(), message.body(),
-                message.postId(), message.requestId(), clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId());
-        return id;
+    public Long create(NotificationMessage message) {
+        return newTransaction.execute(status -> {
+            if (!settingService.allows(message.userId(), message.type())) {
+                return null;
+            }
+            return notificationRepository.save(new Notification(
+                    message.userId(), message.type(), message.title(), message.body(),
+                    message.postId(), message.requestId(), clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId();
+        });
     }
 
     private void createQuietly(NotificationMessage message) {
