@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -56,7 +57,7 @@ public class ClaudeAiRecommender implements AiRecommender {
     private final String baseUrl;
     private volatile AnthropicClient client;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     ClaudeAiRecommender(@Value("${own.ai.api-key:}") String apiKey, @Value("${own.ai.model:claude-sonnet-5-5}") String model,
                         @Value("${own.ai.timeout:30s}") Duration timeout) {
         this(apiKey, model, timeout, "");
