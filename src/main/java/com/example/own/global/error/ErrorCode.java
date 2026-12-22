@@ -18,7 +18,6 @@ public enum ErrorCode {
     // 회원·인증
     NICKNAME_DUPLICATED(409, "이미 쓰고 있는 닉네임이에요."), // 닉네임 중복
     PASSWORD_POLICY_VIOLATION(400, "비밀번호는 8~16자로 영문, 숫자, 특수문자를 모두 넣어 주세요."), // 비밀번호 규칙 위반
-    REQUIRED_TERMS_NOT_AGREED(400, "필수 약관에 동의해 주세요."), // 필수 약관 미동의
     LOGIN_FAILED(401, "닉네임 또는 비밀번호가 맞지 않아요."), // 닉네임·비밀번호 불일치
     REFRESH_TOKEN_INVALID(401, "다시 로그인해 주세요."), // 잘못되거나 로그아웃된 Refresh 토큰
     REFRESH_TOKEN_EXPIRED(401, "다시 로그인해 주세요."), // Refresh 토큰 만료

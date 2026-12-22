@@ -126,7 +126,7 @@ class JwtAuthenticationWebTest {
             mockMvc.perform(post(path).header("Authorization", "Bearer " + expired))
                     .andExpect(status().isBadRequest());
         }
-        mockMvc.perform(get("/v1/terms").header("Authorization", "Bearer not-a-jwt"))
+        mockMvc.perform(get("/v1/auth/nicknames/availability").param("nickname", "셔틀콕").header("Authorization", "Bearer not-a-jwt"))
                 .andExpect(status().isOk());
     }
 

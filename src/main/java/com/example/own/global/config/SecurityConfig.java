@@ -40,7 +40,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/v1/auth/signup", "/v1/auth/login", "/v1/auth/reissue").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/v1/auth/nicknames/availability", "/v1/terms").permitAll()
+                                "/v1/auth/nicknames/availability").permitAll()
                         // 02-profile: 공개
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/sports", "/v1/regions",

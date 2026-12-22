@@ -3,7 +3,6 @@ package com.example.own.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-import com.example.own.auth.domain.TermsCatalog;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.support.UserRows;
@@ -26,9 +25,6 @@ class UserRegistrarTest {
     UserRegistrar registrar;
 
     @Autowired
-    TermsCatalog termsCatalog;
-
-    @Autowired
     JdbcTemplate jdbc;
 
     @Test
@@ -44,14 +40,11 @@ class UserRegistrarTest {
 
         assertThat(jdbc.queryForObject("select concat(created_at, '') from users", String.class))
                 .startsWith("2026-12-19 15:30:00");
-        assertThat(jdbc.queryForObject("select concat(agreed_at, '') from terms_agreements where terms_code = 'SERVICE'",
-                String.class)).startsWith("2026-12-19 15:30:00");
         assertThat(jdbc.queryForObject("select birth_date from users", String.class)).isNull();
     }
 
     private void register(String nickname) {
-        registrar.register(User.signUp("hash", nickname, NOW),
-                termsCatalog.current(), NOW);
+        registrar.register(User.signUp("hash", nickname, NOW));
     }
 
     private void expectError(String nickname, ErrorCode expected) {

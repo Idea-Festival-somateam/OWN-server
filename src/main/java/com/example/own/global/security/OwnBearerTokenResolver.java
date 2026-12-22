@@ -24,8 +24,7 @@ public class OwnBearerTokenResolver implements BearerTokenResolver {
             pathPattern(HttpMethod.POST, "/v1/auth/signup"),
             pathPattern(HttpMethod.POST, "/v1/auth/login"),
             pathPattern(HttpMethod.POST, "/v1/auth/reissue"),
-            pathPattern(HttpMethod.GET, "/v1/auth/nicknames/availability"),
-            pathPattern(HttpMethod.GET, "/v1/terms"));
+            pathPattern(HttpMethod.GET, "/v1/auth/nicknames/availability"));
 
     private final DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
 
