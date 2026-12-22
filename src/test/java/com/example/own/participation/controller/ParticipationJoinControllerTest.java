@@ -29,6 +29,9 @@ import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
+import com.example.own.post.domain.ClosedReason;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -73,6 +76,9 @@ class ParticipationJoinControllerTest {
 
     @MockitoBean
     EventPublisher events;
+
+    @MockitoBean
+    NotificationSender notificationSender;
 
     @MockitoBean
     SportLevels sportLevels;
@@ -166,6 +172,37 @@ class ParticipationJoinControllerTest {
 
         assertThat(participations.existsByPostIdAndUserIdAndStatus(postId, userId, ParticipationStatus.CONFIRMED)).isTrue();
         assertThat(participations.existsByPostIdAndUserIdAndStatus(postId, other, ParticipationStatus.CONFIRMED)).isFalse();
+    }
+
+    @Test
+    void 마지막_자리를_채우면_모집_완료_정원이_되고_POST_CLOSED_알림을_보낸다() throws Exception {
+        sql("update posts set confirmed_count = 5 where id = ?", postId);
+
+        join(userId)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.post.status").value("CLOSED"))
+                .andExpect(jsonPath("$.post.closedReason").value("CAPACITY"))
+                .andExpect(jsonPath("$.post.confirmedCount").value(6));
+
+        assertThat(storedPost().getStatus()).isEqualTo(PostStatus.CLOSED);
+
+        verify(notificationSender).send(
+                NotificationMessage.participationConfirmed(
+                        authorId,
+                        postId,
+                        "주말 배드민턴 초보 모임",
+                        "스매시"
+                )
+        );
+
+        verify(notificationSender).send(
+                NotificationMessage.postClosed(
+                        authorId,
+                        postId,
+                        "주말 배드민턴 초보 모임",
+                        ClosedReason.CAPACITY
+                )
+        );
     }
 
     @Test

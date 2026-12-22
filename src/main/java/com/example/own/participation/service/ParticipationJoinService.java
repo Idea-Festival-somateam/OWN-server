@@ -12,6 +12,7 @@ import com.example.own.participation.domain.Participation;
 import com.example.own.participation.domain.ParticipationStatus;
 import com.example.own.participation.dto.ParticipationResponse;
 import com.example.own.participation.repository.ParticipationRepository;
+import com.example.own.post.domain.ClosedReason;
 import com.example.own.post.domain.JoinApplicant;
 import com.example.own.post.domain.JoinBlock;
 import com.example.own.post.domain.JoinCheck;
@@ -32,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 모집글 행을 잠근 뒤 조건을 확인하고 확정해서,
  * 동시에 신청이 몰려도 정원을 넘지 않는다 (BR-09a, PRD 13장).
  *
- * 작성자에게 PARTICIPATION_CONFIRMED 알림을 보낸다 (BR-26).
+ * 작성자에게 참가 확정 및 모집 마감 알림을 보낸다 (BR-26).
  */
 @Service
 public class ParticipationJoinService {
@@ -105,6 +106,7 @@ public class ParticipationJoinService {
             throw new BusinessException(block.get().code(), block.get().details());
         }
 
+        // 참가 확정
         post.confirmParticipant(now);
 
         Participation saved = participations.saveAndFlush(
@@ -125,6 +127,18 @@ public class ParticipationJoinService {
                         user.getNickname()
                 )
         );
+
+        // 정원이 다 차서 모집이 마감되면 작성자에게 알림
+        if (post.getConfirmedCount() == post.getCapacity()) {
+            notificationSender.send(
+                    NotificationMessage.postClosed(
+                            post.getAuthorId(),
+                            post.getId(),
+                            post.getTitle(),
+                            ClosedReason.CAPACITY
+                    )
+            );
+        }
 
         return new ParticipationResponse.Result(
                 response(saved, post, now), true);
