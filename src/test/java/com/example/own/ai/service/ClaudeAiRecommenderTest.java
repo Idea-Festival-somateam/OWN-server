@@ -38,7 +38,7 @@ class ClaudeAiRecommenderTest {
         server.createContext("/v1/messages", exchange -> {
             calls.incrementAndGet();
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            apiKeyHeader.set(exchange.getRequestHeaders().getFirst("x-api-key"));
+            apiKeyHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             try {
                 Thread.sleep(delayMillis);
             } catch (InterruptedException ignored) {
@@ -106,7 +106,8 @@ class ClaudeAiRecommenderTest {
         recommender(Duration.ofSeconds(5)).choose("달리기 하고 싶어요", candidates());
 
         assertThat(calls.get()).isEqualTo(1);
-        assertThat(apiKeyHeader.get()).isEqualTo("test-key-123");
+        // SDK는 키를 Authorization: Bearer 로 보낸다
+        assertThat(apiKeyHeader.get()).isEqualTo("Bearer test-key-123");
         assertThat(requestBody.get()).contains("claude-sonnet-5-5", "[postId=5]", "달리기 하고 싶어요");
     }
 
