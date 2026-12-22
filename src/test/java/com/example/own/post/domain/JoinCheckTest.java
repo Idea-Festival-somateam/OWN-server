@@ -33,11 +33,16 @@ class JoinCheckTest {
     }
 
     private static JoinApplicant applicant(long userId) {
-        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null);
+        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, false);
+    }
+
+    /** 작성자와 차단 관계인 회원 */
+    private static JoinApplicant blockedApplicant() {
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, true);
     }
 
     private static JoinApplicant applicant(Gender gender, LocalDate birthDate, Level level) {
-        return new JoinApplicant(12, gender, birthDate, level);
+        return new JoinApplicant(12, gender, birthDate, level, false);
     }
 
     private static Optional<ErrorCode> code(Optional<JoinBlock> block) {
@@ -104,6 +109,33 @@ class JoinCheckTest {
         // 모집 중 아님 + 마감 -> 모집 중 아님이 먼저
         ReflectionTestUtils.setField(post, "status", PostStatus.CANCELLED);
         assertThat(code(JoinCheck.blockedBy(post, applicant(AUTHOR), START))).contains(ErrorCode.POST_NOT_OPEN);
+    }
+
+    // --- 차단 (BR-25) ---
+
+    @Test
+    void 작성자와_차단_관계면_BLOCKED_USER() {
+        assertThat(code(JoinCheck.blockedBy(post(), blockedApplicant(), NOW))).contains(ErrorCode.BLOCKED_USER);
+    }
+
+    @Test
+    void 차단은_마지막에_본다_다른_이유가_있으면_그_이유가_먼저다() {
+        // 정원 참 + 차단 -> 정원이 먼저
+        Post full = post();
+        ReflectionTestUtils.setField(full, "confirmedCount", 6);
+        assertThat(code(JoinCheck.blockedBy(full, blockedApplicant(), NOW))).contains(ErrorCode.CAPACITY_FULL);
+        // 조건 미충족 + 차단 -> 조건이 먼저
+        Post menOnly = post(new PostConditions(null, null, Gender.MALE, null, null));
+        assertThat(code(JoinCheck.blockedBy(menOnly, blockedApplicant(), NOW))).contains(ErrorCode.CONDITION_NOT_MET);
+        // 마감 + 차단 -> 마감이 먼저
+        assertThat(code(JoinCheck.blockedBy(post(), blockedApplicant(), START))).contains(ErrorCode.DEADLINE_PASSED);
+        // 수준을 정하지 않음 + 차단 -> 수준이 먼저
+        Post leveled = post(new PostConditions(Level.BEGINNER, null, null, null, null));
+        assertThat(code(JoinCheck.blockedBy(leveled, blockedApplicant(), NOW))).contains(ErrorCode.LEVEL_NOT_SET);
+        // 모집 중 아님 + 차단 -> 모집 중 아님이 먼저
+        Post cancelled = post();
+        ReflectionTestUtils.setField(cancelled, "status", PostStatus.CANCELLED);
+        assertThat(code(JoinCheck.blockedBy(cancelled, blockedApplicant(), NOW))).contains(ErrorCode.POST_NOT_OPEN);
     }
 
     // --- 참가 조건 (BR-02) ---

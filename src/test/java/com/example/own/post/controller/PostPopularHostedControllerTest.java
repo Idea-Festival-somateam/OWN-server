@@ -3,11 +3,13 @@ package com.example.own.post.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.config.ClockConfig;
+import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
@@ -42,6 +44,9 @@ class PostPopularHostedControllerTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    JwtTokenProvider tokenProvider;
 
     @Autowired
     PostRepository posts;
@@ -94,6 +99,18 @@ class PostPopularHostedControllerTest {
 
     private ResultActions popular(String query) throws Exception {
         return mvc.perform(get("/v1/posts/popular" + query));
+    }
+
+    private String bearer(long userId) {
+        return "Bearer " + tokenProvider.issueAccess(userId).value();
+    }
+
+    private void block(long blocker, long blocked) {
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blocker, blocked);
+    }
+
+    private ResultActions hostedAs(long viewerId, long userId, String query) throws Exception {
+        return mvc.perform(get("/v1/users/" + userId + "/hosted-posts" + query).header("Authorization", bearer(viewerId)));
     }
 
     private ResultActions hosted(long userId, String query) throws Exception {
@@ -210,6 +227,24 @@ class PostPopularHostedControllerTest {
         popular("").andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("글"));
     }
 
+    @Test
+    void 인기_글에서도_차단_관계인_사람의_글은_어느_쪽이_차단했든_빼고_개수를_채운다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blockedByMe = UserRows.insert(jdbc, "차단한사람");
+        long blockedMe = UserRows.insert(jdbc, "나를차단");
+        long hidden1 = save("내가 차단한 사람 글", blockedByMe, 6, 5, kst(3, 10));
+        long hidden2 = save("나를 차단한 사람 글", blockedMe, 6, 4, kst(3, 10));
+        long first = save("보이는 글 1", authorId, 6, 3, kst(3, 10));
+        long second = save("보이는 글 2", authorId, 6, 2, kst(3, 10));
+        block(me, blockedByMe);
+        block(blockedMe, me);
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular?size=2")
+                .header("Authorization", bearer(me))))).containsExactly(first, second);
+        // 로그인하지 않았으면 그대로 다 나온다
+        assertThat(arrayIds(popular(""))).containsExactly(hidden1, hidden2, first, second);
+    }
+
     // --- 주최 모임 ---
 
     @Test
@@ -301,5 +336,73 @@ class PostPopularHostedControllerTest {
         hosted(authorId, "").andExpect(status().isOk()).andExpect(jsonPath("$.content[0].author.nickname").value("셔틀콕"));
         mvc.perform(get("/v1/users/" + authorId + "/hosted-posts").header("Authorization", "Bearer bad"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- 주최 모임과 차단 (BR-25) ---
+
+    private void assertEmptyPage(ResultActions result) throws Exception {
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    void 내가_차단한_사람의_주최_모임은_빈_목록이다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        save("글 1", authorId, 6, 1, kst(3, 10));
+        save("글 2", authorId, 6, 1, kst(4, 10));
+        block(me, authorId);
+
+        assertEmptyPage(hostedAs(me, authorId, ""));
+        assertEmptyPage(hostedAs(me, authorId, "?page=0&size=1"));
+    }
+
+    @Test
+    void 나를_차단한_사람의_주최_모임도_빈_목록이다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        save("글", authorId, 6, 1, kst(3, 10));
+        block(authorId, me);
+
+        assertEmptyPage(hostedAs(me, authorId, ""));
+    }
+
+    @Test
+    void 차단이_있어도_비로그인과_제3자와_본인에게는_주최_모임이_그대로_보인다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long stranger = UserRows.insert(jdbc, "상관없는사람");
+        long id = save("글", authorId, 6, 1, kst(3, 10));
+        block(me, authorId);
+
+        assertThat(pageIds(hosted(authorId, ""))).containsExactly(id);
+        assertThat(pageIds(hostedAs(stranger, authorId, ""))).containsExactly(id);
+        assertThat(pageIds(hostedAs(authorId, authorId, ""))).containsExactly(id);
+        // 보는 사람은 토큰에서만 꺼낸다
+        assertThat(pageIds(hosted(authorId, "?viewerId=" + me))).containsExactly(id);
+    }
+
+    @Test
+    void 차단을_해제하면_주최_모임이_다시_보인다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long id = save("글", authorId, 6, 1, kst(3, 10));
+        block(me, authorId);
+        assertEmptyPage(hostedAs(me, authorId, ""));
+
+        mvc.perform(delete("/v1/blocks/" + authorId).header("Authorization", bearer(me))).andExpect(status().isNoContent());
+
+        assertThat(pageIds(hostedAs(me, authorId, ""))).containsExactly(id);
+    }
+
+    @Test
+    void 로그인하고_차단_관계여도_없는_회원은_404이고_잘못된_페이지는_400이다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        block(me, authorId);
+
+        hostedAs(me, authorId + 9999, "").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+        for (String query : new String[] {"?size=0", "?size=51", "?page=-1"}) {
+            hostedAs(me, authorId, query).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
     }
 }
