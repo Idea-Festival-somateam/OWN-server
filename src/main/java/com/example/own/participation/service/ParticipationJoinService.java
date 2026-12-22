@@ -4,6 +4,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.participation.domain.Participation;
 import com.example.own.participation.domain.ParticipationStatus;
 import com.example.own.participation.dto.ParticipationResponse;
@@ -35,10 +37,13 @@ public class ParticipationJoinService {
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
     private final Clock clock;
 
     ParticipationJoinService(PostRepository posts, UserRepository users, ParticipationRepository participations,
-                             SportLevels sportLevels, EventPublisher events, Clock clock) {
+                             SportLevels sportLevels, EventPublisher events, ActivityRecorder activityRecorder,
+                             Clock clock) {
+        this.activityRecorder = activityRecorder;
         this.posts = posts;
         this.users = users;
         this.participations = participations;
@@ -73,6 +78,7 @@ public class ParticipationJoinService {
 
         post.confirmParticipant(now);
         Participation saved = participations.saveAndFlush(Participation.confirm(postId, userId, now));
+        activityRecorder.record(userId, ActivityType.JOINED, postId, now);
         events.publish(new EventPayload.ParticipationConfirmed(postId, userId));
         return new ParticipationResponse.Result(response(saved, post, now), true);
     }

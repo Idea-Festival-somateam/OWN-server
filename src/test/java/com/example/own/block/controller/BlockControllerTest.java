@@ -15,6 +15,7 @@ import com.example.own.support.UserRows;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,9 +46,12 @@ class BlockControllerTest {
     MockMvc mockMvc;
     long meId;
     long targetId;
+    /** 이 테스트가 시작하기 전 outbox_event의 마지막 id. 다른 테스트가 남긴 행은 보지 않는다 */
+    long outboxBaseline;
 
     @BeforeEach
     void setUp() {
+        outboxBaseline = jdbc.queryForObject("select coalesce(max(id), 0) from outbox_event", Long.class);
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         meId = UserRows.insert(jdbc, "me@example.com", "나");
         targetId = UserRows.insert(jdbc, "smash@example.com", "스매시");
@@ -282,6 +286,100 @@ class BlockControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
+    // ---------- 이벤트 (contracts/api/07-server-to-server.md) ----------
+
+    @Test
+    void 차단하면_user_blocked가_Outbox에_하나_저장된다() throws Exception {
+        block(meId, targetId).andExpect(status().isCreated());
+
+        List<String> messages = events("user.blocked", meId, targetId);
+        assertThat(messages).hasSize(1);
+        String message = messages.getFirst();
+        assertThat((String) JsonPath.read(message, "$.type")).isEqualTo("user.blocked");
+        assertThat((Integer) JsonPath.read(message, "$.version")).isEqualTo(1);
+        assertThat((String) JsonPath.read(message, "$.eventId")).matches("[0-9a-f-]{36}");
+        assertThat((String) JsonPath.read(message, "$.occurredAt")).endsWith("+09:00");
+        assertThat(((Number) JsonPath.read(message, "$.payload.blockerId")).longValue()).isEqualTo(meId);
+        assertThat(((Number) JsonPath.read(message, "$.payload.blockedId")).longValue()).isEqualTo(targetId);
+        assertThat((Map<?, ?>) JsonPath.read(message, "$.payload")).hasSize(2);
+    }
+
+    @Test
+    void 이미_차단했으면_user_blocked를_다시_보내지_않는다() throws Exception {
+        block(meId, targetId);
+        block(meId, targetId).andExpect(status().isCreated());
+
+        assertThat(events("user.blocked", meId, targetId)).hasSize(1);
+    }
+
+    @Test
+    void 서로_차단하면_방향마다_user_blocked가_하나씩이다() throws Exception {
+        block(meId, targetId);
+        block(targetId, meId);
+
+        assertThat(events("user.blocked", meId, targetId)).hasSize(1);
+        assertThat(events("user.blocked", targetId, meId)).hasSize(1);
+    }
+
+    @Test
+    void 차단이_거절되면_이벤트가_없다() throws Exception {
+        block(meId, meId).andExpect(status().isBadRequest());
+        block(meId, 999_999L).andExpect(status().isNotFound());
+        block(999_999L, targetId).andExpect(status().isNotFound());
+
+        assertThat(countEvents()).isZero();
+    }
+
+    @Test
+    void 해제하면_user_unblocked가_Outbox에_하나_저장된다() throws Exception {
+        block(meId, targetId);
+
+        unblock(meId, targetId).andExpect(status().isNoContent());
+
+        List<String> messages = events("user.unblocked", meId, targetId);
+        assertThat(messages).hasSize(1);
+        assertThat((String) JsonPath.read(messages.getFirst(), "$.type")).isEqualTo("user.unblocked");
+        assertThat((Map<?, ?>) JsonPath.read(messages.getFirst(), "$.payload")).hasSize(2);
+    }
+
+    @Test
+    void 차단하지_않은_상대를_해제하면_204지만_user_unblocked는_없다() throws Exception {
+        unblock(meId, targetId).andExpect(status().isNoContent());
+        unblock(meId, 999_999L).andExpect(status().isNoContent());
+        unblock(meId, meId).andExpect(status().isNoContent());
+
+        assertThat(countEvents()).isZero();
+    }
+
+    @Test
+    void 두_번_해제하면_user_unblocked는_한_번이다() throws Exception {
+        block(meId, targetId);
+        unblock(meId, targetId);
+        unblock(meId, targetId).andExpect(status().isNoContent());
+
+        assertThat(events("user.unblocked", meId, targetId)).hasSize(1);
+    }
+
+    @Test
+    void 상대가_나를_차단한_것만_있으면_내_해제는_이벤트가_없다() throws Exception {
+        block(targetId, meId);
+
+        unblock(meId, targetId).andExpect(status().isNoContent());
+
+        assertThat(events("user.unblocked", meId, targetId)).isEmpty();
+        assertThat(events("user.unblocked", targetId, meId)).isEmpty();
+    }
+
+    @Test
+    void 해제한_뒤_다시_차단하면_user_blocked를_또_보낸다() throws Exception {
+        block(meId, targetId);
+        unblock(meId, targetId);
+        block(meId, targetId);
+
+        assertThat(events("user.blocked", meId, targetId)).hasSize(2);
+        assertThat(events("user.unblocked", meId, targetId)).hasSize(1);
+    }
+
     // ---------- 권한 ----------
 
     @Test
@@ -293,6 +391,7 @@ class BlockControllerTest {
         mockMvc.perform(delete("/v1/blocks/" + targetId))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         assertThat(count(meId, targetId)).isZero();
+        assertThat(countEvents()).isZero();
     }
 
     @Test
@@ -334,6 +433,22 @@ class BlockControllerTest {
 
     private static String body(ResultActions actions) throws Exception {
         return actions.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** 이 테스트에서 생긴 두 사람 사이의 차단 이벤트 JSON (blocker → blocked 방향) */
+    private List<String> events(String type, long blockerId, long blockedId) {
+        return jdbc.queryForList("select message from outbox_event where id > ? and type = ? order by id",
+                        String.class, outboxBaseline, type).stream()
+                .filter(message -> ((Number) JsonPath.read(message, "$.payload.blockerId")).longValue() == blockerId
+                        && ((Number) JsonPath.read(message, "$.payload.blockedId")).longValue() == blockedId)
+                .toList();
+    }
+
+    /** 이 테스트에서 생긴 차단 이벤트 수 (누구 것이든) */
+    private int countEvents() {
+        return jdbc.queryForObject(
+                "select count(*) from outbox_event where id > ? and type in ('user.blocked', 'user.unblocked')",
+                Integer.class, outboxBaseline);
     }
 
     private int count(long blocker, long blocked) {

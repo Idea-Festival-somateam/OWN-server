@@ -4,6 +4,8 @@ import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.mypage.domain.ActivityType;
+import com.example.own.mypage.service.ActivityRecorder;
 import com.example.own.participation.domain.Participation;
 import com.example.own.participation.domain.ParticipationStatus;
 import com.example.own.participation.dto.ParticipationCancelResponse;
@@ -29,10 +31,12 @@ public class ParticipationCancelService {
     private final PostRepository posts;
     private final ParticipationRepository participations;
     private final EventPublisher events;
+    private final ActivityRecorder activityRecorder;
     private final Clock clock;
 
     ParticipationCancelService(PostRepository posts, ParticipationRepository participations, EventPublisher events,
-                               Clock clock) {
+                               ActivityRecorder activityRecorder, Clock clock) {
+        this.activityRecorder = activityRecorder;
         this.posts = posts;
         this.participations = participations;
         this.events = events;
@@ -64,6 +68,7 @@ public class ParticipationCancelService {
         // 확정 인원을 줄이고, 정원 때문에 닫힌 글이면 다시 모집 중으로 돌린다 (PRD 6장, BR-12)
         post.cancelParticipant(now);
         participations.flush();
+        activityRecorder.record(userId, ActivityType.PARTICIPATION_CANCELLED, postId, now);
         events.publish(new EventPayload.ParticipationCancelled(postId, userId, EventPayload.CancelReason.USER_CANCELLED));
         return response(ParticipationStatus.CANCELLED, post, now);
     }
