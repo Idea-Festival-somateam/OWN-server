@@ -7,23 +7,37 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.verify;
 
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.repository.NotificationRepository;
 import com.example.own.post.domain.ClosedReason;
 import com.example.own.support.UserRows;
+import com.zaxxer.hikari.HikariDataSource;
+import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.LongStream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -47,6 +61,16 @@ class NotificationSenderTest {
     @Autowired
     PlatformTransactionManager txManager;
 
+    @Autowired
+    NotificationSettingService settingService;
+
+    @Autowired
+    @Qualifier(NotificationExecutorConfig.NAME)
+    ThreadPoolTaskExecutor executor;
+
+    @Autowired
+    DataSource dataSource;
+
     @MockitoSpyBean
     NotificationRepository notificationRepository;
 
@@ -63,6 +87,7 @@ class NotificationSenderTest {
 
     @AfterEach
     void tearDown() {
+        waitUntilCreated();
         jdbc.update("delete from notifications where id > ?", notificationBaseline);
         jdbc.update("delete from notification_settings where user_id = ?", receiverId);
         jdbc.update("delete from users where nickname in ('받는사람', '본작업')");
@@ -116,10 +141,11 @@ class NotificationSenderTest {
 
         assertThat(workCount()).isEqualTo(1);
         assertThat(notifications()).isEmpty();
+        verify(notificationRepository).save(any(Notification.class));
     }
 
     @Test
-    void 트랜잭션_밖에서_부르면_바로_만든다() {
+    void 트랜잭션_밖에서_불러도_만든다() {
         sender.send(message());
 
         assertThat(notifications()).hasSize(1);
@@ -132,6 +158,7 @@ class NotificationSenderTest {
 
         assertThatCode(() -> sender.send(message())).doesNotThrowAnyException();
         assertThat(notifications()).isEmpty();
+        verify(notificationRepository).save(any(Notification.class));
     }
 
     @Test
@@ -148,7 +175,7 @@ class NotificationSenderTest {
     }
 
     @Test
-    void 다른_동기화의_afterCompletion_안에서_부르면_바로_만든다() {
+    void 다른_동기화의_afterCompletion_안에서_불러도_만들어진다() {
         // @TransactionalEventListener(AFTER_COMMIT)가 실제로 도는 자리다
         tx.executeWithoutResult(status -> TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
@@ -207,6 +234,56 @@ class NotificationSenderTest {
         })).isInstanceOf(IllegalStateException.class);
 
         assertThat(notifications()).hasSize(1);
+    }
+
+    @Test
+    void 커넥션_풀_크기만큼_동시에_커밋해도_서로_기다리다_멈추지_않는다() throws Exception {
+        // 요청 스레드가 본 작업의 커넥션을 쥔 채 알림용 커넥션을 기다리면 여기서 30초 멈췄다가 알림이 모두 사라진다
+        int poolSize = dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize();
+        CyclicBarrier allHoldConnection = new CyclicBarrier(poolSize);
+        List<Future<?>> works = new ArrayList<>();
+        try (ExecutorService requests = Executors.newFixedThreadPool(poolSize)) {
+            for (int i = 0; i < poolSize; i++) {
+                works.add(requests.submit(() -> tx.executeWithoutResult(status -> {
+                    jdbc.queryForObject("select 1", Integer.class);
+                    sender.send(message());
+                    await(allHoldConnection);
+                })));
+            }
+            for (Future<?> work : works) {
+                work.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        assertThat(notifications()).hasSize(poolSize);
+    }
+
+    @Test
+    void 보낸_순서대로_만든다() {
+        tx.executeWithoutResult(status -> {
+            for (long postId = 1; postId <= 20; postId++) {
+                sender.send(NotificationMessage.participationConfirmed(receiverId, postId, "배드민턴", "스매시"));
+            }
+        });
+
+        assertThat(notifications()).extracting(row -> row.get("post_id"))
+                .containsExactlyElementsOf(LongStream.rangeClosed(1, 20).boxed().toList());
+    }
+
+    @Test
+    void 대기열이_가득_차도_본_작업은_커밋되고_예외가_나오지_않는다() {
+        NotificationSender full = new NotificationSender(notificationRepository, settingService, Clock.systemUTC(),
+                txManager, task -> {
+                    throw new TaskRejectedException("대기열이 가득 찼다");
+                });
+
+        assertThatCode(() -> tx.executeWithoutResult(status -> {
+            UserRows.insert(jdbc, "본작업");
+            full.send(message());
+        })).doesNotThrowAnyException();
+
+        assertThat(workCount()).isEqualTo(1);
+        assertThat(notifications()).isEmpty();
     }
 
     @Test
@@ -285,9 +362,28 @@ class NotificationSenderTest {
         return NotificationMessage.participationConfirmed(receiverId, 42, "주말 배드민턴 초보 모임", "스매시");
     }
 
+    /** 지금까지 보낸 알림이 다 처리된 뒤의 목록 */
     private List<Map<String, Object>> notifications() {
-        return jdbc.queryForList("select * from notifications where id > ? and user_id = ?",
+        waitUntilCreated();
+        return jdbc.queryForList("select * from notifications where id > ? and user_id = ? order by id",
                 notificationBaseline, receiverId);
+    }
+
+    /** 알림 스레드는 하나이고 순서대로 처리한다. 빈 작업이 끝났으면 그 앞의 알림도 다 끝났다 */
+    private void waitUntilCreated() {
+        try {
+            executor.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException("알림 처리가 끝나지 않았다", e);
+        }
+    }
+
+    private static void await(CyclicBarrier barrier) {
+        try {
+            barrier.await(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private int workCount() {

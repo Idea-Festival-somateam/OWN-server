@@ -163,7 +163,9 @@ class InternalNotificationControllerTest {
     }
 
     private List<Map<String, Object>> notifications() {
-        return jdbc.queryForList("select * from notifications where id > ? order by id", notificationBaseline);
+        // 다른 테스트의 알림 스레드가 늦게 넣은 줄에 흔들리지 않게 이 테스트의 회원만 본다
+        return jdbc.queryForList("select * from notifications where id > ? and user_id in (?, ?, ?) order by id",
+                notificationBaseline, receiverId, actorId, MISSING_ID);
     }
 
     private ResultActions create(long userId, String type, long requestId, long actorUserId) throws Exception {
