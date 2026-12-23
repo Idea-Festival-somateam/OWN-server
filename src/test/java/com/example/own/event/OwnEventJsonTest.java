@@ -59,6 +59,7 @@ class OwnEventJsonTest {
         assertPayload(new EventPayload.ParticipationConfirmed(1, 2), "participation.confirmed", "postId", "userId");
         assertPayload(new EventPayload.ParticipationCancelled(1, 2, EventPayload.CancelReason.WITHDRAWN),
                 "participation.cancelled", "postId", "userId", "reason");
+        assertPayload(new EventPayload.ClubCreated(1, 2), "club.created", "clubId", "leaderId");
         assertPayload(new EventPayload.UserBlocked(1, 2), "user.blocked", "blockerId", "blockedId");
         assertPayload(new EventPayload.UserUnblocked(1, 2), "user.unblocked", "blockerId", "blockedId");
         assertPayload(new EventPayload.UserWithdrawn(1), "user.withdrawn", "userId");

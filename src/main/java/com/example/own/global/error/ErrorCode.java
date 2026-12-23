@@ -54,6 +54,22 @@ public enum ErrorCode {
     NOT_PARTICIPATING(404, "참가하지 않은 모임이에요."), // 참가하지 않은 모임 취소
     CANCEL_DEADLINE_PASSED(409, "마감 시간이 지나 취소할 수 없어요."), // 마감 후 참가 취소
 
+    // 클럽
+    CLUB_NOT_FOUND(404, "없어졌거나 찾을 수 없는 클럽이에요."), // 없거나 해체된 클럽
+    CLUB_NAME_DUPLICATED(409, "이미 있는 클럽 이름이에요."), // 클럽 이름 중복
+    INVALID_CLUB_CAPACITY(400, "클럽 정원은 2~100명으로 정해 주세요."), // 클럽 정원 2~100 밖
+    CLUB_CAPACITY_BELOW_MEMBERS(409, "지금 인원보다 적게 줄일 수 없어요."), // 현재 인원보다 적게 줄임
+    NOT_CLUB_MEMBER(403, "클럽 멤버만 할 수 있어요."), // 클럽 멤버가 아님
+    NOT_CLUB_STAFF(403, "클럽장과 운영진만 할 수 있어요."), // 클럽장·운영진이 아님
+    NOT_CLUB_LEADER(403, "클럽장만 할 수 있어요."), // 클럽장이 아님. 운영진이 운영진을 강퇴할 때도
+    CLUB_FULL(409, "클럽 정원이 다 찼어요."), // 클럽 정원 참 (바로 가입, 가입 승인)
+    CLUB_KICKED(403, "이 클럽에는 가입할 수 없어요."), // 강퇴된 클럽에 가입
+    CLUB_LEADER_CANNOT_LEAVE(409, "클럽장을 넘기거나 클럽을 해체해야 나갈 수 있어요."), // 클럽장이 나가려 함
+    CANNOT_TARGET_LEADER(400, "클럽장에게는 할 수 없는 동작이에요."), // 클럽장을 강퇴하거나 역할을 바꾸려 함
+    CLUB_MEMBER_NOT_FOUND(404, "클럽에 없는 멤버예요."), // 대상이 클럽 멤버가 아님
+    CLUB_JOIN_REQUEST_NOT_FOUND(404, "가입 신청을 찾을 수 없어요."), // 없는 가입 신청, 취소할 신청이 없음
+    CLUB_JOIN_REQUEST_NOT_PENDING(409, "이미 처리된 가입 신청이에요."), // 이미 처리·만료·취소된 신청
+
     // 추천·AI
     MESSAGE_TOO_LONG(400, "글자 수를 줄여 주세요."), // AI 500자, 채팅·메시지 요청 1000자 초과
     AI_TIMEOUT(504, "AI 추천이 늦어지고 있어요. 잠시 후 다시 시도해 주세요."), // Claude 응답 지연
