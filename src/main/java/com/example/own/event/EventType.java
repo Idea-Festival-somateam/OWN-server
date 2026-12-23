@@ -19,6 +19,7 @@ public enum EventType {
     ALLIANCE_JOINED("alliance.joined"),
     ALLIANCE_LEFT("alliance.left"),
     ALLIANCE_ENDED("alliance.ended"),
+    USER_TIMEOUT_CHANGED("user.timeout-changed"),
     USER_BLOCKED("user.blocked"),
     USER_UNBLOCKED("user.unblocked"),
     /** MVP 이후 */

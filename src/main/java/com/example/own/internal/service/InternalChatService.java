@@ -7,11 +7,13 @@ import com.example.own.internal.dto.DirectChatPermissionResponse;
 import com.example.own.internal.dto.DirectChatPermissionResponse.DeniedReason;
 import com.example.own.internal.dto.InternalNotificationRequest;
 import com.example.own.internal.dto.InternalNotificationResponse;
+import com.example.own.moderation.service.Timeouts;
 import com.example.own.notification.domain.NotificationType;
 import com.example.own.notification.service.NotificationMessage;
 import com.example.own.notification.service.NotificationSender;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
+import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,9 +24,11 @@ public class InternalChatService {
     private final UserRepository userRepository;
     private final BlockQuery blockQuery;
     private final NotificationSender notificationSender;
+    private final Timeouts timeouts;
 
     public InternalChatService(UserRepository userRepository, BlockQuery blockQuery,
-                               NotificationSender notificationSender) {
+                               NotificationSender notificationSender, Timeouts timeouts) {
+        this.timeouts = timeouts;
         this.userRepository = userRepository;
         this.blockQuery = blockQuery;
         this.notificationSender = notificationSender;
@@ -36,13 +40,14 @@ public class InternalChatService {
      */
     @Transactional(readOnly = true)
     public DirectChatPermissionResponse permission(long userId, long targetUserId) {
+        OffsetDateTime timeoutUntil = timeouts.blockedUntil(userId, null);
         if (!userRepository.existsById(userId) || !userRepository.existsById(targetUserId)) {
-            return DirectChatPermissionResponse.deny(DeniedReason.USER_WITHDRAWN);
+            return DirectChatPermissionResponse.deny(DeniedReason.USER_WITHDRAWN, timeoutUntil);
         }
         if (blockQuery.isBlockedBetween(userId, targetUserId)) {
-            return DirectChatPermissionResponse.deny(DeniedReason.BLOCKED);
+            return DirectChatPermissionResponse.deny(DeniedReason.BLOCKED, timeoutUntil);
         }
-        return DirectChatPermissionResponse.allow();
+        return DirectChatPermissionResponse.allow(timeoutUntil);
     }
 
     /**

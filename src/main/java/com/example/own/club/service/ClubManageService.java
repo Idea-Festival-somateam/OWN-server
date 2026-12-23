@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.example.own.participation.service.ClubKickParticipationCanceller;
+import com.example.own.moderation.repository.TimeoutReleaseRequestRepository;
 import com.example.own.post.repository.PostRepository;
 
 /**
@@ -44,12 +45,15 @@ public class ClubManageService {
     private final ClubKickParticipationCanceller participationCanceller;
     private final AttendanceRecords attendanceRecords;
     private final ClubAllianceSync allianceSync;
+    private final TimeoutReleaseRequestRepository releaseRequests;
 
     ClubManageService(ClubRepository clubs, ClubMemberRepository members, ClubKickedMemberRepository kickedMembers,
                       ClubJoinRequestRepository joinRequests, ClubStaffCheck staffCheck,
                       ClubDetailAssembler assembler, EventPublisher events, Clock clock,
                       PostRepository posts, ClubKickParticipationCanceller participationCanceller,
-                      AttendanceRecords attendanceRecords, ClubAllianceSync allianceSync) {
+                      AttendanceRecords attendanceRecords, ClubAllianceSync allianceSync,
+                      TimeoutReleaseRequestRepository releaseRequests) {
+        this.releaseRequests = releaseRequests;
         this.allianceSync = allianceSync;
         this.attendanceRecords = attendanceRecords;
         this.posts = posts;
@@ -75,6 +79,7 @@ public class ClubManageService {
         }
         members.delete(target);
         club.removeMember();
+        releaseRequests.expireOfMember(clubId, targetId);
         Instant now = clock.instant();
         kickedMembers.save(new ClubKickedMember(clubId, targetId, now));
         participationCanceller.cancel(clubId, targetId, now);
@@ -134,6 +139,7 @@ public class ClubManageService {
         }
         allianceSync.disbanded(club);
         joinRequests.deleteAllOfClub(clubId);
+        releaseRequests.deleteAllOfClub(clubId);
         kickedMembers.deleteAllOfClub(clubId);
         members.deleteAllOfClub(clubId);
         clubs.delete(club);

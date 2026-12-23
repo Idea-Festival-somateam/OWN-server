@@ -6,6 +6,7 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.internal.dto.ChatMembershipResponse;
 import com.example.own.internal.dto.ChatMembershipResponse.ChatRole;
 import com.example.own.internal.dto.InternalPostSummaryResponse;
+import com.example.own.moderation.service.Timeouts;
 import com.example.own.participation.domain.ParticipationStatus;
 import com.example.own.participation.repository.ParticipationRepository;
 import com.example.own.post.domain.Post;
@@ -26,9 +27,11 @@ public class InternalPostService {
     private final PostRepository postRepository;
     private final ParticipationRepository participationRepository;
     private final Clock clock;
+    private final Timeouts timeouts;
 
     public InternalPostService(PostRepository postRepository, ParticipationRepository participationRepository,
-                               Clock clock) {
+                               Clock clock, Timeouts timeouts) {
+        this.timeouts = timeouts;
         this.postRepository = postRepository;
         this.participationRepository = participationRepository;
         this.clock = clock;
@@ -47,7 +50,8 @@ public class InternalPostService {
         ChatRole role = role(post, userId);
         PostStatus status = post.effectiveState(now).status();
         return new ChatMembershipResponse(post.getId(), status, role != ChatRole.NONE, role,
-                status == PostStatus.ENDED, status == PostStatus.CANCELLED);
+                status == PostStatus.ENDED, status == PostStatus.CANCELLED,
+                role == ChatRole.NONE ? null : timeouts.blockedUntil(userId, post.getClubId()));
     }
 
     /** @throws BusinessException POST_NOT_FOUND: 없거나 삭제된 글 */

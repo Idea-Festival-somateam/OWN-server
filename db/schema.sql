@@ -103,6 +103,16 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table flagged_contents (
+        flagged_at datetime(6) not null,
+        id bigint not null auto_increment,
+        strike_id bigint not null,
+        categories varchar(60) not null,
+        content varchar(2000) not null,
+        source enum ('COMMENT','GROUP_CHAT') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table follows (
         followed_at datetime(6) not null,
         followee_id bigint not null,
@@ -119,6 +129,22 @@
         target_id bigint not null,
         comment varchar(100),
         level_comparison enum ('HIGHER','LOWER','SAME'),
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table moderated_messages (
+        checked_at datetime(6) not null,
+        message_id bigint not null,
+        categories varchar(60) not null,
+        primary key (message_id)
+    ) engine=InnoDB;
+
+    create table moderation_strikes (
+        strike_count integer not null,
+        flagged_at datetime(6) not null,
+        id bigint not null auto_increment,
+        timeout_until datetime(6),
+        user_id bigint not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -233,6 +259,18 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table timeout_release_requests (
+        club_id bigint not null,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        strike_id bigint not null,
+        timeout_until datetime(6) not null,
+        user_id bigint not null,
+        message varchar(200) not null,
+        status enum ('EXPIRED','KEPT','PENDING','RELEASED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table user_preferred_times (
         display_order integer not null,
         user_id bigint not null,
@@ -335,6 +373,12 @@
     alter table clubs 
        add constraint uk_clubs_name_key unique (name_key);
 
+    create index idx_flagged_contents_strike 
+       on flagged_contents (strike_id);
+
+    create index idx_flagged_contents_flagged_at 
+       on flagged_contents (flagged_at);
+
     create index idx_follows_followee_id_id 
        on follows (followee_id, id);
 
@@ -349,6 +393,12 @@
 
     alter table game_reviews 
        add constraint uk_game_reviews_post_reviewer_target unique (post_id, reviewer_id, target_id);
+
+    create index idx_moderated_messages_checked_at 
+       on moderated_messages (checked_at);
+
+    create index idx_moderation_strikes_user 
+       on moderation_strikes (user_id);
 
     create index idx_mvp_votes_target 
        on mvp_votes (target_id);
@@ -391,6 +441,15 @@
 
     create index idx_posts_club_status 
        on posts (club_id, status);
+
+    create index idx_timeout_release_requests_club 
+       on timeout_release_requests (club_id, status);
+
+    create index idx_timeout_release_requests_user 
+       on timeout_release_requests (user_id, status);
+
+    alter table timeout_release_requests 
+       add constraint uk_timeout_release_requests_strike_club unique (strike_id, club_id);
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);

@@ -7,6 +7,7 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.internal.dto.ClubChatMembershipResponse;
 import com.example.own.internal.dto.InternalClubSummaryResponse;
+import com.example.own.moderation.service.Timeouts;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,8 +17,10 @@ public class InternalClubService {
 
     private final ClubRepository clubs;
     private final ClubMemberRepository members;
+    private final Timeouts timeouts;
 
-    InternalClubService(ClubRepository clubs, ClubMemberRepository members) {
+    InternalClubService(ClubRepository clubs, ClubMemberRepository members, Timeouts timeouts) {
+        this.timeouts = timeouts;
         this.clubs = clubs;
         this.members = members;
     }
@@ -29,8 +32,9 @@ public class InternalClubService {
             throw new BusinessException(ErrorCode.CLUB_NOT_FOUND);
         }
         return members.findByClubIdAndUserId(clubId, userId)
-                .map(member -> new ClubChatMembershipResponse(clubId, true, member.getRole().name()))
-                .orElseGet(() -> new ClubChatMembershipResponse(clubId, false, ClubRole.NOT_A_MEMBER));
+                .map(member -> new ClubChatMembershipResponse(clubId, true, member.getRole().name(),
+                        timeouts.blockedUntil(userId, clubId)))
+                .orElseGet(() -> new ClubChatMembershipResponse(clubId, false, ClubRole.NOT_A_MEMBER, null));
     }
 
     /** @throws BusinessException CLUB_NOT_FOUND: 없거나 해체된 클럽 */

@@ -10,6 +10,7 @@ import com.example.own.event.EventPayload.LeaveReason;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.moderation.repository.TimeoutReleaseRequestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +23,11 @@ public class ClubLeaveService {
     private final ClubMemberRepository members;
     private final EventPublisher events;
     private final ClubAllianceSync allianceSync;
+    private final TimeoutReleaseRequestRepository releaseRequests;
 
     ClubLeaveService(ClubRepository clubs, ClubMemberRepository members, EventPublisher events,
-                     ClubAllianceSync allianceSync) {
+                     ClubAllianceSync allianceSync, TimeoutReleaseRequestRepository releaseRequests) {
+        this.releaseRequests = releaseRequests;
         this.allianceSync = allianceSync;
         this.clubs = clubs;
         this.members = members;
@@ -44,6 +47,7 @@ public class ClubLeaveService {
         }
         members.delete(member);
         club.removeMember();
+        releaseRequests.expireOfMember(clubId, userId);
         // 커밋된 뒤에만 나간다. Nest가 받아서 클럽 채팅방에서 뺀다 (BR-49).
         events.publish(new EventPayload.ClubLeft(clubId, userId, LeaveReason.LEFT));
         allianceSync.roleChanged(clubId, userId, member.getRole(), null);
