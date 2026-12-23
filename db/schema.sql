@@ -92,6 +92,25 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table game_reviews (
+        performance integer,
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        reviewer_id bigint not null,
+        target_id bigint not null,
+        comment varchar(100),
+        level_comparison enum ('HIGHER','LOWER','SAME'),
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table mvp_votes (
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        target_id bigint not null,
+        voter_id bigint not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table notification_settings (
         chat_banner bit not null,
         message_request bit not null,
@@ -272,6 +291,18 @@
 
     alter table follows 
        add constraint uk_follows_follower_followee unique (follower_id, followee_id);
+
+    create index idx_game_reviews_target 
+       on game_reviews (target_id);
+
+    alter table game_reviews 
+       add constraint uk_game_reviews_post_reviewer_target unique (post_id, reviewer_id, target_id);
+
+    create index idx_mvp_votes_target 
+       on mvp_votes (target_id);
+
+    alter table mvp_votes 
+       add constraint uk_mvp_votes_post_voter unique (post_id, voter_id);
 
     create index idx_notifications_user_id_id 
        on notifications (user_id, id);

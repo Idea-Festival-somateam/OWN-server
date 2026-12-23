@@ -1,6 +1,7 @@
 package com.example.own.user.dto;
 
 import com.example.own.attendance.dto.AttendanceSummary;
+import com.example.own.review.dto.SportRecordResponse;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Region;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -23,6 +24,7 @@ public record UserPublicResponse(
         Gender gender,
         Integer ageGroup,
         AttendanceSummary attendance,
+        List<SportRecordResponse> sportRecords,
         long followerCount,
         long followingCount,
         @JsonProperty("isFollowing") boolean isFollowing) {
