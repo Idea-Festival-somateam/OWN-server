@@ -62,6 +62,11 @@ public class ClubMember {
         return member;
     }
 
+    /** 운영진 지정·해제와 클럽장 넘기기. 클럽 행을 잠근 뒤에 부른다. */
+    public void changeRole(ClubRole role) {
+        this.role = role;
+    }
+
     public Long getId() {
         return id;
     }

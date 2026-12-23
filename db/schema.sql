@@ -32,6 +32,14 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table club_kicked_members (
+        club_id bigint not null,
+        id bigint not null auto_increment,
+        kicked_at datetime(6) not null,
+        user_id bigint not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table club_members (
         club_id bigint not null,
         id bigint not null auto_increment,
@@ -209,6 +217,12 @@
 
     alter table club_join_requests 
        add constraint uk_club_join_requests_club_pending_user unique (club_id, pending_user_id);
+
+    create index idx_club_kicked_members_user 
+       on club_kicked_members (user_id);
+
+    alter table club_kicked_members 
+       add constraint uk_club_kicked_members_club_user unique (club_id, user_id);
 
     create index idx_club_members_user 
        on club_members (user_id);

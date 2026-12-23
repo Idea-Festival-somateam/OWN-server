@@ -61,9 +61,8 @@ public class ClubListService {
     }
 
     /**
-     * 맞춤 추천 (PRD v2 BR-112). 내 관심 종목이면서 내 활동 지역인 클럽에서 이미 가입한 곳과 기타 종목을 뺀다.
+     * 맞춤 추천 (PRD v2 BR-112). 내 관심 종목이면서 내 활동 지역인 클럽에서 이미 가입한 곳, 강퇴된 곳, 기타 종목을 뺀다.
      * 신청 중인 클럽은 나올 수 있다. 관심 종목이나 활동 지역이 없으면 빈 목록이다.
-     * 강퇴 목록(#134)이 생기면 강퇴된 클럽을 빼는 조건을 여기에 더한다.
      */
     @Transactional(readOnly = true)
     public PageResponse<ClubSummaryResponse> recommended(long userId, int page, int size) {
@@ -77,7 +76,8 @@ public class ClubListService {
             return PageResponse.of(List.of(), page, size, 0);
         }
         Specification<Club> condition = Specification.allOf(
-                ClubSpecs.sportIn(sports), ClubSpecs.regionIn(regions), ClubSpecs.notJoinedBy(userId));
+                ClubSpecs.sportIn(sports), ClubSpecs.regionIn(regions), ClubSpecs.notJoinedBy(userId),
+                ClubSpecs.notKickedFrom(userId));
         return search(condition, PageRequest.of(page, size, NEWEST));
     }
 

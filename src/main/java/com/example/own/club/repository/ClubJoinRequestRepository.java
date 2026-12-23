@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,4 +43,9 @@ public interface ClubJoinRequestRepository extends JpaRepository<ClubJoinRequest
             order by r.expiresAt, r.id
             """)
     List<ClubJoinRequest> findOverdue(@Param("now") Instant now, Pageable pageable);
+
+    /** 클럽을 해체할 때 처리된 기록까지 지운다 */
+    @Modifying
+    @Query("delete from ClubJoinRequest r where r.clubId = :clubId")
+    void deleteAllOfClub(@Param("clubId") long clubId);
 }
