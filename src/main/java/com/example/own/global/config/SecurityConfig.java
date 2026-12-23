@@ -4,14 +4,22 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.global.security.OwnBearerTokenResolver;
 import com.example.own.global.security.SecurityErrorWriter;
 import com.example.own.global.security.TokenAuthenticationEntryPoint;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 /**
  * 어떤 API를 로그인 없이 쓸 수 있는지 정한다. 기준은 docs/contracts/api 각 페이지의 '권한' 열이다.
@@ -28,8 +36,11 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
-                                           TokenAuthenticationEntryPoint entryPoint) throws Exception {
+                                           TokenAuthenticationEntryPoint entryPoint,
+                                           @Value("${own.cors.allowed-origins:}") List<String> allowedOrigins) throws Exception {
         http
+                // 토큰을 검사하기 전에 브라우저의 사전 요청(OPTIONS)에 답한다. 사전 요청에는 토큰이 없다
+                .cors(cors -> cors.configurationSource(corsSource(allowedOrigins)))
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -72,6 +83,28 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, e) ->
                                 SecurityErrorWriter.write(response, ErrorCode.FORBIDDEN)));
         return http.build();
+    }
+
+    /**
+     * 웹 브라우저로 띄운 앱의 주소만 허용한다. 휴대폰 앱은 CORS와 상관없다.
+     * 목록에 없는 주소에는 허용 헤더만 주지 않고 요청은 그대로 처리한다. 여기서 403으로 막으면
+     * HTTPS 프록시 뒤의 Swagger UI처럼 같은 주소인데 달라 보이는 요청까지 막힌다.
+     * 빈(bean)으로 만들지 않는다. 만들면 내부 API(/internal/**) 체인에도 저절로 붙는다.
+     */
+    private static CorsConfigurationSource corsSource(List<String> allowedOrigins) {
+        Set<String> origins = allowedOrigins.stream()
+                .map(origin -> origin.strip().replaceAll("/+$", ""))
+                .filter(origin -> !origin.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.copyOf(origins));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        config.setMaxAge(Duration.ofHours(1));
+        return request -> {
+            String origin = request.getHeader(HttpHeaders.ORIGIN);
+            return origin != null && origins.contains(origin) ? config : null;
+        };
     }
 
 }
