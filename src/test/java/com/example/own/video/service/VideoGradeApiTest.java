@@ -73,6 +73,9 @@ class VideoGradeApiTest {
     @Autowired
     VideoAnalysisCleaner cleaner;
 
+    @Autowired
+    VideoAnalysisRecords records;
+
     @MockitoBean
     VideoJudge judge;
 
@@ -298,6 +301,16 @@ class VideoGradeApiTest {
                 .andExpect(jsonPath("$.failureReason").value("AI_ERROR"));
         analysis(me, fresh).andExpect(jsonPath("$.status").value("ANALYZING"));
         assertThat(notified().analysisId()).isEqualTo(old);
+    }
+
+    @Test
+    void 이미_끝난_분석은_늦은_결과로_바뀌지_않고_알림도_한_번이다() throws Exception {
+        long id = analyzed(VideoMotion.BADMINTON_SMASH);
+
+        records.fail(id, VideoFailureReason.AI_ERROR);
+
+        analysis(me, id).andExpect(jsonPath("$.status").value("DONE"));
+        verify(notifications, org.mockito.Mockito.times(1)).send(any());
     }
 
     // --- 준비 ---

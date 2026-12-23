@@ -20,11 +20,13 @@ import com.example.own.video.domain.VideoMotion;
 import com.example.own.video.domain.VideoScores;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 /** 어떻게 끝나든 사진을 바로 지우고 분석을 끝내는지 본다 (PRD v2 BR-100, BR-101). */
 class VideoAnalysisServiceTest {
@@ -94,13 +96,29 @@ class VideoAnalysisServiceTest {
         VideoJudge judge = mock(VideoJudge.class);
         VideoAnalysisService service = new VideoAnalysisService(records, judge, task -> {
             throw new TaskRejectedException("가득 참");
-        });
+        }, 1, 1);
 
         var started = service.start(1, Sport.TENNIS, VideoMotion.TENNIS_SERVE, true, FrameFiles.files(4));
 
         assertThat(started.analysisId()).isEqualTo(700);
         verify(records).fail(700, VideoFailureReason.AI_ERROR);
         verify(judge, never()).judge(any(), any());
+    }
+
+    @Test
+    void 자리가_없으면_사진을_옮기지_않고_실패로_끝내고_끝난_자리는_다시_쓴다() throws Exception {
+        VideoAnalysisService service = new VideoAnalysisService(records, remember(() -> JUDGEMENT), queued::add, 1, 0);
+        service.start(1, Sport.TENNIS, VideoMotion.TENNIS_SERVE, true, FrameFiles.files(4));
+        MultipartFile untouched = mock(MultipartFile.class);
+
+        service.start(1, Sport.TENNIS, VideoMotion.TENNIS_SERVE, true, Collections.nCopies(4, untouched));
+
+        verify(untouched, never()).getBytes();
+        verify(records).fail(700, VideoFailureReason.AI_ERROR);
+        assertThat(queued).hasSize(1);
+        queued.get(0).run();
+        service.start(1, Sport.TENNIS, VideoMotion.TENNIS_SERVE, true, FrameFiles.files(4));
+        assertThat(queued).hasSize(2);
     }
 
     @Test
@@ -112,7 +130,7 @@ class VideoAnalysisServiceTest {
     }
 
     private com.example.own.video.dto.VideoAnalysisStartedResponse start(VideoJudge judge) {
-        return new VideoAnalysisService(records, judge, queued::add)
+        return new VideoAnalysisService(records, judge, queued::add, 1, 1)
                 .start(1, Sport.TENNIS, VideoMotion.TENNIS_SERVE, true, FrameFiles.files(4));
     }
 

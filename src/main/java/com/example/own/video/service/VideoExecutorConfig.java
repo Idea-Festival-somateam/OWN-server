@@ -17,7 +17,7 @@ class VideoExecutorConfig {
 
     @Bean(name = NAME, destroyMethod = "shutdown")
     ThreadPoolTaskExecutor videoAnalysisExecutor(@Value("${own.video.threads:4}") int threads,
-                                                 @Value("${own.video.queue:12}") int queue) {
+                                                 @Value("${own.video.queue:4}") int queue) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setThreadNamePrefix("video-");
         executor.setCorePoolSize(threads);

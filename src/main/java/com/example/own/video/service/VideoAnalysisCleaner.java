@@ -57,7 +57,16 @@ class VideoAnalysisCleaner {
 
     int failUnfinished(Instant before) {
         var ids = records.unfinishedBefore(before);
-        ids.forEach(id -> records.fail(id, VideoFailureReason.AI_ERROR));
-        return ids.size();
+        int failed = 0;
+        for (long id : ids) {
+            try {
+                records.fail(id, VideoFailureReason.AI_ERROR);
+                failed++;
+            } catch (RuntimeException e) {
+                // 한 건이 나머지를 막지 않게 한다. 다음 주기에 다시 한다
+                log.error("영상 분석을 실패로 바꾸지 못했다 analysisId={}", id, e);
+            }
+        }
+        return failed;
     }
 }

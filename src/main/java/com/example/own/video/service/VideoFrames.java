@@ -6,6 +6,8 @@ import com.example.own.global.storage.ImageType;
 import com.example.own.global.storage.UploadedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -18,7 +20,7 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 영상에서 뽑은 사진. 메모리에만 두고 분석이 끝나면 {@link #wipe}로 지운다 (PRD v2 BR-101).
+ * 영상에서 뽑은 사진. 메모리에 두고 분석이 끝나면 {@link #wipe}로 지운다 (PRD v2 BR-101).
  * 기준은 영상으로 시험하면서 바뀔 수 있다. 앱은 GET /v1/ai/video-motions로 받는다 (BR-96).
  */
 public final class VideoFrames {
@@ -41,9 +43,7 @@ public final class VideoFrames {
      *                           FILE_TOO_LARGE: 1MB 초과, INVALID_REQUEST: 빈 파일이거나 긴 변이 1024px 초과
      */
     static VideoFrames from(List<MultipartFile> files) {
-        if (files == null || files.size() < MIN_COUNT || files.size() > MAX_COUNT) {
-            throw new BusinessException(ErrorCode.INVALID_FRAME_COUNT);
-        }
+        requireCount(files);
         List<UploadedImage> images = new ArrayList<>();
         VideoFrames frames = new VideoFrames(images);
         try {
@@ -62,6 +62,23 @@ public final class VideoFrames {
         } catch (RuntimeException e) {
             frames.wipe();
             throw e;
+        }
+    }
+
+    /** 사진을 메모리에 옮기지 않고 수만 본다. */
+    static void requireCount(List<MultipartFile> files) {
+        if (files == null || files.size() < MIN_COUNT || files.size() > MAX_COUNT) {
+            // 사진 대신 영상 파일 하나를 보낸 것이면 수가 아니라 형식이 틀렸다고 알려 준다
+            boolean notImage = files != null && files.stream().anyMatch(file -> !file.isEmpty() && !isImage(file));
+            throw new BusinessException(notImage ? ErrorCode.UNSUPPORTED_FILE_TYPE : ErrorCode.INVALID_FRAME_COUNT);
+        }
+    }
+
+    private static boolean isImage(MultipartFile file) {
+        try (InputStream input = file.getInputStream()) {
+            return ImageType.detect(input.readNBytes(16)).isPresent();
+        } catch (IOException e) {
+            throw new UncheckedIOException("업로드한 파일을 읽지 못했다", e);
         }
     }
 
@@ -85,7 +102,7 @@ public final class VideoFrames {
         return images;
     }
 
-    /** 사진 내용을 0으로 덮고 놓아준다. 여러 번 불러도 된다. */
+    /** 들고 있는 사진을 0으로 덮고 놓아준다. 업로드 원본은 요청이 끝날 때 Spring이 지운다. 여러 번 불러도 된다. */
     void wipe() {
         images.forEach(image -> Arrays.fill(image.content(), (byte) 0));
         images.clear();

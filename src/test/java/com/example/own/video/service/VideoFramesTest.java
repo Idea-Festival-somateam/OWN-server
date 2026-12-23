@@ -43,6 +43,7 @@ class VideoFramesTest {
         byte[] mp4 = new byte[2 * 1024 * 1024];
         System.arraycopy("\0\0\0\u0018ftypmp42".getBytes(StandardCharsets.ISO_8859_1), 0, mp4, 0, 12);
         rejected(with(mp4), ErrorCode.UNSUPPORTED_FILE_TYPE);
+        rejected(List.of(FrameFiles.file(mp4)), ErrorCode.UNSUPPORTED_FILE_TYPE);
         rejected(with(TestImages.gif(100)), ErrorCode.UNSUPPORTED_FILE_TYPE);
         // 앞부분만 jpg이고 크기 정보가 없다
         rejected(with(TestImages.jpeg(100)), ErrorCode.UNSUPPORTED_FILE_TYPE);

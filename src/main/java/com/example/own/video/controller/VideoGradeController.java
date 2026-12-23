@@ -1,5 +1,6 @@
 package com.example.own.video.controller;
 
+import com.example.own.global.persistence.DeadlockRetry;
 import com.example.own.global.security.CurrentUser;
 import com.example.own.user.domain.Sport;
 import com.example.own.video.domain.VideoMotion;
@@ -62,6 +63,10 @@ public class VideoGradeController {
     @DeleteMapping("/v1/me/video-grades/{motion}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentUser Long userId, @PathVariable VideoMotion motion) {
-        grades.delete(userId, motion);
+        // 분석 완료와 겹쳐 교착으로 되돌려지면 다시 한다
+        DeadlockRetry.run(() -> {
+            grades.delete(userId, motion);
+            return null;
+        });
     }
 }

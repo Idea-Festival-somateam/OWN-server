@@ -1,4 +1,6 @@
 -- 2026-12-23 AI 영상 등급 (이슈 #150, PRD v2 BR-95~101). 이미 쓰고 있는 DB에 한 번 실행한다. 빈 DB는 db/schema.sql만 실행하면 된다.
+-- 옛 서버로 되돌릴 때는 옛 서버가 읽지 못하는 알림을 먼저 지운다:
+--   delete from notifications where type = 'VIDEO_ANALYSIS_FINISHED';
 
 create table video_analyses (
     balance_score integer,

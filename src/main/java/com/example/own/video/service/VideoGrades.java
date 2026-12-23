@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -51,7 +52,7 @@ public class VideoGrades {
     }
 
     /** 그 동작의 결과를 예전 것까지 지운다. 분석 중인 것은 남긴다. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(long userId, VideoMotion motion) {
         analyses.deleteFinished(userId, motion);
     }
@@ -81,9 +82,11 @@ public class VideoGrades {
         if (motions.isEmpty() || userIds.isEmpty()) {
             return Map.of();
         }
-        return analyses.findLatest(userIds, motions).stream()
-                .collect(Collectors.groupingBy(VideoAnalysis::getUserId,
-                        Collectors.collectingAndThen(Collectors.toList(), VideoGrades::level)));
+        return analyses.findLatestScores(userIds, motions).stream()
+                .collect(Collectors.groupingBy(VideoAnalysisRepository.UserScores::userId,
+                        Collectors.collectingAndThen(
+                                Collectors.mapping(VideoAnalysisRepository.UserScores::scores, Collectors.toList()),
+                                scores -> ScoreAverage.of(scores).level())));
     }
 
     private Map<Sport, List<VideoAnalysis>> latestBySport(long userId) {

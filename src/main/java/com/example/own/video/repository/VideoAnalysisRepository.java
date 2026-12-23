@@ -2,6 +2,7 @@ package com.example.own.video.repository;
 
 import com.example.own.video.domain.VideoAnalysis;
 import com.example.own.video.domain.VideoMotion;
+import com.example.own.video.domain.VideoScores;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -24,16 +25,34 @@ public interface VideoAnalysisRepository extends JpaRepository<VideoAnalysis, Lo
     /** 동작마다 가장 나중에 보낸 분석의 결과 하나. 최근에 분석한 순 */
     @Query("""
             select a from VideoAnalysis a
-            where a.userId in :userIds and a.motion in :motions
-              and a.status = com.example.own.video.domain.VideoAnalysisStatus.DONE
-              and not exists (select 1 from VideoAnalysis later
-                              where later.userId = a.userId and later.motion = a.motion
-                                and later.status = com.example.own.video.domain.VideoAnalysisStatus.DONE
-                                and later.id > a.id)
+            where a.id in (select max(b.id) from VideoAnalysis b
+                           where b.userId in :userIds and b.motion in :motions
+                             and b.status = com.example.own.video.domain.VideoAnalysisStatus.DONE
+                           group by b.userId, b.motion)
             order by a.id desc
             """)
     List<VideoAnalysis> findLatest(@Param("userIds") Collection<Long> userIds,
                                    @Param("motions") Collection<VideoMotion> motions);
+
+    record UserScores(long userId, Integer ready, Integer motion, Integer balance, Integer finish) {
+
+        public VideoScores scores() {
+            return new VideoScores(ready, motion, balance, finish);
+        }
+    }
+
+    /** {@link #findLatest}에서 점수만. 많은 회원을 한꺼번에 볼 때 쓴다 */
+    @Query("""
+            select new com.example.own.video.repository.VideoAnalysisRepository$UserScores(
+                a.userId, a.ready, a.motionScore, a.balance, a.finish)
+            from VideoAnalysis a
+            where a.id in (select max(b.id) from VideoAnalysis b
+                           where b.userId in :userIds and b.motion in :motions
+                             and b.status = com.example.own.video.domain.VideoAnalysisStatus.DONE
+                           group by b.userId, b.motion)
+            """)
+    List<UserScores> findLatestScores(@Param("userIds") Collection<Long> userIds,
+                                      @Param("motions") Collection<VideoMotion> motions);
 
     /** 끝나지 않은 채 남은 분석 */
     @Query("""
