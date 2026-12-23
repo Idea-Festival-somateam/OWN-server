@@ -129,6 +129,22 @@ public class Club {
         return memberCount >= capacity;
     }
 
+    /** 멤버 한 명이 들어온다. 정원은 호출하는 쪽이 이 행을 잠근 뒤 {@link #isFull}로 먼저 확인한다 (BR-33). */
+    public void addMember() {
+        if (isFull()) {
+            throw new IllegalStateException("정원이 찬 클럽에는 멤버를 더할 수 없다: clubId=" + id);
+        }
+        memberCount++;
+    }
+
+    /** 멤버 한 명이 나간다. 클럽장은 나갈 수 없어서 1명 아래로 내려가지 않는다 (BR-45). */
+    public void removeMember() {
+        if (memberCount <= 1) {
+            throw new IllegalStateException("클럽장만 남은 클럽에서는 멤버를 뺄 수 없다: clubId=" + id);
+        }
+        memberCount--;
+    }
+
     public Long getId() {
         return id;
     }

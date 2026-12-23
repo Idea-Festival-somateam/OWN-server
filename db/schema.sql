@@ -21,6 +21,17 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table club_join_requests (
+        club_id bigint not null,
+        created_at datetime(6) not null,
+        expires_at datetime(6) not null,
+        id bigint not null auto_increment,
+        pending_user_id bigint,
+        user_id bigint not null,
+        status enum ('APPROVED','CANCELLED','EXPIRED','PENDING','REJECTED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table club_members (
         club_id bigint not null,
         id bigint not null auto_increment,
@@ -189,6 +200,12 @@
 
     alter table blocks 
        add constraint uk_blocks_blocker_blocked unique (blocker_id, blocked_id);
+
+    create index idx_club_join_requests_status_expires 
+       on club_join_requests (status, expires_at);
+
+    alter table club_join_requests 
+       add constraint uk_club_join_requests_club_pending_user unique (club_id, pending_user_id);
 
     alter table club_members 
        add constraint uk_club_members_club_user unique (club_id, user_id);

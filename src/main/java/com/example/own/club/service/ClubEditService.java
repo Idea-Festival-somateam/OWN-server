@@ -5,7 +5,6 @@ import com.example.own.club.domain.ClubNames;
 import com.example.own.club.domain.ClubPolicy;
 import com.example.own.club.dto.ClubDetailResponse;
 import com.example.own.club.dto.ClubUpdateRequest;
-import com.example.own.club.repository.ClubMemberRepository;
 import com.example.own.club.repository.ClubRepository;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -18,14 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClubEditService {
 
     private final ClubRepository clubs;
-    private final ClubMemberRepository members;
+    private final ClubStaffCheck staffCheck;
     private final ClubImageUrls clubImageUrls;
     private final ClubDetailAssembler assembler;
 
-    ClubEditService(ClubRepository clubs, ClubMemberRepository members, ClubImageUrls clubImageUrls,
+    ClubEditService(ClubRepository clubs, ClubStaffCheck staffCheck, ClubImageUrls clubImageUrls,
                     ClubDetailAssembler assembler) {
         this.clubs = clubs;
-        this.members = members;
+        this.staffCheck = staffCheck;
         this.clubImageUrls = clubImageUrls;
         this.assembler = assembler;
     }
@@ -36,12 +35,7 @@ public class ClubEditService {
         // 정원을 줄이는 순간에 가입이 들어와도 인원이 정원을 넘지 않게 클럽 행을 먼저 잠근다 (BR-33)
         Club club = clubs.findByIdForUpdate(clubId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
-        boolean allowed = members.findByClubIdAndUserId(clubId, userId)
-                .filter(member -> member.getRole().isStaffOrLeader())
-                .isPresent();
-        if (!allowed) {
-            throw new BusinessException(ErrorCode.NOT_CLUB_STAFF);
-        }
+        staffCheck.require(clubId, userId);
 
         // 하나라도 규칙에 어긋나면 아무것도 바꾸지 않는다
         String name = request.name() == null ? null : ClubPolicy.validateName(request.name());
