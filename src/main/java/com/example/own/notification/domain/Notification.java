@@ -23,7 +23,9 @@ import java.time.Instant;
                 // 알림 목록은 받는 사람의 알림을 최신순(id 역순)으로 읽는다
                 @Index(name = "idx_notifications_user_id_id", columnList = "user_id, id"),
                 // 안 읽은 알림 수와 모두 읽음
-                @Index(name = "idx_notifications_user_read", columnList = "user_id, is_read")})
+                @Index(name = "idx_notifications_user_read", columnList = "user_id, is_read"),
+                // 오늘 받은 추천 모임 알림 수 (PRD v2 BR-91)
+                @Index(name = "idx_notifications_user_type_created", columnList = "user_id, type, created_at")})
 public class Notification {
 
     public static final int TITLE_MAX = 50;

@@ -435,6 +435,9 @@
     create index idx_notifications_user_read 
        on notifications (user_id, is_read);
 
+    create index idx_notifications_user_type_created 
+       on notifications (user_id, type, created_at);
+
     create index idx_outbox_status_next 
        on outbox_event (status, next_attempt_at);
 
@@ -473,6 +476,9 @@
 
     alter table timeout_release_requests 
        add constraint uk_timeout_release_requests_strike_club unique (strike_id, club_id);
+
+    create index idx_user_regions_region_user 
+       on user_regions (region, user_id);
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);

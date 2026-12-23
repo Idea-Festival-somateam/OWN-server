@@ -2,6 +2,7 @@ package com.example.own.moderation.service;
 
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.global.persistence.DeadlockRetry;
 import com.example.own.moderation.domain.ModeratedMessage;
 import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.moderation.dto.ChatModerationRequest;
@@ -49,7 +50,9 @@ public class ChatModerationService {
                 .filter(message -> !results.containsKey(message.messageId()))
                 .toList();
         if (!fresh.isEmpty()) {
-            results.putAll(recorder.recordMessages(inspect(fresh)));
+            List<CheckedMessage> checked = inspect(fresh);
+            // 홍보도 회원 행을 여러 개 잠근다. 교착으로 되돌려지면 저장만 다시 하고 AI는 다시 부르지 않는다
+            results.putAll(DeadlockRetry.run(() -> recorder.recordMessages(checked)));
         }
         return new ChatModerationResponse(request.messages().stream()
                 .map(message -> ChatModerationResponse.Result.of(message.messageId(), results.get(message.messageId())))

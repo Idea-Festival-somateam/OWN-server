@@ -23,3 +23,10 @@ alter table notifications
 alter table notification_settings
     add column promoted_post bit default 1 not null,
     add column club_promotion bit default 1 not null;
+
+-- 오늘 받은 추천 모임 알림 수를 세고, 홍보할 사람을 지역으로 찾는다
+create index idx_notifications_user_type_created
+   on notifications (user_id, type, created_at);
+
+create index idx_user_regions_region_user
+   on user_regions (region, user_id);

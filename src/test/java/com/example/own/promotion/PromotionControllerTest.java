@@ -248,6 +248,29 @@ class PromotionControllerTest {
         assertThat(received("PROMOTED_POST")).isEmpty();
     }
 
+    @Test
+    void 검사하는_동안_모집이_끝나면_보내지_않는다() throws Exception {
+        long postId = personalPost();
+        matching();
+        when(moderator.inspect(anyList())).thenAnswer(call -> {
+            sql("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
+            return List.of(List.of());
+        });
+
+        rejected(send(author, postId, "MATCHING_USERS"), 409, "POST_NOT_OPEN");
+        assertThat(received("PROMOTED_POST")).isEmpty();
+    }
+
+    @Test
+    void 타임아웃_중에도_홍보할_수_있다() throws Exception {
+        long postId = personalPost();
+        matching();
+        sql("insert into moderation_strikes (user_id, strike_count, flagged_at, timeout_until) values (?, 2, ?, ?)",
+                author, Timestamp.from(Instant.now()), Timestamp.from(Instant.now().plus(Duration.ofHours(24))));
+
+        send(author, postId, "MATCHING_USERS").andExpect(status().isCreated());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"audiences\": [], \"message\": \"글\"}",

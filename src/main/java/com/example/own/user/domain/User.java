@@ -10,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
@@ -74,7 +75,9 @@ public class User {
 
     /** 활동 지역 (BR-17). 시·군·구 코드 5자리로 저장한다 */
     @ElementCollection
-    @CollectionTable(name = "user_regions", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "user_regions", joinColumns = @JoinColumn(name = "user_id"),
+            // 홍보할 사람을 지역으로 찾는다 (PRD v2 BR-88)
+            indexes = @Index(name = "idx_user_regions_region_user", columnList = "region, user_id"))
     @OrderColumn(name = "display_order")
     @Convert(converter = RegionConverter.class)
     @Column(name = "region", nullable = false, length = 5)
