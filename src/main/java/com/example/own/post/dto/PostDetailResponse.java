@@ -2,6 +2,7 @@ package com.example.own.post.dto;
 
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostState;
@@ -38,7 +39,9 @@ public record PostDetailResponse(
         String myParticipation,
         Joinable joinable,
         Long chatRoomId,
-        OffsetDateTime createdAt) {
+        OffsetDateTime createdAt,
+        PostClubResponse club,
+        JoinScope joinScope) {
 
     public record Author(long userId, String nickname, String profileImageUrl) {
     }
@@ -59,7 +62,7 @@ public record PostDetailResponse(
      * chatRoomId는 채팅 테이블을 Nest만 써서 Spring이 알 수 없으므로 항상 null이다 (Spring이 방 ID를 전달받는 방법은 계약에 없다).
      */
     public static PostDetailResponse of(Post post, User author, List<Participant> participants, String myParticipation,
-                                        Joinable joinable, Instant now) {
+                                        Joinable joinable, PostClubResponse club, Instant now) {
         List<String> imageUrls = post.getImageUrls();
         PostState state = post.effectiveState(now);
         return new PostDetailResponse(
@@ -86,6 +89,8 @@ public record PostDetailResponse(
                 myParticipation,
                 joinable,
                 null,
-                ClockConfig.toSeoul(post.getCreatedAt()));
+                ClockConfig.toSeoul(post.getCreatedAt()),
+                club,
+                post.getJoinScope());
     }
 }

@@ -30,6 +30,7 @@ public class PostRemoveService {
     private final ActivityRecorder activityRecorder;
     private final NotificationSender notificationSender;
     private final Clock clock;
+    private final PostManagers managers;
 
     PostRemoveService(
             PostRepository posts,
@@ -38,7 +39,9 @@ public class PostRemoveService {
             EventPublisher events,
             ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
-            Clock clock) {
+            Clock clock,
+            PostManagers managers) {
+        this.managers = managers;
         this.posts = posts;
         this.participations = participations;
         this.assembler = assembler;
@@ -56,7 +59,7 @@ public class PostRemoveService {
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 
-        requireAuthor(post, userId);
+        managers.require(post, userId);
 
         if (post.hasStarted(clock.instant())) {
             throw new BusinessException(ErrorCode.POST_ALREADY_STARTED);
@@ -84,7 +87,7 @@ public class PostRemoveService {
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 
-        requireAuthor(post, userId);
+        managers.require(post, userId);
 
         Instant now = clock.instant();
 
@@ -107,8 +110,9 @@ public class PostRemoveService {
 
         post.cancel(now);
 
+        // 활동 내역은 누가 취소했든 작성자의 것이다
         activityRecorder.record(
-                userId,
+                post.getAuthorId(),
                 ActivityType.POST_CANCELLED,
                 postId,
                 now);
@@ -116,14 +120,7 @@ public class PostRemoveService {
         events.publish(new EventPayload.PostCancelled(postId));
 
         // 모집 취소 알림 → 확정 참가자
-        for (Participation participation : confirmedParticipants) {
-
-            long participantId = participation.getUserId();
-
-            // 작성자는 알림 대상에서 제외한다.
-            if (participantId == post.getAuthorId()) {
-                continue;
-            }
+        for (long participantId : PostRecipients.of(post, confirmedParticipants, userId)) {
 
             notificationSender.send(
                     NotificationMessage.postCancelled(
@@ -134,11 +131,5 @@ public class PostRemoveService {
         }
 
         return assembler.assemble(post, userId, now);
-    }
-
-    private static void requireAuthor(Post post, long userId) {
-        if (!post.getAuthorId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
     }
 }

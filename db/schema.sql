@@ -32,6 +32,14 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table club_kicked_members (
+        club_id bigint not null,
+        id bigint not null auto_increment,
+        kicked_at datetime(6) not null,
+        user_id bigint not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table club_members (
         club_id bigint not null,
         id bigint not null auto_increment,
@@ -129,6 +137,7 @@
         start_hour integer not null,
         region varchar(5) not null,
         author_id bigint not null,
+        club_id bigint,
         created_at datetime(6) not null,
         deadline_at datetime(6) not null,
         end_at datetime(6) not null,
@@ -139,6 +148,7 @@
         place varchar(100) not null,
         description varchar(1000) not null,
         closed_reason enum ('CAPACITY','DEADLINE'),
+        join_scope enum ('ANYONE','MEMBERS_ONLY'),
         level_max enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         level_min enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         required_gender enum ('FEMALE','MALE'),
@@ -204,8 +214,20 @@
     create index idx_club_join_requests_status_expires 
        on club_join_requests (status, expires_at);
 
+    create index idx_club_join_requests_pending_user 
+       on club_join_requests (pending_user_id);
+
     alter table club_join_requests 
        add constraint uk_club_join_requests_club_pending_user unique (club_id, pending_user_id);
+
+    create index idx_club_kicked_members_user 
+       on club_kicked_members (user_id);
+
+    alter table club_kicked_members 
+       add constraint uk_club_kicked_members_club_user unique (club_id, user_id);
+
+    create index idx_club_members_user 
+       on club_members (user_id);
 
     alter table club_members 
        add constraint uk_club_members_club_user unique (club_id, user_id);
@@ -251,6 +273,9 @@
 
     create index idx_posts_author_start 
        on posts (author_id, start_at);
+
+    create index idx_posts_club_status 
+       on posts (club_id, status);
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);

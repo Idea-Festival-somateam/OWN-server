@@ -2,6 +2,7 @@ package com.example.own.post.dto;
 
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostState;
@@ -30,10 +31,13 @@ public record PostSummaryResponse(
         ClosedReason closedReason,
         PostConditions conditions,
         String thumbnailUrl,
-        PostDetailResponse.Author author) {
+        PostDetailResponse.Author author,
+        PostClubResponse club,
+        JoinScope joinScope) {
 
     /** @param thumbnailUrl 첫 번째 사진. 없으면 null */
-    public static PostSummaryResponse of(Post post, User author, String thumbnailUrl, Instant now) {
+    public static PostSummaryResponse of(Post post, User author, String thumbnailUrl, PostClubResponse club,
+                                         Instant now) {
         PostState state = post.effectiveState(now);
         return new PostSummaryResponse(
                 post.getId(),
@@ -52,6 +56,8 @@ public record PostSummaryResponse(
                 state.closedReason(),
                 post.getConditions(),
                 thumbnailUrl,
-                new PostDetailResponse.Author(author.getId(), author.getNickname(), author.getProfileImageUrl()));
+                new PostDetailResponse.Author(author.getId(), author.getNickname(), author.getProfileImageUrl()),
+                club,
+                post.getJoinScope());
     }
 }

@@ -26,7 +26,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.own.club.service.ClubPostAccess;
 
 /**
  * 참가 신청 (FR-JOIN-01, BR-09).
@@ -48,6 +50,7 @@ public class ParticipationJoinService {
     private final ActivityRecorder activityRecorder;
     private final NotificationSender notificationSender;
     private final Clock clock;
+    private final ClubPostAccess clubAccess;
 
     ParticipationJoinService(
             PostRepository posts,
@@ -58,7 +61,9 @@ public class ParticipationJoinService {
             EventPublisher events,
             ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
-            Clock clock) {
+            Clock clock,
+            ClubPostAccess clubAccess) {
+        this.clubAccess = clubAccess;
         this.posts = posts;
         this.users = users;
         this.participations = participations;
@@ -73,8 +78,13 @@ public class ParticipationJoinService {
     /**
      * @param userId 인증 토큰에서 꺼낸 신청자 ID
      */
-    @Transactional
+    // 클럽 모집글은 글보다 클럽을 먼저 잠가야 해서 잠그기 전에 조회가 하나 있다.
+    // READ COMMITTED여야 잠근 뒤의 조회가 그때의 값을 본다.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ParticipationResponse.Result join(long postId, long userId) {
+        // 클럽 모집글은 강퇴·해체와 겹치지 않게 클럽 행을 먼저 잠근다.
+        posts.findClubId(postId).ifPresent(clubAccess::lock);
+
         // 정원 확인과 확정이 다른 신청·취소·정원 변경과 겹치지 않게 모집글 행을 먼저 잠근다.
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
@@ -97,13 +107,15 @@ public class ParticipationJoinService {
                     response(existing.get(), post, now), false);
         }
 
+        ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         JoinApplicant applicant = new JoinApplicant(
                 userId,
                 user.getGender(),
                 user.getBirthDate(),
                 sportLevels.levelOf(userId, post.getSport(), post.getSportOther())
                         .orElse(null),
-                blockQuery.isBlockedBetween(userId, post.getAuthorId()));
+                blockQuery.isBlockedBetween(userId, post.getAuthorId()),
+                standing.memberClubIds(), standing.kickedClubIds());
 
         Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant, now);
 

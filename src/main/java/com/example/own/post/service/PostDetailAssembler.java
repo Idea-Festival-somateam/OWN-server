@@ -10,7 +10,10 @@ import com.example.own.participation.service.SportLevels;
 import com.example.own.post.domain.JoinApplicant;
 import com.example.own.post.domain.JoinBlock;
 import com.example.own.post.domain.JoinCheck;
+import com.example.own.club.repository.ClubRepository;
+import com.example.own.club.service.ClubPostAccess;
 import com.example.own.post.domain.Post;
+import com.example.own.post.dto.PostClubResponse;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
@@ -33,9 +36,13 @@ public class PostDetailAssembler {
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
     private final BlockQuery blockQuery;
+    private final ClubRepository clubs;
+    private final ClubPostAccess clubAccess;
 
     PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels,
-                        BlockQuery blockQuery) {
+                        BlockQuery blockQuery, ClubRepository clubs, ClubPostAccess clubAccess) {
+        this.clubs = clubs;
+        this.clubAccess = clubAccess;
         this.users = users;
         this.participations = participations;
         this.sportLevels = sportLevels;
@@ -58,12 +65,18 @@ public class PostDetailAssembler {
         } else {
             boolean isConfirmed = confirmed.stream().anyMatch(p -> p.getUserId().equals(viewer.getId()));
             myParticipation = myParticipation(post, viewer, isConfirmed);
+            ClubPostAccess.Standing standing = clubAccess.standingOf(viewer.getId());
             JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
                     sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null),
-                    blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()));
+                    blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()),
+                    standing.memberClubIds(), standing.kickedClubIds());
             joinable = joinable(post, applicant, isConfirmed, now);
         }
-        return PostDetailResponse.of(post, author, participants, myParticipation, joinable, now);
+        PostClubResponse club = post.getClubId() == null ? null
+                : clubs.findById(post.getClubId())
+                        .map(found -> new PostClubResponse(found.getId(), found.getName()))
+                        .orElse(null);
+        return PostDetailResponse.of(post, author, participants, myParticipation, joinable, club, now);
     }
 
     /** 작성자가 맨 앞이고 확정 참가자가 신청한 순서대로 온다. 작성자와 확정 참가자의 최소 정보만 담는다 (FR-JOIN-06). */

@@ -14,6 +14,7 @@ public enum EventType {
     CLUB_CREATED("club.created"),
     CLUB_JOINED("club.joined"),
     CLUB_LEFT("club.left"),
+    CLUB_DISBANDED("club.disbanded"),
     USER_BLOCKED("user.blocked"),
     USER_UNBLOCKED("user.unblocked"),
     /** MVP 이후 */

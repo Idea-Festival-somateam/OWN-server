@@ -43,7 +43,7 @@ public sealed interface EventPayload {
         }
     }
 
-    /** reason은 USER_CANCELLED 또는 WITHDRAWN */
+    /** reason은 USER_CANCELLED, WITHDRAWN, KICKED */
     record ParticipationCancelled(long postId, long userId, CancelReason reason) implements EventPayload {
         @Override
         public EventType type() {
@@ -73,6 +73,13 @@ public sealed interface EventPayload {
         }
     }
 
+    record ClubDisbanded(long clubId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.CLUB_DISBANDED;
+        }
+    }
+
     record UserBlocked(long blockerId, long blockedId) implements EventPayload {
         @Override
         public EventType type() {
@@ -97,7 +104,9 @@ public sealed interface EventPayload {
 
     enum CancelReason {
         USER_CANCELLED,
-        WITHDRAWN
+        WITHDRAWN,
+        /** 클럽에서 강퇴돼 확정 참가가 자동 취소됐다 (PRD v2 BR-46) */
+        KICKED
     }
 
     enum LeaveReason {
