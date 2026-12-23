@@ -6,10 +6,12 @@ import com.example.own.notification.domain.NotificationSetting;
 public record NotificationSettingsResponse(boolean participationConfirmed, boolean scheduleChanged,
                                            boolean postCancelled, boolean participationCancelled,
                                            boolean postClosed, boolean messageRequest, boolean chatBanner,
-                                           boolean alliance) {
+                                           boolean alliance, boolean clubJoinRequest, boolean clubJoinResult,
+                                           boolean clubKicked, boolean clubRoleChanged) {
 
     public static NotificationSettingsResponse from(NotificationSetting s) {
         return new NotificationSettingsResponse(true, true, s.isPostCancelled(), s.isParticipationCancelled(),
-                s.isPostClosed(), s.isMessageRequest(), s.isChatBanner(), s.isAlliance());
+                s.isPostClosed(), s.isMessageRequest(), s.isChatBanner(), s.isAlliance(),
+                s.isClubJoinRequest(), s.isClubJoinResult(), true, true);
     }
 }

@@ -9,9 +9,11 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 
+import com.example.own.club.domain.ClubRole;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.repository.NotificationRepository;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.support.NotificationSettingRows;
 import com.example.own.support.UserRows;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Clock;
@@ -315,6 +317,9 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.participationCancelled(receiverId, 42, "배드민턴", "스매시"));
         sender.send(NotificationMessage.postClosed(receiverId, 42, "배드민턴", ClosedReason.CAPACITY));
         sender.send(NotificationMessage.messageRequestAccepted(receiverId, 501, "스매시"));
+        sender.send(NotificationMessage.clubJoinRequested(receiverId, 7, "북구셔틀콕", "스매시"));
+        sender.send(NotificationMessage.clubJoinApproved(receiverId, 7, "북구셔틀콕"));
+        sender.send(NotificationMessage.clubJoinRejected(receiverId, 7, "북구셔틀콕"));
 
         assertThat(notifications()).isEmpty();
     }
@@ -325,9 +330,11 @@ class NotificationSenderTest {
 
         sender.send(message());
         sender.send(NotificationMessage.scheduleChanged(receiverId, 42, "배드민턴", Instant.now()));
+        sender.send(NotificationMessage.clubKicked(receiverId, 7, "북구셔틀콕", 0));
+        sender.send(NotificationMessage.clubRoleChanged(receiverId, 7, "북구셔틀콕", ClubRole.STAFF));
 
-        assertThat(notifications()).extracting(row -> row.get("type"))
-                .containsExactlyInAnyOrder("PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED");
+        assertThat(notifications()).extracting(row -> row.get("type")).containsExactlyInAnyOrder(
+                "PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED", "CLUB_KICKED", "CLUB_ROLE_CHANGED");
     }
 
     @Test
@@ -340,7 +347,7 @@ class NotificationSenderTest {
 
     @Test
     void 켜_둔_종류는_만든다() {
-        settings(true, false);
+        NotificationSettingRows.insert(jdbc, receiverId, false, "post_cancelled");
 
         sender.send(NotificationMessage.postCancelled(receiverId, 42, "배드민턴", null));
 
@@ -348,14 +355,7 @@ class NotificationSenderTest {
     }
 
     private void turnOffAllOptional() {
-        settings(false, false);
-    }
-
-    /** postCancelled 하나와 나머지 끌 수 있는 종류(participationCancelled, postClosed, messageRequest)를 정한다 */
-    private void settings(boolean postCancelled, boolean others) {
-        jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner, alliance) values (?, ?, ?, ?, ?, true, true)",
-                receiverId, postCancelled, others, others, others);
+        NotificationSettingRows.insert(jdbc, receiverId, false);
     }
 
     private NotificationMessage message() {

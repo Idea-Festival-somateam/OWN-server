@@ -23,12 +23,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.example.own.participation.service.ClubKickParticipationCanceller;
 import com.example.own.moderation.repository.TimeoutReleaseRequestRepository;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.post.repository.PostRepository;
 
 /**
  * 강퇴와 풀기, 운영진 지정·해제, 클럽장 넘기기, 해체 (PRD v2 BR-40, BR-43~47).
  * 모두 클럽 행을 가장 먼저 잠근다. 그래서 인원이 어긋나거나 클럽장이 둘이 되지 않고, 권한은 잠근 뒤의 지금 역할로 본다.
- * 알림(CLUB_KICKED, CLUB_ROLE_CHANGED)은 #135에서 더한다.
  */
 @Service
 public class ClubManageService {
@@ -46,13 +47,15 @@ public class ClubManageService {
     private final AttendanceRecords attendanceRecords;
     private final ClubAllianceSync allianceSync;
     private final TimeoutReleaseRequestRepository releaseRequests;
+    private final NotificationSender notifications;
 
     ClubManageService(ClubRepository clubs, ClubMemberRepository members, ClubKickedMemberRepository kickedMembers,
                       ClubJoinRequestRepository joinRequests, ClubStaffCheck staffCheck,
                       ClubDetailAssembler assembler, EventPublisher events, Clock clock,
                       PostRepository posts, ClubKickParticipationCanceller participationCanceller,
                       AttendanceRecords attendanceRecords, ClubAllianceSync allianceSync,
-                      TimeoutReleaseRequestRepository releaseRequests) {
+                      TimeoutReleaseRequestRepository releaseRequests, NotificationSender notifications) {
+        this.notifications = notifications;
         this.releaseRequests = releaseRequests;
         this.allianceSync = allianceSync;
         this.attendanceRecords = attendanceRecords;
@@ -82,9 +85,10 @@ public class ClubManageService {
         releaseRequests.expireOfMember(clubId, targetId);
         Instant now = clock.instant();
         kickedMembers.save(new ClubKickedMember(clubId, targetId, now));
-        participationCanceller.cancel(clubId, targetId, now);
+        int cancelledPosts = participationCanceller.cancel(clubId, targetId, now);
         events.publish(new EventPayload.ClubLeft(clubId, targetId, LeaveReason.KICKED));
         allianceSync.roleChanged(clubId, targetId, target.getRole(), null);
+        notifications.send(NotificationMessage.clubKicked(targetId, clubId, club.getName(), cancelledPosts));
     }
 
     /** 풀어 줘도 바로 멤버가 되지는 않는다. 목록에 없는 사람이어도 성공이다. */
@@ -98,12 +102,15 @@ public class ClubManageService {
     /** @param role STAFF(지정) 또는 MEMBER(해제). 이미 그 역할이면 그대로 성공이다. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ClubRoleResponse changeStaff(long clubId, long actorId, long targetId, ClubRole role) {
-        lock(clubId);
+        Club club = lock(clubId);
         requireLeader(clubId, actorId);
         ClubMember target = findTarget(clubId, targetId);
         ClubRole before = target.getRole();
         target.changeRole(role);
         allianceSync.roleChanged(clubId, targetId, before, role);
+        if (before != role) {
+            notifications.send(NotificationMessage.clubRoleChanged(targetId, clubId, club.getName(), role));
+        }
         return new ClubRoleResponse(targetId, role);
     }
 
@@ -118,6 +125,7 @@ public class ClubManageService {
         target.changeRole(ClubRole.LEADER);
         allianceSync.roleChanged(clubId, actorId, ClubRole.LEADER, ClubRole.MEMBER);
         allianceSync.roleChanged(clubId, targetId, before, ClubRole.LEADER);
+        notifications.send(NotificationMessage.clubRoleChanged(targetId, clubId, club.getName(), ClubRole.LEADER));
         return assembler.assemble(club, actorId);
     }
 

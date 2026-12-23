@@ -16,6 +16,8 @@ import com.example.own.club.domain.ClubRole;
 import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.support.ClubRows;
 import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
@@ -62,6 +64,9 @@ class ClubPostControllerTest {
 
     @MockitoBean
     EventPublisher events;
+
+    @MockitoBean
+    NotificationSender notifications;
 
     MockMvc mvc;
     long leader;
@@ -282,6 +287,13 @@ class ClubPostControllerTest {
                 .isEqualTo(1);
         org.mockito.Mockito.verify(events).publish(
                 new EventPayload.ParticipationCancelled(postId, member, EventPayload.CancelReason.KICKED));
+        // 강퇴 알림에 같이 취소된 모임 수도 적는다 (PRD v2 BR-108)
+        org.mockito.Mockito.verify(notifications).send(
+                NotificationMessage.clubKicked(member, clubId, clubName(), 1));
+    }
+
+    private String clubName() {
+        return jdbc.queryForObject("select name from clubs where id = ?", String.class, clubId);
     }
 
     @Test

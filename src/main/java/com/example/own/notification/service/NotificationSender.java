@@ -100,8 +100,8 @@ public class NotificationSender {
             executor.execute(() -> createQuietly(message));
         } catch (RejectedExecutionException e) {
             // 대기열이 가득 찼거나 서버가 꺼지는 중이다. 알림보다 본 작업이 먼저라 버리고 로그만 남긴다 (BR-26)
-            log.error("알림 대기열에 넣지 못했다 type={} userId={} postId={} requestId={}",
-                    message.type(), message.userId(), message.postId(), message.requestId(), e);
+            log.error("알림 대기열에 넣지 못했다 type={} userId={} postId={} requestId={} clubId={}",
+                    message.type(), message.userId(), message.postId(), message.requestId(), message.clubId(), e);
         }
     }
 
@@ -110,8 +110,8 @@ public class NotificationSender {
             create(message);
         } catch (RuntimeException e) {
             // 문구에는 사용자가 쓴 글 제목이 들어 있으니 종류와 대상만 남긴다
-            log.error("알림을 만들지 못했다 type={} userId={} postId={} requestId={}",
-                    message.type(), message.userId(), message.postId(), message.requestId(), e);
+            log.error("알림을 만들지 못했다 type={} userId={} postId={} requestId={} clubId={}",
+                    message.type(), message.userId(), message.postId(), message.requestId(), message.clubId(), e);
         }
     }
 }

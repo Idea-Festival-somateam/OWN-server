@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.internal.security.InternalTokenFilter;
+import com.example.own.support.NotificationSettingRows;
 import com.example.own.support.UserRows;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
@@ -92,8 +93,7 @@ class InternalNotificationControllerTest {
 
     @Test
     void 받는_사람이_메시지_요청_알림을_껐으면_만들지_않고_notificationId는_null() throws Exception {
-        jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner, alliance) values (?, true, true, true, false, true, true)", receiverId);
+        NotificationSettingRows.insert(jdbc, receiverId, true, "message_request");
 
         create(receiverId, "MESSAGE_REQUEST_RECEIVED", 501, actorId)
                 .andExpect(status().isCreated())
@@ -103,8 +103,7 @@ class InternalNotificationControllerTest {
 
     @Test
     void 알림을_껐으면_수락됨도_만들지_않는다() throws Exception {
-        jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner, alliance) values (?, true, true, true, false, true, true)", receiverId);
+        NotificationSettingRows.insert(jdbc, receiverId, true, "message_request");
 
         create(receiverId, "MESSAGE_REQUEST_ACCEPTED", 502, actorId)
                 .andExpect(status().isCreated())
