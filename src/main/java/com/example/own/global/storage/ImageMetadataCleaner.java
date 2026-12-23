@@ -11,20 +11,27 @@ import java.util.Set;
  *
  * <ul>
  *   <li>jpg: EXIF의 GPS 항목을 0으로 덮는다. GPS를 고칠 수 없게 깨진 EXIF는 통째로 뺀다.
- *       XMP(위치가 들어갈 수 있음), 여러 장 묶음(MPF) 정보, 끝(EOI) 뒤에 붙은 데이터도 뺀다.</li>
+ *       앱 정보 구간(APP0~15)은 그림을 그리는 데 필요한 것(JFIF, EXIF, 색 프로필, Adobe 색 변환)만 남긴다.
+ *       그래서 XMP, IPTC(편집 앱이 장소 이름을 적는 곳), 카메라 전용 정보는 빠진다. 끝(EOI) 뒤에 붙은 데이터도 뺀다.
+ *       구간 사이에 낀 값은 libjpeg·브라우저처럼 건너뛰고, 위치가 섞여 있을 수 있어서 저장하지 않는다.</li>
  *   <li>png: eXIf, tEXt, zTXt, iTXt 조각과 IEND 뒤 데이터를 뺀다.</li>
  * </ul>
  */
 final class ImageMetadataCleaner {
 
-    private static final byte[] EXIF_ID = "Exif\0\0".getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[] XMP_ID = "http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[] XMP_EXTENSION_ID = "http://ns.adobe.com/xmp/extension/\0".getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[] MPF_ID = "MPF\0".getBytes(StandardCharsets.ISO_8859_1);
+    /** 뒤에 한 바이트가 더 있고 보통 0이다. 0이 아닌 카메라도 있어서 앞 5바이트만 본다. */
+    private static final byte[] EXIF_ID = "Exif\0".getBytes(StandardCharsets.ISO_8859_1);
+    private static final int EXIF_ID_LENGTH = 6;
+    private static final byte[] ICC_ID = "ICC_PROFILE\0".getBytes(StandardCharsets.ISO_8859_1);
 
+    private static final int APP0 = 0xE0;
     private static final int APP1 = 0xE1;
     private static final int APP2 = 0xE2;
+    private static final int APP14 = 0xEE;
+    private static final int APP15 = 0xEF;
+    private static final int COM = 0xFE;
     private static final int SOS = 0xDA;
+    private static final int DRI = 0xDD;
     private static final int EOI = 0xD9;
     private static final int GPS_IFD_TAG = 0x8825;
 
@@ -53,24 +60,22 @@ final class ImageMetadataCleaner {
     private static byte[] cleanJpeg(byte[] in) throws MalformedImageException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(in.length);
         out.write(in, 0, 2); // SOI (FF D8). 시그니처는 ImageType에서 확인했다.
-        int pos = 2;
+        boolean hasPicture = false;
+        int pos = nextMarker(in, 2);
         while (pos < in.length) {
-            if ((in[pos] & 0xFF) != 0xFF || pos + 1 >= in.length) {
-                throw new MalformedImageException("jpg 마커가 있어야 할 자리에 다른 값이 있다");
-            }
             int marker = in[pos + 1] & 0xFF;
-            if (marker == 0xFF) { // 채움 바이트
-                pos++;
-                continue;
-            }
             if (marker == EOI) {
                 out.write(in, pos, 2); // 끝. 뒤에 붙은 데이터(다른 사진 등)는 버린다.
-                return out.toByteArray();
+                break;
             }
             if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { // 길이 없는 마커
                 out.write(in, pos, 2);
-                pos += 2;
+                pos = nextMarker(in, pos + 2);
                 continue;
+            }
+            if (!hasLength(marker)) {
+                // 낀 값 속의 FF xx이거나 두 번째 SOI. libjpeg·브라우저도 여기서 그리기를 포기한다.
+                throw new MalformedImageException("jpg에 올 수 없는 마커다");
             }
             if (pos + 4 > in.length) {
                 throw new MalformedImageException("jpg 구간 길이가 없다");
@@ -81,26 +86,52 @@ final class ImageMetadataCleaner {
             }
             if (marker == APP1 && startsWith(in, pos + 4, segmentEnd, EXIF_ID)) {
                 byte[] segment = Arrays.copyOfRange(in, pos, segmentEnd);
-                if (wipeGps(segment, 4 + EXIF_ID.length)) {
+                if (wipeGps(segment, 4 + EXIF_ID_LENGTH)) {
                     out.write(segment, 0, segment.length);
                 }
                 // 고치지 못한 EXIF는 위치가 남을 수 있어서 통째로 뺀다.
-            } else if ((marker == APP1 && (startsWith(in, pos + 4, segmentEnd, XMP_ID)
-                    || startsWith(in, pos + 4, segmentEnd, XMP_EXTENSION_ID)))
-                    || (marker == APP2 && startsWith(in, pos + 4, segmentEnd, MPF_ID))) {
-                // 뺀다
-            } else {
+            } else if (marker < APP0 || marker > APP15 || marker == APP0 || marker == APP14
+                    || (marker == APP2 && startsWith(in, pos + 4, segmentEnd, ICC_ID))) {
                 out.write(in, pos, segmentEnd - pos);
             }
-            pos = segmentEnd;
+            // 나머지 앱 정보 구간은 위치가 들어 있을 수 있어서 뺀다.
             if (marker == SOS) {
-                int scanEnd = endOfScanData(in, pos);
-                out.write(in, pos, scanEnd - pos);
-                pos = scanEnd;
+                hasPicture = true;
+                int scanEnd = endOfScanData(in, segmentEnd);
+                out.write(in, segmentEnd, scanEnd - segmentEnd);
+                segmentEnd = scanEnd;
+            }
+            pos = nextMarker(in, segmentEnd);
+        }
+        // 마커가 아닌 값을 건너뛰므로, jpg 시그니처만 있고 그림이 없는 파일은 여기서 거른다. EOI 없이 끝난 사진은 받는다.
+        if (!hasPicture) {
+            throw new MalformedImageException("jpg에 그림 데이터가 없다");
+        }
+        return out.toByteArray();
+    }
+
+    /** 뒤에 길이가 오는 마커인지. C0~CF(표와 그림 머리, C8은 예약), SOS·DQT·DNL·DRI(DA~DD), APP0~15, COM */
+    private static boolean hasLength(int marker) {
+        return (marker >= 0xC0 && marker <= 0xCF && marker != 0xC8)
+                || (marker >= SOS && marker <= DRI)
+                || (marker >= APP0 && marker <= APP15)
+                || marker == COM;
+    }
+
+    /**
+     * from부터 처음 나오는 마커(FF xx)의 위치. 그 앞의 채움 바이트(FF)나 구간 사이에 낀 값은 건너뛴다.
+     * 일부 카메라와 편집 앱이 구간 뒤에 00을 더 붙이거나 구간 길이를 조금 짧게 적는다.
+     *
+     * @return 마커가 더 없으면 in.length
+     */
+    private static int nextMarker(byte[] in, int from) {
+        for (int i = from; i + 1 < in.length; i++) {
+            int next = in[i + 1] & 0xFF;
+            if ((in[i] & 0xFF) == 0xFF && next != 0x00 && next != 0xFF) {
+                return i;
             }
         }
-        // EOI 없이 끝난 사진. 그대로 둔다.
-        return out.toByteArray();
+        return in.length;
     }
 
     /** 압축된 픽셀 데이터가 끝나고 다음 마커가 시작하는 위치. 데이터 안의 FF는 뒤에 00이나 RST(D0~D7)가 온다. */

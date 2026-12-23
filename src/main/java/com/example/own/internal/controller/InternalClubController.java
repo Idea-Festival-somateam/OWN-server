@@ -1,6 +1,7 @@
 package com.example.own.internal.controller;
 
 import com.example.own.internal.dto.ClubChatMembershipResponse;
+import com.example.own.internal.dto.InternalClubSummaryResponse;
 import com.example.own.internal.service.InternalClubService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,5 +25,11 @@ public class InternalClubController {
     @GetMapping("/internal/v1/clubs/{clubId}/chat-membership")
     public ClubChatMembershipResponse chatMembership(@PathVariable long clubId, @RequestParam long userId) {
         return internalClubService.chatMembership(clubId, userId);
+    }
+
+    /** 채팅방 목록의 클럽 정보 */
+    @GetMapping("/internal/v1/clubs/{clubId}/summary")
+    public InternalClubSummaryResponse summary(@PathVariable long clubId) {
+        return internalClubService.summary(clubId);
     }
 }
