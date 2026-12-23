@@ -20,6 +20,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,9 @@ import org.slf4j.LoggerFactory;
 public class Post {
 
     private static final Logger log = LoggerFactory.getLogger(Post.class);
+
+    /** 마감이 이만큼 남았을 때 인원이 모자라는지 본다 (PRD v2 BR-86) */
+    public static final Duration SHORTAGE_CHECK_BEFORE = Duration.ofHours(24);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -150,6 +154,15 @@ public class Post {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** 인원이 모자라는지 볼 시간. 마감 24시간 전이고, 이미 봤으면 null (PRD v2 BR-86) */
+    @Column(name = "shortage_check_at")
+    private Instant shortageCheckAt;
+
+    /** 인원 부족 알림을 더 보내지 않는다. 이미 보냈거나, 마감까지 24시간이 남지 않은 채로 쓴 글이다 */
+    @Column(name = "shortage_done", nullable = false)
+    @ColumnDefault("0")
+    private boolean shortageDone;
+
     protected Post() {
     }
 
@@ -187,6 +200,9 @@ public class Post {
         post.description = description;
         post.imageUrls = new ArrayList<>(imageUrls);
         post.createdAt = now;
+        Instant checkAt = post.deadlineAt.minus(SHORTAGE_CHECK_BEFORE);
+        post.shortageDone = checkAt.isBefore(now);
+        post.shortageCheckAt = post.shortageDone ? null : checkAt;
         return post;
     }
 
@@ -315,6 +331,7 @@ public class Post {
     public boolean changeSchedule(Instant startAt, Instant endAt, Instant deadlineAt, Region region, String place,
                                   Boolean reopen, Instant now) {
         boolean decide = needsReopenDecision(effectiveDeadline(startAt, deadlineAt), now);
+        planShortageCheck(effectiveDeadline(startAt, deadlineAt));
         this.startAt = startAt;
         this.startHour = hourOf(startAt);
         this.endAt = endAt;
@@ -332,6 +349,49 @@ public class Post {
             return true;
         }
         return false;
+    }
+
+    /** 마감이 바뀌면 인원 부족을 볼 시간도 바뀐다. 이미 알린 글은 다시 보지 않는다. */
+    private void planShortageCheck(Instant newDeadlineAt) {
+        if (!shortageDone && !newDeadlineAt.equals(deadlineAt)) {
+            shortageCheckAt = newDeadlineAt.minus(SHORTAGE_CHECK_BEFORE);
+        }
+    }
+
+    /**
+     * 마감 24시간 전이 됐으면 인원이 모자라는지 한 번 본다 (PRD v2 BR-86).
+     *
+     * @return 확정 인원이 정원의 절반보다 적어서 알려야 하면 true. 글 하나에 한 번만 true다
+     */
+    public boolean checkShortage(Instant now) {
+        if (shortageDone || shortageCheckAt == null || now.isBefore(shortageCheckAt)) {
+            return false;
+        }
+        shortageCheckAt = null;
+        shortageDone = status == PostStatus.OPEN && now.isBefore(deadlineAt) && confirmedCount * 2 < capacity;
+        return shortageDone;
+    }
+
+    /**
+     * 마감만 미룰 수 있는 글인가 (PRD v2 BR-87). 마감 시간을 따로 정했고, 아직 시작하지 않았고,
+     * 모집 중이거나 마감 시간이 지나 닫힌 글이다.
+     */
+    public boolean isDeadlineExtendable(Instant now) {
+        return deadlineCustom && !hasStarted(now)
+                && (status == PostStatus.OPEN || (status == PostStatus.CLOSED && closedReason == ClosedReason.DEADLINE));
+    }
+
+    /**
+     * 마감만 미룬다. 마감 시간이 지나 닫힌 글은 자리가 남으면 다시 모집 중이 된다. 재모집할지는 따로 묻지 않는다 (BR-87).
+     * {@link #isDeadlineExtendable}와 {@link PostPolicy#validateExtension}을 먼저 확인한다.
+     */
+    public void extendDeadline(Instant newDeadlineAt, Instant now) {
+        boolean reopen = needsReopenDecision(newDeadlineAt, now);
+        planShortageCheck(newDeadlineAt);
+        this.deadlineAt = newDeadlineAt;
+        if (reopen) {
+            move(PostTransition.SCHEDULE_REOPEN, now);
+        }
     }
 
     /**

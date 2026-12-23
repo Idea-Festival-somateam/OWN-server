@@ -10,7 +10,7 @@ import static com.example.own.post.domain.PostStatus.OPEN;
 /**
  * 모집글 상태가 바뀔 수 있는 경우의 전부 (PRD 6.2 허용되는 전이). 한 줄이 전이표의 한 칸이다.
  * 여기에 없는 전이는 {@link Post}가 거부한다 (6.3). 모집 취소와 종료에서는 어디로도 갈 수 없고,
- * 모집 완료(마감)에서 모집 중으로 가는 길은 일정 변경 + 작성자 선택({@link #SCHEDULE_REOPEN}) 하나뿐이다.
+ * 모집 완료(마감)에서 모집 중으로 가는 길은 {@link #SCHEDULE_REOPEN} 하나뿐이다.
  */
 public enum PostTransition {
 
@@ -24,7 +24,7 @@ public enum PostTransition {
     CAPACITY_INCREASED_REOPEN(CLOSED, CAPACITY, OPEN, null, true),
     /** 모집 중 + 정원 변경으로 정원 = 확정 인원 → 모집 완료(정원) */
     CAPACITY_EQUALS_CONFIRMED(OPEN, null, CLOSED, CAPACITY, false),
-    /** 모집 완료(마감) + 일정 변경으로 마감 시간이 미래가 됨 → 모집 중 (정원이 남고 작성자가 재모집 선택) */
+    /** 모집 완료(마감) + 일정 변경이나 모집 연장으로 마감 시간이 미래가 됨 → 모집 중 (정원이 남고, 일정 변경이면 작성자가 재모집 선택) */
     SCHEDULE_REOPEN(CLOSED, DEADLINE, OPEN, null, true),
     /** 모집 중 + 일정 변경으로 마감 시간이 과거가 됨 → 모집 완료(마감) */
     SCHEDULE_DEADLINE_PASSED(OPEN, null, CLOSED, DEADLINE, false),
