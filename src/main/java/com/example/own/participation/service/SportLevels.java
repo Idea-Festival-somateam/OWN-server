@@ -2,6 +2,8 @@ package com.example.own.participation.service;
 
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Sport;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -15,4 +17,7 @@ public interface SportLevels {
      * @return 수준을 정하지 않았으면 비어 있다
      */
     Optional<Level> levelOf(long userId, Sport sport, String sportOther);
+
+    /** 여러 회원의 수준을 한 번에. 수준을 정하지 않은 사람은 들어 있지 않다 */
+    Map<Long, Level> levelsOf(Collection<Long> userIds, Sport sport, String sportOther);
 }

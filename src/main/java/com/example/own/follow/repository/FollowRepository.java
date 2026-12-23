@@ -3,6 +3,7 @@ package com.example.own.follow.repository;
 import com.example.own.follow.domain.Follow;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -18,6 +19,9 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
     /** userId의 팔로워 수 */
     @Query("select count(f) from Follow f where f.followee.id = :userId")
     long countFollowers(@Param("userId") long userId);
+
+    @Query("select f.follower.id from Follow f where f.followee.id = :userId")
+    Set<Long> findFollowerIds(@Param("userId") long userId);
 
     /** userId의 팔로잉 수 */
     @Query("select count(f) from Follow f where f.follower.id = :userId")

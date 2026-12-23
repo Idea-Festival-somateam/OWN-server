@@ -4,7 +4,10 @@ import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import com.example.own.user.repository.UserRepository;
+import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +33,15 @@ class UserSportLevels implements SportLevels {
                 .filter(preference -> sport != Sport.OTHER || sameName(preference.getSportOther(), sportOther))
                 .map(SportPreference::getLevel)
                 .findFirst());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Level> levelsOf(Collection<Long> userIds, Sport sport, String sportOther) {
+        return users.findSportLevels(userIds, sport).stream()
+                .filter(row -> sport != Sport.OTHER || sameName(row.sportOther(), sportOther))
+                .collect(Collectors.toMap(UserRepository.SportLevelRow::userId, UserRepository.SportLevelRow::level,
+                        (first, later) -> first));
     }
 
     private static boolean sameName(String a, String b) {

@@ -52,7 +52,11 @@ public enum NotificationType {
     /** 타임아웃 해제 요청이 옴 → 클럽장 */
     TIMEOUT_RELEASE_REQUESTED,
     /** 클럽장이 해제 요청에 '풀기'나 '그대로'를 고름 → 요청한 사람 */
-    TIMEOUT_RELEASE_DECIDED;
+    TIMEOUT_RELEASE_DECIDED,
+    /** 추천 모임 → 홍보 대상 개인 */
+    PROMOTED_POST,
+    /** 클럽 홍보 → 대상 클럽의 클럽장과 운영진 */
+    CLUB_PROMOTED;
 
     /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {

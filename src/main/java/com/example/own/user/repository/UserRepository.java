@@ -2,6 +2,10 @@ package com.example.own.user.repository;
 
 import com.example.own.user.domain.User;
 import jakarta.persistence.LockModeType;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Sport;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -19,6 +23,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Long userId);
+
+    /** 여러 회원 행을 번호 순으로 잠근다. 없는 회원은 무시한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id in :userIds order by u.id")
+    List<User> lockAll(@Param("userIds") Collection<Long> userIds);
+
+    record SportLevelRow(long userId, String sportOther, Level level) {
+    }
+
+    /** 여러 회원이 그 관심 종목에 정해 둔 수준. 고른 순서대로 */
+    @Query("""
+            select new com.example.own.user.repository.UserRepository$SportLevelRow(u.id, s.sportOther, s.level)
+            from User u join u.sports s where u.id in :userIds and s.sport = :sport
+            order by u.id, index(s)
+            """)
+    List<SportLevelRow> findSportLevels(@Param("userIds") Collection<Long> userIds, @Param("sport") Sport sport);
 
     /** @param nicknameKey Nicknames.key로 바꾼 값 */
     Optional<User> findByNicknameKey(String nicknameKey);

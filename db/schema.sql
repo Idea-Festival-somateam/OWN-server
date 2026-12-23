@@ -164,18 +164,21 @@
         chat_banner bit not null,
         club_join_request bit not null,
         club_join_result bit not null,
+        club_promotion bit not null,
         game_review bit not null,
         message_request bit not null,
         own_level_changed bit not null,
         participation_cancelled bit not null,
         post_cancelled bit not null,
         post_closed bit not null,
+        promoted_post bit not null,
         timeout_release bit not null,
         user_id bigint not null,
         primary key (user_id)
     ) engine=InnoDB;
 
     create table notifications (
+        ai_generated bit not null,
         is_read bit not null,
         club_id bigint,
         created_at datetime(6) not null,
@@ -185,7 +188,7 @@
         user_id bigint not null,
         title varchar(50) not null,
         body varchar(255) not null,
-        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT') not null,
+        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT') not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -265,6 +268,18 @@
         sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
         status enum ('CANCELLED','CLOSED','ENDED','OPEN') not null,
         primary key (id)
+    ) engine=InnoDB;
+
+    create table promotions (
+        ai_generated bit not null,
+        club_count integer not null,
+        is_auto bit not null,
+        user_count integer not null,
+        post_id bigint not null,
+        sender_id bigint not null,
+        sent_at datetime(6) not null,
+        message varchar(200) not null,
+        primary key (post_id)
     ) engine=InnoDB;
 
     create table timeout_release_requests (

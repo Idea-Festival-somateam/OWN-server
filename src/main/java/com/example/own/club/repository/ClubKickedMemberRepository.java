@@ -19,6 +19,9 @@ public interface ClubKickedMemberRepository extends JpaRepository<ClubKickedMemb
     @Query("select k.clubId from ClubKickedMember k where k.userId = :userId")
     Set<Long> findClubIdsByUserId(@Param("userId") long userId);
 
+    @Query("select k.userId from ClubKickedMember k where k.clubId = :clubId")
+    Set<Long> findUserIds(@Param("clubId") long clubId);
+
     /** 목록에 없으면 아무 일도 없다 */
     @Modifying
     @Query("delete from ClubKickedMember k where k.clubId = :clubId and k.userId = :userId")

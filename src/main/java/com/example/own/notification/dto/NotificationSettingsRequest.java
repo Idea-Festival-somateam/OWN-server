@@ -26,7 +26,9 @@ public record NotificationSettingsRequest(
         Boolean gameReview,
         Boolean ownLevelChanged,
         Boolean moderation,
-        Boolean timeoutRelease) {
+        Boolean timeoutRelease,
+        Boolean promotedPost,
+        Boolean clubPromotion) {
 
     /** 끌 수 없는 알림을 끄려고 했는지 */
     public boolean turnsOffRequired() {

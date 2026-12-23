@@ -93,6 +93,15 @@ public class ClubPostAccess {
                 .collect(Collectors.toMap(ClubMember::getUserId, ClubMember::getId));
     }
 
+    public Set<Long> memberUserIds(long clubId) {
+        return members.findUserIds(clubId);
+    }
+
+    /** 그 클럽에서 강퇴된 사람 */
+    public Set<Long> kickedUserIds(long clubId) {
+        return kickedMembers.findUserIds(clubId);
+    }
+
     public Standing standingOf(long userId) {
         Set<Long> joined = members.findClubIdsByUserId(userId);
         Set<Long> allied = joined.isEmpty() ? Set.of() : alliances.findPartnerIds(joined);

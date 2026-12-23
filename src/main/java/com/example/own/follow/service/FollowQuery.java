@@ -1,6 +1,7 @@
 package com.example.own.follow.service;
 
 import com.example.own.follow.repository.FollowRepository;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,11 @@ public class FollowQuery {
 
     public long countFollowers(long userId) {
         return followRepository.countFollowers(userId);
+    }
+
+    /** userId의 팔로워 전부 */
+    public Set<Long> followerIds(long userId) {
+        return followRepository.findFollowerIds(userId);
     }
 
     public long countFollowings(long userId) {
