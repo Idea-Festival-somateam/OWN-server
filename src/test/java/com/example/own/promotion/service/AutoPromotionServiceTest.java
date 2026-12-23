@@ -1,6 +1,7 @@
 package com.example.own.promotion.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,16 +16,20 @@ import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.promotion.domain.PromotionAudience;
 import com.example.own.promotion.domain.PromotionDraft;
 import com.example.own.support.ClubRows;
 import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Sport;
-import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,11 +37,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 자동 홍보 (PRD v2 BR-93, contracts/api/12-promotion.md). */
 @SpringBootTest
-@Transactional
 class AutoPromotionServiceTest {
 
     @Autowired
@@ -52,7 +57,7 @@ class AutoPromotionServiceTest {
     JdbcTemplate jdbc;
 
     @Autowired
-    EntityManager em;
+    TransactionTemplate transaction;
 
     @MockitoBean
     PromotionWriter writer;
@@ -60,6 +65,9 @@ class AutoPromotionServiceTest {
     @MockitoBean
     NotificationSender notifications;
 
+    final List<Long> users = new ArrayList<>();
+    final List<Long> clubs = new ArrayList<>();
+    final List<Long> postIds = new ArrayList<>();
     long author;
     long follower;
     long postId;
@@ -67,10 +75,29 @@ class AutoPromotionServiceTest {
     @BeforeEach
     void setUp() {
         when(writer.write(any())).thenReturn(new PromotionDraft("같이 배드민턴 쳐요", true));
-        author = UserRows.insert(jdbc, "작성자");
-        follower = UserRows.insert(jdbc, "팔로워");
+        author = user();
+        follower = user();
         follow(follower, author);
-        postId = posts.saveAndFlush(post()).getId();
+        postId = save(post());
+    }
+
+    /** 실제 트랜잭션 경계를 보려고 테스트를 트랜잭션으로 감싸지 않아서 직접 지운다 */
+    @AfterEach
+    void cleanUp() {
+        for (long id : postIds) {
+            for (String table : List.of("promotions", "promotion_plans", "notifications")) {
+                jdbc.update("delete from " + table + " where post_id = ?", id);
+            }
+            jdbc.update("delete from posts where id = ?", id);
+        }
+        for (long id : clubs) {
+            jdbc.update("delete from club_members where club_id = ?", id);
+            jdbc.update("delete from clubs where id = ?", id);
+        }
+        for (long id : users) {
+            jdbc.update("delete from follows where follower_id = ? or followee_id = ?", id, id);
+        }
+        users.forEach(id -> jdbc.update("delete from users where id = ?", id));
     }
 
     @Test
@@ -111,7 +138,6 @@ class AutoPromotionServiceTest {
         promotions.changeAuto(postId, author, true);
         when(writer.write(any())).thenAnswer(call -> {
             promotions.changeAuto(postId, author, false);
-            em.flush();
             return new PromotionDraft("문구", true);
         });
         assertThat(sendIfEnabled()).isFalse();
@@ -119,7 +145,6 @@ class AutoPromotionServiceTest {
         promotions.changeAuto(postId, author, true);
         when(writer.write(any())).thenAnswer(call -> {
             jdbc.update("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
-            em.clear();
             return new PromotionDraft("문구", true);
         });
         assertThat(sendIfEnabled()).isFalse();
@@ -130,7 +155,7 @@ class AutoPromotionServiceTest {
 
     @Test
     void 받을_사람이_없으면_보내지_않고_알리지도_않아서_나중에_직접_보낼_수_있다() {
-        jdbc.update("delete from follows");
+        jdbc.update("delete from follows where follower_id = ?", follower);
         promotions.changeAuto(postId, author, true);
 
         assertThat(sendIfEnabled()).isFalse();
@@ -141,10 +166,11 @@ class AutoPromotionServiceTest {
 
     @Test
     void 켠_뒤에_작성자가_운영진에서_빠져도_작성자의_팔로워와_클럽_멤버에게_보낸다() {
-        long leader = UserRows.insert(jdbc, "클럽장");
-        long clubId = ClubRows.insert(jdbc, "자동홍보클럽", leader, 20, ClubJoinType.INSTANT);
+        long leader = user();
+        long clubId = ClubRows.insert(jdbc, "자동" + UUID.randomUUID().toString().substring(0, 8), leader, 20, ClubJoinType.INSTANT);
         ClubRows.addMember(jdbc, clubId, author, ClubRole.STAFF);
-        postId = posts.saveAndFlush(post().forClub(clubId, JoinScope.ANYONE)).getId();
+        clubs.add(clubId);
+        postId = save(post().forClub(clubId, JoinScope.ANYONE));
         promotions.changeAuto(postId, leader, true);
         jdbc.update("update club_members set role = 'MEMBER' where user_id = ?", author);
 
@@ -153,9 +179,68 @@ class AutoPromotionServiceTest {
         assertThat(received()).containsExactlyInAnyOrder(follower, leader);
     }
 
+    @Test
+    void AI가_쓰지_못했으면_정해진_문구로_보내고_AI가_썼다고_하지_않는다() {
+        when(writer.write(any())).thenAnswer(call -> new PromotionDraft(
+                call.<PromotionFacts>getArgument(0).template(), false));
+        promotions.changeAuto(postId, author, true);
+
+        assertThat(sendIfEnabled()).isTrue();
+
+        assertThat(jdbc.queryForObject("select ai_generated from promotions where post_id = ?", Boolean.class,
+                postId)).isFalse();
+    }
+
+    @Test
+    void 문구를_쓰는_동안_장소가_바뀌면_지금_내용으로_보낸다() {
+        promotions.changeAuto(postId, author, true);
+        when(writer.write(any())).thenAnswer(call -> {
+            jdbc.update("update posts set place = '바뀐 체육관' where id = ?", postId);
+            return new PromotionDraft("옛 체육관에서 만나요", true);
+        });
+
+        assertThat(sendIfEnabled()).isTrue();
+
+        assertThat(jdbc.queryForObject("select message from promotions where post_id = ?", String.class, postId))
+                .contains("바뀐 체육관").doesNotContain("옛 체육관");
+        assertThat(jdbc.queryForObject("select ai_generated from promotions where post_id = ?", Boolean.class,
+                postId)).isFalse();
+    }
+
+    @Test
+    void 직접_보낸_글은_켜져_있어도_다시_보내지_않는다() {
+        promotions.changeAuto(postId, author, true);
+        promotions.send(new PromotionService.Order(postId, author, Set.of(PromotionAudience.FOLLOWERS), "같이 해요",
+                false, false));
+
+        assertThat(sendIfEnabled()).isFalse();
+
+        verify(writer, never()).write(any());
+        assertThat(received()).containsExactly(follower);
+    }
+
+    @Test
+    void 트랜잭션_안에서_부르면_AI를_부르기_전에_막는다() {
+        promotions.changeAuto(postId, author, true);
+
+        assertThatThrownBy(() -> transaction.execute(status -> sendIfEnabled()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        verify(writer, never()).write(any());
+    }
+
+    private long user() {
+        long id = UserRows.insert(jdbc, UUID.randomUUID().toString().substring(0, 8));
+        users.add(id);
+        return id;
+    }
+
+    private long save(Post post) {
+        long id = posts.saveAndFlush(post).getId();
+        postIds.add(id);
+        return id;
+    }
+
     private boolean sendIfEnabled() {
-        em.flush();
-        em.clear();
         return autoPromotions.sendIfEnabled(postId);
     }
 
@@ -171,7 +256,6 @@ class AutoPromotionServiceTest {
     }
 
     private List<Long> received() {
-        em.flush();
         return jdbc.queryForList("select user_id from notifications where type = 'PROMOTED_POST' and post_id = ?",
                 Long.class, postId);
     }

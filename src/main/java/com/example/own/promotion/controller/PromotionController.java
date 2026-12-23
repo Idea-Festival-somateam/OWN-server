@@ -49,7 +49,9 @@ public class PromotionController {
     @PutMapping("/v1/posts/{postId}/promotion/auto")
     public PromotionStatusResponse changeAuto(@CurrentUser Long userId, @PathVariable long postId,
                                               @Valid @RequestBody AutoPromotionRequest request) {
-        return promotions.changeAuto(postId, userId, request.enabled());
+        promotions.changeAuto(postId, userId, request.enabled());
+        // 받을 사람을 세는 동안 모집글을 잠그지 않게 커밋한 뒤에 따로 읽는다
+        return promotions.status(postId, userId);
     }
 
     /** 홍보 보내기. 모집글 하나에 한 번만 된다. */

@@ -176,6 +176,11 @@ class PromotionControllerTest {
         rejected(promotion(author, 999_999), 404, "POST_NOT_FOUND");
         rejected(send(author, 999_999, "FOLLOWERS"), 404, "POST_NOT_FOUND");
         promotion(leader, club).andExpect(status().isOk());
+        rejected(draft(member, club), 403, "NOT_CLUB_STAFF");
+        rejected(auto(member, club, "true"), 403, "NOT_CLUB_STAFF");
+        written(MESSAGE);
+        draft(staff, club).andExpect(status().isOk());
+        auto(staff, club, "true").andExpect(status().isOk());
         send(staff, club, "CLUB_MEMBERS").andExpect(status().isCreated());
         mvc.perform(get("/v1/posts/{id}/promotion", personal)).andExpect(status().isUnauthorized());
     }
@@ -506,6 +511,18 @@ class PromotionControllerTest {
         assertThat(message).contains("배드민턴", "체육관", "5자리");
         send(author, postId, message, "MATCHING_USERS").andExpect(jsonPath("$.aiGenerated").value(false));
         verify(moderator, never()).inspect(anyList());
+    }
+
+    @Test
+    void 초안을_쓰는_동안_모집이_끝나면_기억하지_않는다() throws Exception {
+        long postId = personalPost();
+        when(claude.ask(anyString(), anyString(), any(), any())).thenAnswer(call -> {
+            sql("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
+            throw new ClaudeUnavailableException("장애");
+        });
+
+        rejected(draft(author, postId), 409, "POST_NOT_OPEN");
+        assertThat(count("promotion_plans")).isZero();
     }
 
     @Test

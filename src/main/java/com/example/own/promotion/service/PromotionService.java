@@ -77,11 +77,7 @@ public class PromotionService {
     public PromotionStatusResponse status(long postId, long userId) {
         Post post = posts.findById(postId).orElseThrow(PromotionService::postNotFound);
         requirePromoter(post, userId);
-        return status(post, userId, clock.instant());
-    }
-
-    private PromotionStatusResponse status(Post post, long userId, Instant now) {
-        long postId = post.getId();
+        Instant now = clock.instant();
         Set<PromotionAudience> available = isOpen(post, now) ? allowedAudiences(post)
                 : EnumSet.noneOf(PromotionAudience.class);
         Map<PromotionAudience, Integer> counts = targets.expectedCounts(post, userId, available, now);
@@ -100,15 +96,13 @@ public class PromotionService {
      * @throws BusinessException 켤 때 POST_NOT_OPEN, PROMOTION_ALREADY_SENT. 나머지는 {@link #status}
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public PromotionStatusResponse changeAuto(long postId, long userId, boolean enabled) {
+    public void changeAuto(long postId, long userId, boolean enabled) {
         Post post = lock(postId);
         requirePromoter(post, userId);
-        Instant now = clock.instant();
         if (enabled) {
-            requireUnsent(post, now);
+            requireUnsent(post, clock.instant());
         }
         plan(postId).changeAuto(enabled);
-        return status(post, userId, now);
     }
 
     /**
@@ -145,16 +139,19 @@ public class PromotionService {
     /**
      * 고를 수 있는 대상 전부에게 작성자 이름으로 보내고, 작성자에게 보낸 문구와 받은 수를 알린다 (BR-93).
      *
+     * @param written 문구를 쓸 때 본 모집글 내용. 그 사이 일정, 장소, 남은 자리가 바뀌었으면 지금 내용의 정해진 문구로 보낸다
      * @return 문구를 쓰는 동안 자동 홍보를 껐으면 보내지 않고 false
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public boolean sendAuto(long postId, PromotionDraft draft) {
+    public boolean sendAuto(long postId, PromotionFacts written, PromotionDraft draft) {
         Post post = lock(postId);
         if (!plan(postId).isAutoEnabled()) {
             return false;
         }
-        Promotion sent = send(post, new Order(postId, post.getAuthorId(), allowedAudiences(post), draft.message(),
-                true, draft.aiGenerated()));
+        PromotionFacts now = PromotionFacts.of(post);
+        PromotionDraft current = now.equals(written) ? draft : new PromotionDraft(now.template(), false);
+        Promotion sent = send(post, new Order(postId, post.getAuthorId(), allowedAudiences(post), current.message(),
+                true, current.aiGenerated()));
         notifications.send(NotificationMessage.promotionSent(post.getAuthorId(), postId, sent.getMessage(),
                 sent.getUserCount(), sent.getClubCount(), sent.isAiGenerated()));
         return true;

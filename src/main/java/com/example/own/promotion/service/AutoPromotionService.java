@@ -9,6 +9,8 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 자동 홍보 보내기 (PRD v2 BR-93). 인원 부족 알림(BR-86)을 보낼 때 한 번 부른다. 알림 조건은 부르는 쪽이 판단한다.
@@ -33,10 +35,11 @@ public class AutoPromotionService {
     /**
      * 자동 홍보를 켠 글이면 AI 문구로 고를 수 있는 대상 전부에게 보내고 작성자에게 알린다.
      * 꺼져 있거나, 모집 중이 아니거나, 이미 보냈거나, 받을 사람이 없으면 아무것도 하지 않는다.
-     * AI를 기다리므로 DB 트랜잭션 밖에서 부른다.
+     * AI를 기다리므로 DB 트랜잭션 밖에서 부른다. 안에서 부르면 예외가 난다.
      *
      * @return 보냈으면 true
      */
+    @Transactional(propagation = Propagation.NEVER)
     public boolean sendIfEnabled(long postId) {
         Optional<PromotionFacts> facts = promotions.autoFacts(postId);
         if (facts.isEmpty()) {
@@ -44,7 +47,7 @@ public class AutoPromotionService {
         }
         PromotionDraft draft = writer.write(facts.get());
         try {
-            return DeadlockRetry.run(() -> promotions.sendAuto(postId, draft));
+            return DeadlockRetry.run(() -> promotions.sendAuto(postId, facts.get(), draft));
         } catch (BusinessException e) {
             if (!SKIPPED.contains(e.errorCode())) {
                 throw e;
