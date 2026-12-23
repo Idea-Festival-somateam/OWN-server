@@ -111,6 +111,14 @@ public sealed interface EventPayload {
         }
     }
 
+    /** 타임아웃이 생기거나 클럽장이 풀었을 때 (PRD v2 BR-80, BR-82) */
+    record UserTimeoutChanged(long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.USER_TIMEOUT_CHANGED;
+        }
+    }
+
     record UserBlocked(long blockerId, long blockedId) implements EventPayload {
         @Override
         public EventType type() {

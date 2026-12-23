@@ -51,21 +51,21 @@ class InternalDirectChatPermissionTest {
     @Test
     void 차단_관계가_없으면_allowed_true이고_reason은_null() throws Exception {
         permission(aliceId, bobId).andExpect(status().isOk())
-                .andExpect(content().json("{\"allowed\":true,\"reason\":null}", true));
+                .andExpect(content().json("{\"allowed\":true,\"reason\":null,\"timeoutUntil\":null}", true));
     }
 
     @Test
     void 요청한_쪽이_차단했으면_BLOCKED() throws Exception {
         block(aliceId, bobId);
 
-        permission(aliceId, bobId).andExpect(content().json("{\"allowed\":false,\"reason\":\"BLOCKED\"}", true));
+        permission(aliceId, bobId).andExpect(content().json("{\"allowed\":false,\"reason\":\"BLOCKED\",\"timeoutUntil\":null}", true));
     }
 
     @Test
     void 상대가_차단했어도_BLOCKED() throws Exception {
         block(bobId, aliceId);
 
-        permission(aliceId, bobId).andExpect(content().json("{\"allowed\":false,\"reason\":\"BLOCKED\"}", true));
+        permission(aliceId, bobId).andExpect(content().json("{\"allowed\":false,\"reason\":\"BLOCKED\",\"timeoutUntil\":null}", true));
         permission(bobId, aliceId).andExpect(jsonPath("$.reason").value("BLOCKED"));
     }
 
@@ -83,7 +83,7 @@ class InternalDirectChatPermissionTest {
     void 어느_한쪽이_없는_회원이면_USER_WITHDRAWN() throws Exception {
         permission(aliceId, MISSING_ID)
                 .andExpect(status().isOk())
-                .andExpect(content().json("{\"allowed\":false,\"reason\":\"USER_WITHDRAWN\"}", true));
+                .andExpect(content().json("{\"allowed\":false,\"reason\":\"USER_WITHDRAWN\",\"timeoutUntil\":null}", true));
         permission(MISSING_ID, aliceId).andExpect(jsonPath("$.reason").value("USER_WITHDRAWN"));
         permission(MISSING_ID, MISSING_ID - 1).andExpect(jsonPath("$.reason").value("USER_WITHDRAWN"));
     }
@@ -91,7 +91,7 @@ class InternalDirectChatPermissionTest {
     @Test
     void 자기_자신이면_허용으로_답한다() throws Exception {
         // 자기 자신에게 보내는 요청은 Nest가 CANNOT_REQUEST_SELF로 거른다 (06-chat.md)
-        permission(aliceId, aliceId).andExpect(content().json("{\"allowed\":true,\"reason\":null}", true));
+        permission(aliceId, aliceId).andExpect(content().json("{\"allowed\":true,\"reason\":null,\"timeoutUntil\":null}", true));
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.example.own.global.config.ClockConfig;
 import com.example.own.grade.service.OwnLevels;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.moderation.service.Timeouts;
 import com.example.own.post.domain.Post;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.review.domain.GameReview;
@@ -46,9 +47,11 @@ public class ReviewService {
     private final BlockQuery blocks;
     private final Clock clock;
     private final OwnLevels ownLevels;
+    private final Timeouts timeouts;
 
     ReviewService(PostRepository posts, UserRepository users, GameReviewRepository reviews, MvpVoteRepository votes,
-                  GameRecords games, BlockQuery blocks, Clock clock, OwnLevels ownLevels) {
+                  GameRecords games, BlockQuery blocks, Clock clock, OwnLevels ownLevels, Timeouts timeouts) {
+        this.timeouts = timeouts;
         this.ownLevels = ownLevels;
         this.posts = posts;
         this.users = users;
@@ -102,6 +105,10 @@ public class ReviewService {
         }
         GameReview review = reviews.findByPostIdAndReviewerIdAndTargetId(postId, userId, targetId)
                 .orElseGet(() -> new GameReview(postId, userId, targetId));
+        // 이미 저장된 댓글을 그대로 보내면 점수만 고치는 것이라 타임아웃 중에도 된다 (PRD v2 BR-80)
+        if (request.comment() != null && !request.comment().equals(review.getComment())) {
+            timeouts.requireNotBlocked(userId, game.post().getClubId());
+        }
         if (game.attended(targetId)) {
             review.write(request.levelComparison(), request.performance(), request.comment());
         } else {

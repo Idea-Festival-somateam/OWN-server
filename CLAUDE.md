@@ -18,7 +18,7 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 
 ## 구조
 
-- `com.example.own.<도메인>`: auth, user, follow, block, post, participation, club, attendance, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
+- `com.example.own.<도메인>`: auth, user, follow, block, post, participation, club, attendance, moderation, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
 - `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
 - 사진 업로드는 `global.storage`를 쓴다: `UploadedImage.from(file)`로 jpg·png·5MB를 검사하고 촬영 위치(GPS)를 지운 뒤, `ImageUploadLimiter.tryAcquire(userId)`로 하루 30번(프로필·모집글·클럽 합산)을 확인하고 `ImageStorage.store(...)`로 S3에 저장한다. 테스트에서는 `ImageStorage`와 `ImageUploadLimiter`를 가짜로 바꾼다.
 - 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.

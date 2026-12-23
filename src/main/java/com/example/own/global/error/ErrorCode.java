@@ -98,6 +98,15 @@ public enum ErrorCode {
     REVIEW_TARGET_NOT_FOUND(404, "이 모임에 참가하지 않은 사람이에요."), // 대상이 경기 참가자가 아님
     REVIEW_TARGET_ABSENT(409, "불참한 사람에게는 댓글만 남길 수 있어요."), // 불참한 사람에게 활약 평가·투표
 
+    // AI 검사·타임아웃
+    CONTENT_FLAGGED(400, "쓸 수 없는 표현이 있어요. 고쳐서 다시 시도해 주세요."), // 댓글이나 고친 홍보 문구가 AI 검사에 걸림
+    MODERATION_UNAVAILABLE(503, "잠시 뒤 다시 시도해 주세요."), // AI 검사가 답하지 않음
+    USER_TIMED_OUT(403, "지금은 댓글과 채팅을 쓸 수 없어요."), // 타임아웃 중에 댓글을 씀. details의 timeoutUntil에 끝나는 시간
+    NOT_TIMED_OUT(409, "지금은 타임아웃 중이 아니에요."), // 타임아웃이 아닌데 해제 요청
+    RELEASE_REQUEST_ALREADY_SENT(409, "이 클럽에는 이미 해제를 요청했어요."), // 이 타임아웃에서 그 클럽에 이미 요청함
+    RELEASE_REQUEST_NOT_FOUND(404, "해제 요청을 찾을 수 없어요."), // 없거나 다른 클럽의 요청
+    RELEASE_REQUEST_NOT_PENDING(409, "이미 처리된 해제 요청이에요."), // 이미 처리했거나 만료됨
+
     // 추천·AI
     MESSAGE_TOO_LONG(400, "글자 수를 줄여 주세요."), // AI 500자, 채팅·메시지 요청 1000자 초과
     AI_TIMEOUT(504, "AI 추천이 늦어지고 있어요. 잠시 후 다시 시도해 주세요."), // Claude 응답 지연

@@ -9,6 +9,7 @@ import com.example.own.global.error.ErrorCode;
 import com.example.own.internal.dto.AllianceChatMembershipResponse;
 import com.example.own.internal.dto.InternalAllianceSummaryResponse;
 import com.example.own.internal.dto.InternalClubSummaryResponse;
+import com.example.own.moderation.service.Timeouts;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -22,8 +23,11 @@ public class InternalAllianceService {
     private final ClubAllianceRepository alliances;
     private final ClubMemberRepository members;
     private final ClubRepository clubs;
+    private final Timeouts timeouts;
 
-    InternalAllianceService(ClubAllianceRepository alliances, ClubMemberRepository members, ClubRepository clubs) {
+    InternalAllianceService(ClubAllianceRepository alliances, ClubMemberRepository members, ClubRepository clubs,
+                            Timeouts timeouts) {
+        this.timeouts = timeouts;
         this.alliances = alliances;
         this.members = members;
         this.clubs = clubs;
@@ -37,7 +41,9 @@ public class InternalAllianceService {
                 .map(clubId -> members.findByClubIdAndUserId(clubId, userId))
                 .flatMap(Optional::stream)
                 .anyMatch(found -> found.getRole().isStaffOrLeader());
-        return new AllianceChatMembershipResponse(allianceId, member);
+        return new AllianceChatMembershipResponse(allianceId, member,
+                // 클럽장이 풀어 줘도 연합 방은 그대로 막힌다 (PRD v2 BR-82)
+                member ? timeouts.blockedUntil(userId, null) : null);
     }
 
     /** @throws BusinessException ALLIANCE_NOT_FOUND: 없거나 풀린 연합 */

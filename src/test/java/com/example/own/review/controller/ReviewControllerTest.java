@@ -165,6 +165,29 @@ class ReviewControllerTest {
                 .andExpect(jsonPath("$.participants[1].performanceAverage").value(4.0));
     }
 
+    @Test
+    void 타임아웃_동안_댓글을_새로_쓰거나_고칠_수_없고_점수와_투표와_지우기는_된다() throws Exception {
+        write(author, mate, "{\"comment\": \"그 전에 쓴 댓글\"}").andExpect(status().isOk());
+        long strikeId = timeout(author);
+
+        rejected(write(author, guest, "{\"performance\": 5, \"comment\": \"새 댓글\"}"), 403, "USER_TIMED_OUT");
+        write(author, mate, "{\"comment\": \"고친 댓글\"}")
+                .andExpect(jsonPath("$.code").value("USER_TIMED_OUT"))
+                .andExpect(jsonPath("$.details[0].field").value("timeoutUntil"))
+                .andExpect(jsonPath("$.details[0].reason").value("2099-01-01T09:00:00+09:00"));
+        sheet(author).andExpect(jsonPath("$.targets[1].review").value(nullValue()));
+        write(author, mate, "{\"performance\": 5, \"comment\": \"그 전에 쓴 댓글\"}").andExpect(status().isOk());
+        write(author, guest, "{\"performance\": 5}").andExpect(status().isOk());
+        vote(author, mate).andExpect(status().isOk());
+        deleteComment(author, mate).andExpect(status().isNoContent());
+
+        sql("""
+                insert into timeout_release_requests (strike_id, club_id, user_id, message, status, timeout_until, created_at)
+                values (?, ?, ?, '풀어 주세요', 'RELEASED', '2099-01-01 00:00:00', '2026-12-23 00:00:00')
+                """, strikeId, clubId, author);
+        write(author, guest, "{\"comment\": \"새 댓글\"}").andExpect(status().isOk());
+    }
+
     // --- MVP ---
 
     @Test
@@ -375,6 +398,14 @@ class ReviewControllerTest {
 
     private void attendance(long userId, String status) {
         sql("update attendances set status = ? where post_id = ? and user_id = ?", status, postId, userId);
+    }
+
+    private long timeout(long userId) {
+        sql("""
+                insert into moderation_strikes (user_id, strike_count, flagged_at, timeout_until)
+                values (?, 2, ?, ?)
+                """, userId, Timestamp.from(Instant.now()), Timestamp.from(Instant.parse("2099-01-01T00:00:00Z")));
+        return jdbc.queryForObject("select max(id) from moderation_strikes", Long.class);
     }
 
     private void block(long blocker, long blocked) {

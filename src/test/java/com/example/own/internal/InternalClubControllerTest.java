@@ -66,7 +66,7 @@ class InternalClubControllerTest {
     @Test
     void 클럽장은_LEADER_멤버다() throws Exception {
         membership(clubId, leaderId).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$.clubId").value(clubId))
                 .andExpect(jsonPath("$.member").value(true))
                 .andExpect(jsonPath("$.role").value("LEADER"));
