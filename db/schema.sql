@@ -204,8 +204,14 @@
     create index idx_club_join_requests_status_expires 
        on club_join_requests (status, expires_at);
 
+    create index idx_club_join_requests_pending_user 
+       on club_join_requests (pending_user_id);
+
     alter table club_join_requests 
        add constraint uk_club_join_requests_club_pending_user unique (club_id, pending_user_id);
+
+    create index idx_club_members_user 
+       on club_members (user_id);
 
     alter table club_members 
        add constraint uk_club_members_club_user unique (club_id, user_id);

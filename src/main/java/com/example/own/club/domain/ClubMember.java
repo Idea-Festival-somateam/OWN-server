@@ -7,13 +7,17 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
 /** 지금 클럽에 있는 사람과 그 역할 (PRD v2 BR-40). 한 사람은 한 클럽에 한 줄만 있다. */
 @Entity
-@Table(name = "club_members", uniqueConstraints = @UniqueConstraint(name = ClubMember.UNIQUE_CLUB_USER,
+@Table(name = "club_members",
+        // 내 클럽 목록이 사용자로 찾는다
+        indexes = @Index(name = "idx_club_members_user", columnList = "user_id"),
+        uniqueConstraints = @UniqueConstraint(name = ClubMember.UNIQUE_CLUB_USER,
         columnNames = {"club_id", "user_id"}))
 public class ClubMember {
 
