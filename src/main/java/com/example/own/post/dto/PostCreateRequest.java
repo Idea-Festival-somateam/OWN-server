@@ -1,5 +1,6 @@
 package com.example.own.post.dto;
 
+import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
@@ -28,7 +29,9 @@ public record PostCreateRequest(
         @NotNull Integer capacity,
         @Valid Conditions conditions,
         List<String> imageUrls,
-        @NotBlank @Size(max = 1000) String description) {
+        @NotBlank @Size(max = 1000) String description,
+        Long clubId,
+        JoinScope joinScope) {
 
     /** 값이 null이면 그 조건은 없다. */
     public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax) {

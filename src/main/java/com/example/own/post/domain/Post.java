@@ -34,7 +34,8 @@ import org.slf4j.LoggerFactory;
         @Index(name = "idx_posts_status_start", columnList = "status, start_at"),
         @Index(name = "idx_posts_status_created", columnList = "status, created_at"),
         @Index(name = "idx_posts_status_deadline", columnList = "status, deadline_at"),
-        @Index(name = "idx_posts_author_start", columnList = "author_id, start_at")
+        @Index(name = "idx_posts_author_start", columnList = "author_id, start_at"),
+        @Index(name = "idx_posts_club_status", columnList = "club_id, status")
 })
 public class Post {
 
@@ -46,6 +47,15 @@ public class Post {
 
     @Column(name = "author_id", nullable = false, updatable = false)
     private Long authorId;
+
+    /** 클럽 모집글이면 그 클럽, 개인 모집글이면 null (PRD v2 BR-29). 바꿀 수 없다 */
+    @Column(name = "club_id", updatable = false)
+    private Long clubId;
+
+    /** 클럽 모집글에만 있다 (BR-30) */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "join_scope", updatable = false, length = 20)
+    private JoinScope joinScope;
 
     @Column(nullable = false, length = 40)
     private String title;
@@ -165,6 +175,16 @@ public class Post {
         post.imageUrls = new ArrayList<>(imageUrls);
         post.createdAt = now;
         return post;
+    }
+
+    /** 클럽 이름으로 쓰는 글로 만든다. 저장하기 전에만 부른다. */
+    public Post forClub(long clubId, JoinScope joinScope) {
+        if (id != null) {
+            throw new IllegalStateException("저장한 글은 클럽 모집글로 바꿀 수 없다: postId=" + id);
+        }
+        this.clubId = clubId;
+        this.joinScope = java.util.Objects.requireNonNull(joinScope);
+        return this;
     }
 
     /** 제목과 설명을 바꾼다. 값이 null이면 그대로 둔다. */
@@ -394,6 +414,14 @@ public class Post {
 
     public Long getAuthorId() {
         return authorId;
+    }
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public JoinScope getJoinScope() {
+        return joinScope;
     }
 
     public String getTitle() {

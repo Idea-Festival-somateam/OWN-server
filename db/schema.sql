@@ -137,6 +137,7 @@
         start_hour integer not null,
         region varchar(5) not null,
         author_id bigint not null,
+        club_id bigint,
         created_at datetime(6) not null,
         deadline_at datetime(6) not null,
         end_at datetime(6) not null,
@@ -147,6 +148,7 @@
         place varchar(100) not null,
         description varchar(1000) not null,
         closed_reason enum ('CAPACITY','DEADLINE'),
+        join_scope enum ('ANYONE','MEMBERS_ONLY'),
         level_max enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         level_min enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         required_gender enum ('FEMALE','MALE'),
@@ -271,6 +273,9 @@
 
     create index idx_posts_author_start 
        on posts (author_id, start_at);
+
+    create index idx_posts_club_status 
+       on posts (club_id, status);
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);

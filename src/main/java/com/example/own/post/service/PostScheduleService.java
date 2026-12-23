@@ -16,7 +16,9 @@ import com.example.own.post.repository.PostRepository;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.own.club.service.ClubPostAccess;
 
 @Service
 public class PostScheduleService {
@@ -26,13 +28,19 @@ public class PostScheduleService {
     private final PostDetailAssembler assembler;
     private final NotificationSender notificationSender;
     private final Clock clock;
+    private final PostManagers managers;
+    private final ClubPostAccess clubAccess;
 
     PostScheduleService(
             PostRepository posts,
             ParticipationRepository participations,
             PostDetailAssembler assembler,
             NotificationSender notificationSender,
-            Clock clock) {
+            Clock clock,
+            PostManagers managers,
+            ClubPostAccess clubAccess) {
+        this.clubAccess = clubAccess;
+        this.managers = managers;
         this.posts = posts;
         this.participations = participations;
         this.assembler = assembler;
@@ -45,19 +53,21 @@ public class PostScheduleService {
      * 모임이 종료되기 전까지, 시작한 뒤에도 바꿀 수 있다.
      * 확정 참가자 전원에게 SCHEDULE_CHANGED 알림을 보낸다 (BR-26).
      */
-    @Transactional
+    // 참가처럼 글보다 클럽을 먼저 잠그려면 잠그기 전에 조회가 하나 있어서 READ COMMITTED여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PostScheduleResponse change(
             long postId,
             long userId,
             PostScheduleRequest request) {
 
+        // 시작·종료 시각이 바뀌는 사이에 해체나 강퇴가 옛 시각을 보지 않게 클럽 행을 먼저 잠근다.
+        posts.findClubId(postId).ifPresent(clubAccess::lock);
+
         // 상태 전이가 다른 요청과 겹치지 않게 모집글 행을 먼저 잠근다.
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
 
-        if (!post.getAuthorId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        managers.require(post, userId);
 
         Instant now = clock.instant();
 
@@ -99,16 +109,9 @@ public class PostScheduleService {
 
         // 확정 참가자에게 일정 변경 알림을 보낸다.
         // 필수 알림이므로 수신자가 알림 설정을 꺼도 전송 대상이다.
-        for (Participation participation :
-                participations.findByPostIdAndStatusOrderByIdAsc(
-                        postId, ParticipationStatus.CONFIRMED)) {
-
-            long participantId = participation.getUserId();
-
-            // 작성자는 알림 대상에서 제외한다.
-            if (participantId == post.getAuthorId()) {
-                continue;
-            }
+        // 바꾼 사람은 빼고, 클럽장이 바꿨으면 작성자에게도 보낸다.
+        for (long participantId : PostRecipients.of(
+                post, participations.findByPostIdAndStatusOrderByIdAsc(postId, ParticipationStatus.CONFIRMED), userId)) {
 
             notificationSender.send(
                     NotificationMessage.scheduleChanged(

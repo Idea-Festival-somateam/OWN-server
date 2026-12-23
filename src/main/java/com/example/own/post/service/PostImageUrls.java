@@ -35,4 +35,12 @@ public class PostImageUrls {
     public void validate(long authorId, List<String> imageUrls) {
         com.example.own.post.domain.PostPolicy.validateImages(imageUrls, requiredPrefix(authorId));
     }
+
+    /** 이미 그 글에 있는 사진은 그대로 둘 수 있고, 새로 넣는 사진은 고치는 사람이 올린 것이어야 한다 (클럽장이 남의 글을 고칠 때). */
+    public void validateEdit(long editorId, List<String> current, List<String> requested) {
+        if (requested.size() > com.example.own.post.domain.PostPolicy.MAX_IMAGES) {
+            throw new com.example.own.global.error.BusinessException(com.example.own.global.error.ErrorCode.TOO_MANY_IMAGES);
+        }
+        validate(editorId, requested.stream().filter(url -> url == null || !current.contains(url)).toList());
+    }
 }
