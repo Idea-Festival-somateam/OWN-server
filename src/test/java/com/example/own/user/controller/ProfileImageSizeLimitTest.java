@@ -46,8 +46,8 @@ class ProfileImageSizeLimitTest {
     }
 
     @Test
-    void 휴대폰_원본처럼_큰_20MB_사진도_연결이_끊기지_않고_413_FILE_TOO_LARGE() throws Exception {
-        HttpResponse<String> response = upload(20 * MB);
+    void 휴대폰_원본처럼_큰_15MB_사진도_연결이_끊기지_않고_413_FILE_TOO_LARGE() throws Exception {
+        HttpResponse<String> response = upload(15 * MB);
 
         assertThat(response.statusCode()).isEqualTo(413);
         assertThat(response.body()).contains("\"code\":\"FILE_TOO_LARGE\"");

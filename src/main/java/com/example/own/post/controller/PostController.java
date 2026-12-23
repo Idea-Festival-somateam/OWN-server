@@ -123,10 +123,11 @@ public class PostController {
 
     /**
      * 모집글 목록·검색. 로그인 없이 볼 수 있다. 쉼표로 구분한 여러 값(region, sport, timeSlot)을 받는다.
-     * 기본은 모집 중인 글을 최신순으로 20개씩이다.
+     * 기본은 모집 중인 글을 최신순으로 20개씩이다. 로그인했으면 나와 차단 관계인 사람의 글은 빠진다.
      */
     @GetMapping("/v1/posts")
     public PageResponse<PostSummaryResponse> list(
+            @CurrentUser(required = false) Long userId,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) List<Region> region,
             @RequestParam(required = false) List<Sport> sport,
@@ -138,13 +139,14 @@ public class PostController {
             @RequestParam(defaultValue = "LATEST") PostSort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + PostListService.DEFAULT_SIZE) int size) {
-        return listService.list(new PostSearchCriteria(q, region, sport, dateFrom, dateTo, timeSlot, level, status, sort, page, size));
+        return listService.list(new PostSearchCriteria(q, region, sport, dateFrom, dateTo, timeSlot, level, status, sort, page, size), userId);
     }
 
-    /** 홈의 인기 모집글. 모집 중인 글을 확정 인원 / 정원 비율이 높은 순으로, 같으면 일정이 가까운 순으로 준다. 없으면 빈 배열이다. */
+    /** 홈의 인기 모집글. 모집 중인 글을 확정 인원 / 정원 비율이 높은 순으로, 같으면 일정이 가까운 순으로 준다. 로그인했으면 내 활동 지역의 글 중에서 주고(활동 지역이 없으면 전국) 나와 차단 관계인 사람의 글은 빠진다. 없으면 빈 배열이다 (BR-24a). */
     @GetMapping("/v1/posts/popular")
-    public List<PostSummaryResponse> popular(@RequestParam(defaultValue = "" + PostListService.DEFAULT_POPULAR_SIZE) int size) {
-        return listService.popular(size);
+    public List<PostSummaryResponse> popular(@CurrentUser(required = false) Long userId,
+                                             @RequestParam(defaultValue = "" + PostListService.DEFAULT_POPULAR_SIZE) int size) {
+        return listService.popular(size, userId);
     }
 
     /** 홈의 팔로잉 모집글. 회원만. 내가 팔로우한 사람들의 모집 중인 글을 최신순으로 준다. 없으면 빈 배열이다. */
@@ -155,11 +157,12 @@ public class PostController {
         return listService.following(userId, page, size);
     }
 
-    /** 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다. */
+    /** 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 뺀다. 시작 시간이 늦은 순이다. 나와 차단 관계인 사람이면 빈 목록이다. */
     @GetMapping("/v1/users/{userId}/hosted-posts")
     public PageResponse<PostSummaryResponse> hostedPosts(@PathVariable long userId,
+                                                         @CurrentUser(required = false) Long viewerId,
                                                          @RequestParam(defaultValue = "0") int page,
                                                          @RequestParam(defaultValue = "" + PostListService.DEFAULT_SIZE) int size) {
-        return listService.hosted(userId, page, size);
+        return listService.hosted(userId, page, size, viewerId);
     }
 }

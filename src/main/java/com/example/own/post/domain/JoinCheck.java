@@ -17,7 +17,7 @@ import java.util.Optional;
  *   <li>참가 조건: 운동 수준, 성별, 나이 (LEVEL_NOT_SET, CONDITION_NOT_MET)</li>
  *   <li>이미 확정된 참가가 없음. 이건 에러가 아니라 200과 기존 참가 정보라서 호출하는 쪽이 먼저 처리한다</li>
  *   <li>확정 인원 &lt; 정원 (CAPACITY_FULL)</li>
- *   <li>차단 관계 없음 (BLOCKED_USER). 차단 기능이 생기면 더한다</li>
+ *   <li>작성자와 차단 관계 없음. 어느 쪽이 차단했든 막는다 (BLOCKED_USER, BR-25)</li>
  * </ol>
  */
 public final class JoinCheck {
@@ -26,7 +26,7 @@ public final class JoinCheck {
     }
 
     /**
-     * @param applicant 신청하는 회원. 로그인하지 않았으면 null이고, 회원에 따라 달라지는 검사(작성자, 조건)는 건너뛴다
+     * @param applicant 신청하는 회원. 로그인하지 않았으면 null이고, 회원에 따라 달라지는 검사(작성자, 조건, 차단)는 건너뛴다
      * @return 신청할 수 없는 이유. 신청할 수 있으면 비어 있다
      */
     public static Optional<JoinBlock> blockedBy(Post post, JoinApplicant applicant, Instant now) {
@@ -49,7 +49,9 @@ public final class JoinCheck {
         if (post.getConfirmedCount() >= post.getCapacity()) {
             return Optional.of(new JoinBlock(ErrorCode.CAPACITY_FULL));
         }
-        // TODO 차단 관계가 있으면 BLOCKED_USER (BR-25). 차단 관계 확인 메서드(#26)가 생기면 여기에 더한다
+        if (applicant != null && applicant.blockedWithAuthor()) {
+            return Optional.of(new JoinBlock(ErrorCode.BLOCKED_USER));
+        }
         return Optional.empty();
     }
 

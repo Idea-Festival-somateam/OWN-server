@@ -15,8 +15,8 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.post.service.PostStateTransition;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -77,7 +77,7 @@ class ActivityControllerTest {
 
     private long save(long author, int daysAhead) {
         Instant start = kst(daysAhead, 10);
-        Post post = Post.create(author, "글" + daysAhead, Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        Post post = Post.create(author, "글" + daysAhead, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, PostConditions.NONE, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
@@ -107,7 +107,7 @@ class ActivityControllerTest {
     @Test
     void 모집글을_쓰면_POST_CREATED가_남는다() throws Exception {
         String json = """
-                {"title":"주말 배드민턴","sport":"BADMINTON","sportOther":null,"region":"BUK_GU","place":"체육센터",
+                {"title":"주말 배드민턴","sport":"BADMINTON","sportOther":null,"region":"12300","place":"체육센터",
                  "startAt":"%s","endAt":"%s","deadlineAt":null,"capacity":6,"description":"설명"}
                 """.formatted(kst(2, 10).atZone(ClockConfig.SEOUL).toOffsetDateTime(),
                 kst(2, 12).atZone(ClockConfig.SEOUL).toOffsetDateTime());

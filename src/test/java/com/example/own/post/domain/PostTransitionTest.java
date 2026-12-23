@@ -3,7 +3,7 @@ package com.example.own.post.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.own.user.domain.Region;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +22,7 @@ class PostTransitionTest {
     static final Instant DEADLINE = NOW.plus(Duration.ofHours(12));
 
     private Post post(PostStatus status, ClosedReason reason, int confirmed) {
-        Post post = Post.create(7, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", START, START.plusSeconds(7200),
+        Post post = Post.create(7, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", START, START.plusSeconds(7200),
                 DEADLINE, 6, PostConditions.NONE, List.of(), "설명", NOW);
         ReflectionTestUtils.setField(post, "status", status);
         ReflectionTestUtils.setField(post, "closedReason", reason);
@@ -89,7 +89,7 @@ class PostTransitionTest {
     @Test
     void 모집_완료_마감_일정_변경으로_마감이_미래가_되고_자리가_남고_재모집을_고르면_모집_중() {
         Post post = post(PostStatus.CLOSED, ClosedReason.DEADLINE, 3);
-        boolean reopened = post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, Region.BUK_GU, "장소", true, NOW);
+        boolean reopened = post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, GwangjuRegions.BUK_GU, "장소", true, NOW);
         assertThat(reopened).isTrue();
         assertState(post, PostStatus.OPEN, null);
     }
@@ -97,7 +97,7 @@ class PostTransitionTest {
     @Test
     void 모집_중_일정_변경으로_마감이_과거가_되면_모집_완료_마감() {
         Post post = post(PostStatus.OPEN, null, 3);
-        post.changeSchedule(START, START.plusSeconds(7200), NOW.minusSeconds(1), Region.BUK_GU, "장소", null, NOW);
+        post.changeSchedule(START, START.plusSeconds(7200), NOW.minusSeconds(1), GwangjuRegions.BUK_GU, "장소", null, NOW);
         assertState(post, PostStatus.CLOSED, ClosedReason.DEADLINE);
     }
 
@@ -147,7 +147,7 @@ class PostTransitionTest {
         assertThat(cancelled.autoClose(DEADLINE)).isFalse();
         assertThat(cancelled.autoEnd(START.plusSeconds(7200))).isFalse();
         cancelled.changeCapacity(10, NOW);
-        cancelled.changeSchedule(START, START.plusSeconds(7200), null, Region.BUK_GU, "장소", true, NOW);
+        cancelled.changeSchedule(START, START.plusSeconds(7200), null, GwangjuRegions.BUK_GU, "장소", true, NOW);
         assertState(cancelled, PostStatus.CANCELLED, null);
     }
 
@@ -161,7 +161,7 @@ class PostTransitionTest {
         assertThat(ended.autoClose(DEADLINE)).isFalse();
         assertThat(ended.autoEnd(START.plusSeconds(7200))).isFalse();
         ended.changeCapacity(10, NOW);
-        ended.changeSchedule(START, START.plusSeconds(7200), null, Region.BUK_GU, "장소", true, NOW);
+        ended.changeSchedule(START, START.plusSeconds(7200), null, GwangjuRegions.BUK_GU, "장소", true, NOW);
         assertState(ended, PostStatus.ENDED, null);
     }
 
@@ -183,15 +183,15 @@ class PostTransitionTest {
     @Test
     void 모집_완료_마감은_재모집을_고르지_않으면_일정을_바꿔도_닫힌_채다() {
         Post post = post(PostStatus.CLOSED, ClosedReason.DEADLINE, 3);
-        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, Region.BUK_GU, "장소", false, NOW)).isFalse();
-        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, Region.BUK_GU, "장소", null, NOW)).isFalse();
+        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, GwangjuRegions.BUK_GU, "장소", false, NOW)).isFalse();
+        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, GwangjuRegions.BUK_GU, "장소", null, NOW)).isFalse();
         assertState(post, PostStatus.CLOSED, ClosedReason.DEADLINE);
     }
 
     @Test
     void 모집_완료_마감은_정원이_다_찼으면_재모집을_골라도_모집_중이_되지_않는다() {
         Post post = post(PostStatus.CLOSED, ClosedReason.DEADLINE, 6);
-        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, Region.BUK_GU, "장소", true, NOW)).isFalse();
+        assertThat(post.changeSchedule(START, START.plusSeconds(7200), DEADLINE, GwangjuRegions.BUK_GU, "장소", true, NOW)).isFalse();
         assertState(post, PostStatus.CLOSED, ClosedReason.DEADLINE);
     }
 

@@ -10,9 +10,9 @@ import com.example.own.global.config.ClockConfig;
 import com.example.own.global.security.jwt.JwtKeys;
 import com.example.own.global.security.jwt.JwtTestSupport;
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import java.time.Duration;
@@ -58,7 +58,7 @@ class UserProfileControllerTest {
         viewerId = UserRows.insert(jdbc, "구경꾼");
         jdbc.update("update users set bio = '주말마다 칩니다', birth_date = ? where id = ?",
                 today().minusYears(17), targetId);
-        UserRows.insertRegions(jdbc, targetId, Region.BUK_GU, Region.NAM_GU);
+        UserRows.insertRegions(jdbc, targetId, GwangjuRegions.BUK_GU, GwangjuRegions.NAM_GU);
         UserRows.insertSports(jdbc, targetId, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER),
                 new SportPreference(Sport.OTHER, "요가", Level.ENTRY));
     }
@@ -73,7 +73,7 @@ class UserProfileControllerTest {
                           "nickname": "셔틀콕",
                           "profileImageUrl": null,
                           "bio": "주말마다 칩니다",
-                          "regions": ["BUK_GU", "NAM_GU"],
+                          "regions": ["12300", "12270"],
                           "sports": [
                             { "sport": "BADMINTON", "sportOther": null, "level": "BEGINNER" },
                             { "sport": "OTHER", "sportOther": "요가", "level": "ENTRY" }
@@ -110,7 +110,7 @@ class UserProfileControllerTest {
         profile(targetId, viewerId)
                 .andExpect(jsonPath("$.gender").value("FEMALE"))
                 .andExpect(jsonPath("$.ageGroup").isEmpty())
-                .andExpect(jsonPath("$.regions[0]").value("BUK_GU"));
+                .andExpect(jsonPath("$.regions[0]").value("12300"));
     }
 
     @Test

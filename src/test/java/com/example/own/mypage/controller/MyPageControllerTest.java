@@ -14,8 +14,8 @@ import com.example.own.participation.repository.ParticipationRepository;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -75,7 +75,7 @@ class MyPageControllerTest {
     }
 
     private long save(long author, Instant start) {
-        Post post = Post.create(author, "글", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        Post post = Post.create(author, "글", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, PostConditions.NONE, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
