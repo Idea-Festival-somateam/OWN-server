@@ -1,6 +1,7 @@
 package com.example.own.club.repository;
 
 import com.example.own.club.domain.Club;
+import com.example.own.club.domain.ClubKickedMember;
 import com.example.own.club.domain.ClubMember;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
@@ -38,6 +39,16 @@ public final class ClubSpecs {
             Root<ClubMember> member = joined.from(ClubMember.class);
             joined.select(member.get("clubId")).where(cb.equal(member.get("userId"), userId));
             return cb.not(root.get("id").in(joined));
+        };
+    }
+
+    /** 이 사람을 강퇴하지 않은 클럽 (BR-112) */
+    public static Specification<Club> notKickedFrom(long userId) {
+        return (root, query, cb) -> {
+            Subquery<Long> kicked = query.subquery(Long.class);
+            Root<ClubKickedMember> row = kicked.from(ClubKickedMember.class);
+            kicked.select(row.get("clubId")).where(cb.equal(row.get("userId"), userId));
+            return cb.not(root.get("id").in(kicked));
         };
     }
 }

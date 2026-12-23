@@ -6,6 +6,7 @@ import com.example.own.club.domain.ClubJoinType;
 import com.example.own.club.domain.ClubMember;
 import com.example.own.club.dto.ClubJoinResponse;
 import com.example.own.club.repository.ClubJoinRequestRepository;
+import com.example.own.club.repository.ClubKickedMemberRepository;
 import com.example.own.club.repository.ClubMemberRepository;
 import com.example.own.club.repository.ClubRepository;
 import com.example.own.global.error.BusinessException;
@@ -27,15 +28,18 @@ public class ClubJoinService {
     private final ClubRepository clubs;
     private final ClubMemberRepository members;
     private final ClubJoinRequestRepository joinRequests;
+    private final ClubKickedMemberRepository kickedMembers;
     private final UserRepository users;
     private final ClubMemberAdder memberAdder;
     private final Clock clock;
 
     ClubJoinService(ClubRepository clubs, ClubMemberRepository members, ClubJoinRequestRepository joinRequests,
+                    ClubKickedMemberRepository kickedMembers,
                     UserRepository users, ClubMemberAdder memberAdder, Clock clock) {
         this.clubs = clubs;
         this.members = members;
         this.joinRequests = joinRequests;
+        this.kickedMembers = kickedMembers;
         this.users = users;
         this.memberAdder = memberAdder;
         this.clock = clock;
@@ -55,7 +59,9 @@ public class ClubJoinService {
         if (member.isPresent()) {
             return new ClubJoinResponse.Outcome(ClubJoinResponse.joined(clubId, member.get().getRole()), false);
         }
-        // 강퇴 목록(#134)이 생기면 여기서 CLUB_KICKED로 막는다 (BR-46)
+        if (kickedMembers.existsByClubIdAndUserId(clubId, userId)) {
+            throw new BusinessException(ErrorCode.CLUB_KICKED);
+        }
 
         Instant now = clock.instant();
         ClubJoinRequest waiting = findWaiting(clubId, userId, now);

@@ -8,6 +8,7 @@ import com.example.own.club.dto.ClubDetailResponse;
 import com.example.own.club.dto.ClubDetailResponse.Joinable;
 import com.example.own.club.dto.MyJoinRequestResponse;
 import com.example.own.club.repository.ClubJoinRequestRepository;
+import com.example.own.club.repository.ClubKickedMemberRepository;
 import com.example.own.club.repository.ClubMemberRepository;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.user.domain.User;
@@ -22,13 +23,16 @@ class ClubDetailAssembler {
 
     private final ClubMemberRepository members;
     private final ClubJoinRequestRepository joinRequests;
+    private final ClubKickedMemberRepository kickedMembers;
     private final UserRepository users;
     private final Clock clock;
 
-    ClubDetailAssembler(ClubMemberRepository members, ClubJoinRequestRepository joinRequests, UserRepository users,
+    ClubDetailAssembler(ClubMemberRepository members, ClubJoinRequestRepository joinRequests,
+                        ClubKickedMemberRepository kickedMembers, UserRepository users,
                         Clock clock) {
         this.members = members;
         this.joinRequests = joinRequests;
+        this.kickedMembers = kickedMembers;
         this.users = users;
         this.clock = clock;
     }
@@ -53,14 +57,17 @@ class ClubDetailAssembler {
         // '바로 가입'으로 바뀐 클럽이면 신청 중이어도 가입을 다시 눌러 들어올 수 있어서 joinable을 준다 (BR-36)
         boolean onlyWaiting = myJoinRequest != null && club.getJoinType() == ClubJoinType.APPROVAL;
         return ClubDetailResponse.of(club, leader, ClubRole.NOT_A_MEMBER, myJoinRequest,
-                onlyWaiting ? null : joinable(club));
+                onlyWaiting ? null : joinable(club, viewerId));
     }
 
     /**
      * 멤버가 아닌 사람이 가입하거나 신청할 수 있는지. '승인 후 가입'은 정원이 차도 신청을 받는다 (PRD v2 BR-33).
-     * 강퇴 목록(#134)이 생기면 CLUB_KICKED를 먼저 본다.
+     * 강퇴된 사람은 정원과 상관없이 CLUB_KICKED다 (BR-46).
      */
-    private static Joinable joinable(Club club) {
+    private Joinable joinable(Club club, long viewerId) {
+        if (kickedMembers.existsByClubIdAndUserId(club.getId(), viewerId)) {
+            return new Joinable(false, ErrorCode.CLUB_KICKED.name());
+        }
         if (club.getJoinType() == ClubJoinType.INSTANT && club.isFull()) {
             return new Joinable(false, ErrorCode.CLUB_FULL.name());
         }
