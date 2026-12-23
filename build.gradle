@@ -41,6 +41,8 @@ dependencies {
 
 // 평소 테스트(Stop 훅도 이것을 돌린다). 동시성 테스트는 오래 걸려서, Redis 테스트는 Redis가 있어야 해서 뺀다.
 tasks.named('test') {
+    // 테스트가 띄운 Spring 서버를 여러 개 남겨 두고 다시 써서 기본값(512MB)으로는 모자란다
+    maxHeapSize = '1g'
     useJUnitPlatform {
         excludeTags 'concurrency', 'redis'
     }
