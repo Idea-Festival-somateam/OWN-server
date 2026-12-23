@@ -80,6 +80,7 @@ class UserProfileControllerTest {
                           ],
                           "gender": "FEMALE",
                           "ageGroup": 10,
+                          "attendance": { "recordCount": 0, "attendedCount": null, "lateCount": null, "rate": null },
                           "followerCount": 0,
                           "followingCount": 0,
                           "isFollowing": false

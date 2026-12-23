@@ -71,6 +71,7 @@ class MeControllerTest {
                           "regions": [],
                           "sports": [],
                           "preferredTimes": [],
+                          "attendance": { "recordCount": 0, "attendedCount": null, "lateCount": null, "rate": null },
                           "followerCount": 0,
                           "followingCount": 0,
                           "onboardingCompleted": false
@@ -104,6 +105,7 @@ class MeControllerTest {
                             { "sport": "OTHER", "sportOther": "스쿼시", "level": "ENTRY" }
                           ],
                           "preferredTimes": ["WEEKEND_AFTERNOON", "WEEKDAY_EVENING"],
+                          "attendance": { "recordCount": 0, "attendedCount": null, "lateCount": null, "rate": null },
                           "followerCount": 0,
                           "followingCount": 0,
                           "onboardingCompleted": true
