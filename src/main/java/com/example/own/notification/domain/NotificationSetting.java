@@ -59,6 +59,10 @@ public class NotificationSetting {
     @Column(name = "timeout_release", nullable = false)
     private boolean timeoutRelease;
 
+    /** 마감 24시간 전 인원 부족 */
+    @Column(name = "post_shortage", nullable = false)
+    private boolean postShortage;
+
     protected NotificationSetting() {
     }
 
@@ -77,6 +81,7 @@ public class NotificationSetting {
         setting.gameReview = true;
         setting.ownLevelChanged = true;
         setting.timeoutRelease = true;
+        setting.postShortage = true;
         return setting;
     }
 
@@ -93,6 +98,7 @@ public class NotificationSetting {
         this.gameReview = orKeep(request.gameReview(), gameReview);
         this.ownLevelChanged = orKeep(request.ownLevelChanged(), ownLevelChanged);
         this.timeoutRelease = orKeep(request.timeoutRelease(), timeoutRelease);
+        this.postShortage = orKeep(request.postShortage(), postShortage);
     }
 
     private static boolean orKeep(Boolean requested, boolean saved) {
@@ -114,6 +120,7 @@ public class NotificationSetting {
             case REVIEW_OPENED, MVP_SELECTED -> gameReview;
             case OWN_LEVEL_CHANGED -> ownLevelChanged;
             case TIMEOUT_RELEASE_REQUESTED, TIMEOUT_RELEASE_DECIDED -> timeoutRelease;
+            case POST_SHORTAGE -> postShortage;
         };
     }
 
@@ -163,5 +170,9 @@ public class NotificationSetting {
 
     public boolean isTimeoutRelease() {
         return timeoutRelease;
+    }
+
+    public boolean isPostShortage() {
+        return postShortage;
     }
 }

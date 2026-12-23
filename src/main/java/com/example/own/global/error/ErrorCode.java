@@ -33,7 +33,7 @@ public enum ErrorCode {
     // 모집글
     POST_NOT_FOUND(404, "삭제됐거나 없는 모집글이에요."), // 없거나 삭제된 글
     NOT_POST_AUTHOR(403, "작성자만 할 수 있어요."), // 작성자가 아님
-    INVALID_SCHEDULE(400, "일정을 다시 확인해 주세요."), // 시간 규칙 위반. details의 reason: START_IN_PAST, START_TOO_FAR, END_BEFORE_START, DEADLINE_AFTER_START
+    INVALID_SCHEDULE(400, "일정을 다시 확인해 주세요."), // 시간 규칙 위반. details의 reason: START_IN_PAST, START_TOO_FAR, END_BEFORE_START, DEADLINE_AFTER_START, DEADLINE_NOT_LATER (모집 연장)
     INVALID_CAPACITY(400, "정원은 2~50명으로 정해 주세요."), // 정원 2~50 밖
     INVALID_CONDITION(400, "참가 조건을 다시 확인해 주세요."), // 참가 조건 범위 오류
     CAPACITY_BELOW_CONFIRMED(409, "지금 참가한 인원보다 적게 줄일 수 없어요."), // 확정 인원보다 적게 줄임
@@ -41,6 +41,7 @@ public enum ErrorCode {
     REOPEN_DECISION_REQUIRED(409, ""), // 일정 변경 시 재모집 여부 필요
     POST_HAS_PARTICIPANTS(409, "참가자가 있어서 삭제 대신 모집 취소를 해야 해요."), // 참가자 있는데 삭제
     POST_HAS_NO_PARTICIPANTS(409, "참가자가 없으면 삭제할 수 있어요."), // 참가자 없는데 모집 취소
+    DEADLINE_NOT_EXTENDABLE(409, "마감 시간을 미룰 수 없는 모임이에요."), // 마감 시간을 정하지 않음, 정원이 참, 시작·종료·취소됨
     POST_ALREADY_STARTED(409, "이미 시작한 모임은 취소할 수 없어요."), // 시작 후 삭제·취소
     TOO_MANY_IMAGES(400, "사진은 3장까지 올릴 수 있어요."), // 모집글 사진 4장 이상
 
