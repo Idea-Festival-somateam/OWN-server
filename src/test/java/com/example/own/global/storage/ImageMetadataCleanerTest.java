@@ -54,6 +54,55 @@ class ImageMetadataCleanerTest {
     }
 
     @Test
+    void jpg의_IPTC에_적힌_장소_이름은_뺀다() throws Exception {
+        byte[] original = realJpeg();
+        // 8BIM 0x0404(IPTC) 안의 2:92 Sub-location
+        byte[] place = "Gwangju OO Apt".getBytes(StandardCharsets.UTF_8);
+        byte[] iptc = concat(new byte[] {0x1C, 0x02, 0x5C, 0, (byte) place.length}, place);
+        byte[] photoshop = segment(0xED, concat("Photoshop 3.0\0".getBytes(StandardCharsets.ISO_8859_1),
+                new byte[] {'8', 'B', 'I', 'M', 0x04, 0x04, 0, 0, 0, 0, 0, (byte) iptc.length}, iptc));
+
+        byte[] cleaned = clean(insertAfterSoi(original, photoshop), ImageType.JPEG);
+
+        assertThat(cleaned).isEqualTo(original);
+    }
+
+    @Test
+    void 구간_사이에_다른_값이_끼어_있는_jpg도_받고_낀_값은_버린다() throws Exception {
+        byte[] original = realJpeg();
+        byte[] exif = app1(exifWithGps(ByteOrder.LITTLE_ENDIAN));
+        byte[] zeros = new byte[5];
+        // 구간 길이를 실제보다 짧게 적으면 끝부분이 구간 밖에 남는다. 그 안에 위치 글자가 있을 수 있다.
+        byte[] leftover = concat(new byte[] {(byte) 0xFF, 0x00}, "35.1595N".getBytes(StandardCharsets.ISO_8859_1));
+
+        byte[] cleaned = clean(insertAfterSoi(original, concat(exif, zeros, leftover, new byte[] {(byte) 0xFF})),
+                ImageType.JPEG);
+
+        assertThat(cleaned).isEqualTo(clean(insertAfterSoi(original, exif), ImageType.JPEG));
+        assertThat(ImageIO.read(new ByteArrayInputStream(cleaned)).getWidth()).isEqualTo(16);
+    }
+
+    @Test
+    void 끝_표시가_없는_jpg도_받는다() throws Exception {
+        byte[] original = realJpeg();
+        byte[] withoutEoi = Arrays.copyOf(original, original.length - 2);
+
+        assertThat(clean(withoutEoi, ImageType.JPEG)).isEqualTo(withoutEoi);
+    }
+
+    @Test
+    void 시그니처만_jpg이고_그림이_없으면_깨진_사진이다() {
+        byte[] garbage = concat(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
+                "not a picture".getBytes(StandardCharsets.ISO_8859_1));
+        byte[] garbageWithEoi = concat(new byte[] {(byte) 0xFF, (byte) 0xD8, 'x', 'y', (byte) 0xFF, (byte) 0xD9});
+
+        for (byte[] broken : new byte[][] {garbage, garbageWithEoi}) {
+            assertThatThrownBy(() -> ImageMetadataCleaner.removeLocation(broken, ImageType.JPEG))
+                    .isInstanceOf(ImageMetadataCleaner.MalformedImageException.class);
+        }
+    }
+
+    @Test
     void GPS를_고칠_수_없게_깨진_EXIF는_통째로_뺀다() throws Exception {
         byte[] original = realJpeg();
         byte[] exif = exifWithGps(ByteOrder.LITTLE_ENDIAN);
