@@ -2,6 +2,10 @@ package com.example.own.club.repository;
 
 import com.example.own.club.domain.Club;
 import jakarta.persistence.LockModeType;
+import com.example.own.user.domain.Region;
+import com.example.own.user.domain.Sport;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -21,4 +25,10 @@ public interface ClubRepository extends JpaRepository<Club, Long>, JpaSpecificat
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Club c where c.id = :id")
     Optional<Club> findByIdForUpdate(@Param("id") long id);
+
+    @Query("select c.id from Club c where c.id in :ids and c.sport = :sport order by c.id")
+    List<Long> findIdsBySport(@Param("ids") Collection<Long> ids, @Param("sport") Sport sport);
+
+    @Query("select c.id from Club c where c.sport = :sport and c.region in :regions order by c.id")
+    List<Long> findIdsBySportAndRegions(@Param("sport") Sport sport, @Param("regions") Collection<Region> regions);
 }

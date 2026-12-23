@@ -35,7 +35,7 @@ class NotificationSettingControllerTest {
              "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true,
              "clubJoinRequest":true,"clubJoinResult":true,"clubKicked":true,"clubRoleChanged":true,
              "attendanceRequested":true,"attendanceNoShow":true,"gameReview":true,"ownLevelChanged":true,
-             "moderation":true,"timeoutRelease":true,"postShortage":true}""";
+             "moderation":true,"timeoutRelease":true,"postShortage":true,"promotedPost":true,"clubPromotion":true}""";
 
     @Autowired
     WebApplicationContext context;
@@ -71,7 +71,7 @@ class NotificationSettingControllerTest {
                  "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false,
                  "clubJoinRequest":false,"clubJoinResult":false,"clubKicked":true,"clubRoleChanged":true,
                  "attendanceRequested":true,"attendanceNoShow":true,"gameReview":false,"ownLevelChanged":false,
-                 "moderation":true,"timeoutRelease":false,"postShortage":false}""";
+                 "moderation":true,"timeoutRelease":false,"postShortage":false,"promotedPost":false,"clubPromotion":false}""";
 
         put(meId, body).andExpect(status().isOk()).andExpect(content().json(body, true));
         get(meId).andExpect(content().json(body, true));

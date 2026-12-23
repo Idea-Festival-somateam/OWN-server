@@ -108,6 +108,11 @@ public enum ErrorCode {
     RELEASE_REQUEST_NOT_FOUND(404, "해제 요청을 찾을 수 없어요."), // 없거나 다른 클럽의 요청
     RELEASE_REQUEST_NOT_PENDING(409, "이미 처리된 해제 요청이에요."), // 이미 처리했거나 만료됨
 
+    // 홍보
+    PROMOTION_ALREADY_SENT(409, "홍보는 모집글마다 한 번만 보낼 수 있어요."), // 자동 홍보와 직접 홍보를 합쳐서 한 번
+    PROMOTION_AUDIENCE_NOT_ALLOWED(400, "이 모집글은 고른 대상에게 홍보할 수 없어요."), // 예: '멤버만' 글을 클럽 밖으로, 기타 종목
+    PROMOTION_NO_TARGET(409, "지금은 홍보를 받을 사람이 없어요."), // 보낸 것으로 치지 않는다
+
     // 추천·AI
     MESSAGE_TOO_LONG(400, "글자 수를 줄여 주세요."), // AI 500자, 채팅·메시지 요청 1000자 초과
     AI_TIMEOUT(504, "AI 추천이 늦어지고 있어요. 잠시 후 다시 시도해 주세요."), // Claude 응답 지연

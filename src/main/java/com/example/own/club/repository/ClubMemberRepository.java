@@ -48,6 +48,22 @@ public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
             """)
     List<Long> findStaffIds(@Param("clubIds") Collection<Long> clubIds);
 
+    record Staff(long clubId, long userId) {
+    }
+
+    /** 주어진 클럽들의 클럽장과 운영진을 클럽마다. 두 클럽을 운영하는 사람은 두 번 나온다 */
+    @Query("""
+            select new com.example.own.club.repository.ClubMemberRepository$Staff(m.clubId, m.userId)
+            from ClubMember m
+            where m.clubId in :clubIds and m.role in (com.example.own.club.domain.ClubRole.LEADER,
+                                                      com.example.own.club.domain.ClubRole.STAFF)
+            order by m.id
+            """)
+    List<Staff> findStaffOf(@Param("clubIds") Collection<Long> clubIds);
+
+    @Query("select m.userId from ClubMember m where m.clubId = :clubId")
+    Set<Long> findUserIds(@Param("clubId") long clubId);
+
     @Modifying
     @Query("delete from ClubMember m where m.clubId = :clubId")
     void deleteAllOfClub(@Param("clubId") long clubId);

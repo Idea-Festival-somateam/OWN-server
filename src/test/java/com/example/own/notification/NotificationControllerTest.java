@@ -95,7 +95,8 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.content[1].requestId").value((Object) null))
                 .andExpect(jsonPath("$.content[1].read").value(false))
                 .andExpect(jsonPath("$.content[1].createdAt").value("2026-12-02T22:30:00+09:00"))
-                .andExpect(jsonPath("$.content[1].length()").value(9))
+                .andExpect(jsonPath("$.content[1].aiGenerated").value(false))
+                .andExpect(jsonPath("$.content[1].length()").value(10))
                 .andExpect(jsonPath("$.nextCursor").value((Object) null))
                 .andExpect(jsonPath("$.hasNext").value(false));
     }
@@ -290,8 +291,8 @@ class NotificationControllerTest {
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(con -> {
             var ps = con.prepareStatement("""
-                    insert into notifications (user_id, type, title, body, post_id, request_id, is_read, created_at)
-                    values (?, ?, ?, ?, ?, ?, ?, ?)
+                    insert into notifications (user_id, type, title, body, post_id, request_id, ai_generated, is_read, created_at)
+                    values (?, ?, ?, ?, ?, ?, false, ?, ?)
                     """, new String[] {"id"});
             ps.setLong(1, userId);
             ps.setString(2, type);

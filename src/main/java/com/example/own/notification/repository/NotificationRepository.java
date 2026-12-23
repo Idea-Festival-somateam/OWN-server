@@ -1,7 +1,11 @@
 package com.example.own.notification.repository;
 
 import com.example.own.notification.domain.Notification;
+import com.example.own.notification.domain.NotificationType;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +24,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     List<Notification> findPage(@Param("userId") long userId, @Param("beforeId") Long beforeId, Limit limit);
 
     long countByUserIdAndReadFalse(long userId);
+
+    /** 주어진 사람 중 since부터 그 종류의 알림을 count개 이상 받은 사람 */
+    @Query("""
+            select n.userId from Notification n
+            where n.userId in :userIds and n.type = :type and n.createdAt >= :since
+            group by n.userId having count(n) >= :count
+            """)
+    Set<Long> findReceivedAtLeast(@Param("userIds") Collection<Long> userIds, @Param("type") NotificationType type,
+                                  @Param("since") Instant since, @Param("count") long count);
 
     /** 본인 알림만 찾는다. 남의 알림이면 비어 있다 */
     Optional<Notification> findByIdAndUserId(long id, long userId);

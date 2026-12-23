@@ -10,10 +10,10 @@ import java.time.OffsetDateTime;
  * 모집글 알림은 postId가 있고 requestId가 null, 메시지 요청 알림은 그 반대다. 연합 알림은 clubId(받는 사람의 클럽)만 있다.
  */
 public record NotificationResponse(long notificationId, NotificationType type, String title, String body,
-                                   Long postId, Long requestId, Long clubId, boolean read, OffsetDateTime createdAt) {
+                                   Long postId, Long requestId, Long clubId, boolean aiGenerated, boolean read, OffsetDateTime createdAt) {
 
     public static NotificationResponse from(Notification n) {
         return new NotificationResponse(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.getPostId(),
-                n.getRequestId(), n.getClubId(), n.isRead(), ClockConfig.toSeoul(n.getCreatedAt()));
+                n.getRequestId(), n.getClubId(), n.isAiGenerated(), n.isRead(), ClockConfig.toSeoul(n.getCreatedAt()));
     }
 }

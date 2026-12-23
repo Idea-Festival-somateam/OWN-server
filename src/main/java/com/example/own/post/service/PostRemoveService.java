@@ -16,6 +16,7 @@ import com.example.own.participation.repository.ParticipationRepository;
 import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostDetailResponse;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.promotion.service.PromotionRecords;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class PostRemoveService {
     private final Clock clock;
     private final PostManagers managers;
     private final AttendanceRecords attendanceRecords;
+    private final PromotionRecords promotionRecords;
 
     PostRemoveService(
             PostRepository posts,
@@ -43,7 +45,9 @@ public class PostRemoveService {
             NotificationSender notificationSender,
             Clock clock,
             PostManagers managers,
-            AttendanceRecords attendanceRecords) {
+            AttendanceRecords attendanceRecords,
+            PromotionRecords promotionRecords) {
+        this.promotionRecords = promotionRecords;
         this.attendanceRecords = attendanceRecords;
         this.managers = managers;
         this.posts = posts;
@@ -75,6 +79,7 @@ public class PostRemoveService {
 
         posts.delete(post);
         attendanceRecords.postDeleted(postId);
+        promotionRecords.postDeleted(postId);
         activityRecorder.forgetPost(postId);
         events.publish(new EventPayload.PostDeleted(postId));
     }

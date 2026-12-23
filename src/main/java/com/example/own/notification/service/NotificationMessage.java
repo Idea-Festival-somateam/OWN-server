@@ -25,7 +25,12 @@ import java.util.stream.Collectors;
  * 맞췄고, 나머지 종류의 문구는 제안이다. 팀이 정하면 여기만 바꾼다.
  */
 public record NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
-                                  Long requestId, Long clubId) {
+                                  Long requestId, Long clubId, boolean aiGenerated) {
+
+    public NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
+                               Long requestId, Long clubId) {
+        this(userId, type, title, body, postId, requestId, clubId, false);
+    }
 
     /** 모집글이나 메시지 요청에 연결된 알림 */
     public NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
@@ -43,6 +48,27 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         }
         title = cut(title, Notification.TITLE_MAX);
         body = cut(body, Notification.BODY_MAX);
+    }
+
+    Notification toNotification(Instant createdAt) {
+        return new Notification(userId, type, title, body, postId, requestId, clubId, aiGenerated, createdAt);
+    }
+
+    /** 추천 모임 → 홍보 대상 개인 (PRD v2 BR-90, BR-108). 본문이 홍보 문구다. */
+    public static NotificationMessage promotedPost(long userId, long postId, String message, boolean aiGenerated) {
+        return new NotificationMessage(userId, NotificationType.PROMOTED_POST, "추천 모임이 있어요", message, postId,
+                null, null, aiGenerated);
+    }
+
+    /**
+     * 클럽 홍보 → 대상 클럽의 클럽장과 운영진 (PRD v2 BR-90, BR-108). 본문이 홍보 문구다.
+     *
+     * @param clubId 홍보를 받은 클럽
+     */
+    public static NotificationMessage clubPromoted(long userId, long postId, long clubId, String message,
+                                                   boolean aiGenerated) {
+        return new NotificationMessage(userId, NotificationType.CLUB_PROMOTED, "우리 클럽에 홍보가 왔어요", message,
+                postId, null, clubId, aiGenerated);
     }
 
     /** 새 참가자가 확정됨 → 작성자 (BR-26). */

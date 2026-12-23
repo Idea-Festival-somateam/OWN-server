@@ -11,12 +11,13 @@ public record NotificationSettingsResponse(boolean participationConfirmed, boole
                                            boolean attendanceRequested, boolean attendanceNoShow,
                                            boolean gameReview, boolean ownLevelChanged,
                                            boolean moderation, boolean timeoutRelease,
-                                           boolean postShortage) {
+                                           boolean postShortage, boolean promotedPost, boolean clubPromotion) {
 
     public static NotificationSettingsResponse from(NotificationSetting s) {
         return new NotificationSettingsResponse(true, true, s.isPostCancelled(), s.isParticipationCancelled(),
                 s.isPostClosed(), s.isMessageRequest(), s.isChatBanner(), s.isAlliance(),
                 s.isClubJoinRequest(), s.isClubJoinResult(), true, true, true, true, s.isGameReview(),
-                s.isOwnLevelChanged(), true, s.isTimeoutRelease(), s.isPostShortage());
+                s.isOwnLevelChanged(), true, s.isTimeoutRelease(), s.isPostShortage(),
+                s.isPromotedPost(), s.isClubPromotion());
     }
 }

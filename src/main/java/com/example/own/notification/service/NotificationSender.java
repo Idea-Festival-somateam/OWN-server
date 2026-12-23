@@ -1,6 +1,5 @@
 package com.example.own.notification.service;
 
-import com.example.own.notification.domain.Notification;
 import com.example.own.notification.repository.NotificationRepository;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -88,10 +87,8 @@ public class NotificationSender {
             if (!settingService.allows(message.userId(), message.type())) {
                 return null;
             }
-            return notificationRepository.save(new Notification(
-                    message.userId(), message.type(), message.title(), message.body(),
-                    message.postId(), message.requestId(), message.clubId(),
-                    clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId();
+            return notificationRepository.save(
+                    message.toNotification(clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId();
         });
     }
 
