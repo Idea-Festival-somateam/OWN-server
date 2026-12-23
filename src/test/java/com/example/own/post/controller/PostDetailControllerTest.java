@@ -384,4 +384,36 @@ class PostDetailControllerTest {
 
         detail(postId, otherId).andExpect(jsonPath("$.joinable.reason").value("CAPACITY_FULL"));
     }
+
+    @Test
+    void 작성자와_차단_관계면_어느_쪽이_차단했든_신청_불가_BLOCKED_USER이다() throws Exception {
+        long blockedByAuthor = UserRows.insert(jdbc, "차단당한사람");
+        block(otherId, authorId);
+        block(authorId, blockedByAuthor);
+
+        for (long viewer : new long[] {otherId, blockedByAuthor}) {
+            detail(postId, viewer)
+                    .andExpect(jsonPath("$.joinable.available").value(false))
+                    .andExpect(jsonPath("$.joinable.reason").value("BLOCKED_USER"));
+        }
+        // 로그인하지 않은 사람에게는 차단을 따지지 않는다
+        detail(postId, null).andExpect(jsonPath("$.joinable.available").value(true));
+    }
+
+    @Test
+    void 이미_확정된_회원은_차단_관계가_돼도_CONFIRMED이고_이유_코드는_없다() throws Exception {
+        confirm(postId, otherId);
+        block(authorId, otherId);
+
+        detail(postId, otherId)
+                .andExpect(jsonPath("$.myParticipation").value("CONFIRMED"))
+                .andExpect(jsonPath("$.joinable.available").value(false))
+                .andExpect(jsonPath("$.joinable.reason").value((Object) null));
+    }
+
+    private void block(long blocker, long blocked) {
+        em.flush();
+        jdbc.update("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blocker, blocked);
+        em.clear();
+    }
 }

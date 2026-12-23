@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -308,6 +309,91 @@ class ParticipationJoinControllerTest {
         sql("update posts set confirmed_count = 6, status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
 
         assertRejected(join(userId), 409, "POST_NOT_OPEN");
+    }
+
+    // --- 차단 (BR-25) ---
+
+    private void block(long blocker, long blocked) {
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blocker, blocked);
+    }
+
+    @Test
+    void 내가_차단한_사람의_글에는_신청할_수_없다_BLOCKED_USER() throws Exception {
+        block(userId, authorId);
+
+        assertRejected(join(userId), 403, "BLOCKED_USER");
+        assertThat(storedPost().getConfirmedCount()).isEqualTo(1);
+        verify(notificationSender, never()).send(any());
+    }
+
+    @Test
+    void 나를_차단한_사람의_글에도_신청할_수_없다_BLOCKED_USER() throws Exception {
+        block(authorId, userId);
+
+        assertRejected(join(userId), 403, "BLOCKED_USER");
+        assertThat(storedPost().getConfirmedCount()).isEqualTo(1);
+        verify(notificationSender, never()).send(any());
+    }
+
+    @Test
+    void 차단을_해제하면_신청할_수_있다() throws Exception {
+        block(userId, authorId);
+        assertRejected(join(userId), 403, "BLOCKED_USER");
+
+        mvc.perform(delete("/v1/blocks/" + authorId)
+                        .header("Authorization", "Bearer " + tokenProvider.issueAccess(userId).value()))
+                .andExpect(status().isNoContent());
+
+        join(userId).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(storedPost().getConfirmedCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 서로_차단했으면_내_차단만_풀어도_아직_신청할_수_없다() throws Exception {
+        block(userId, authorId);
+        block(authorId, userId);
+
+        mvc.perform(delete("/v1/blocks/" + authorId)
+                        .header("Authorization", "Bearer " + tokenProvider.issueAccess(userId).value()))
+                .andExpect(status().isNoContent());
+
+        join(userId).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLOCKED_USER"));
+        assertThat(participations.count()).isZero();
+    }
+
+    @Test
+    void 이미_확정된_사람은_그_뒤에_차단_관계가_돼도_다시_요청하면_200과_기존_참가_정보를_준다() throws Exception {
+        String first = join(userId).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long participationId = Long.parseLong(com.jayway.jsonpath.JsonPath.read(first, "$.participationId").toString());
+        block(authorId, userId);
+
+        join(userId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participationId").value(participationId))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.post.confirmedCount").value(2));
+
+        assertThat(participations.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 취소했던_사람도_차단_관계가_되면_다시_신청할_수_없다() throws Exception {
+        Participation cancelled = Participation.confirm(postId, userId, Instant.now());
+        cancelled.cancel(Instant.now());
+        participations.saveAndFlush(cancelled);
+        block(authorId, userId);
+
+        join(userId).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLOCKED_USER"));
+        assertThat(participations.existsByPostIdAndUserIdAndStatus(postId, userId, ParticipationStatus.CONFIRMED)).isFalse();
+    }
+
+    @Test
+    void 작성자가_아닌_참가자와_차단_관계인_것은_신청을_막지_않는다() throws Exception {
+        long participant = newUser("other@example.com", "다른사람");
+        join(participant).andExpect(status().isCreated());
+        block(userId, participant);
+
+        join(userId).andExpect(status().isCreated());
     }
 
     // --- 참가 조건 (BR-02) ---

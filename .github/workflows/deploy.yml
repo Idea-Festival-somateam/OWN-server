@@ -1,0 +1,69 @@
+name: Deploy
+
+# main에 머지(push)되면 GSM SV VM에 배포한다. 개발은 dev, 배포는 main이다.
+# 배포 순서는 deploy/remote-deploy.sh (백업 → 빌드 → DB 변경 SQL → 재시작 → 확인, 실패하면 이전 이미지로 되돌림).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# VM 한 대에 동시에 배포하지 않는다 (서버와 채팅 서버가 같은 큐를 쓴다)
+concurrency:
+  group: deploy-vm
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+      VM_PORT: ${{ secrets.VM_PORT }}
+      VM_USER: ${{ secrets.VM_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH 준비
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: 소스 묶어서 올리기
+        run: |
+          git archive --format=tar.gz -o release.tgz HEAD
+          ssh_vm() { ssh -i ~/.ssh/id_deploy -p "$VM_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 "$VM_USER@$VM_HOST" "$@"; }
+          for i in 1 2 3 4 5; do
+            if ssh_vm "cat > /tmp/own-server-release.tgz" < release.tgz; then ok=1; break; fi
+            echo "올리기 실패, 재시도 $i"; sleep 10
+          done
+          [ "${ok:-0}" = 1 ]
+
+      - name: VM에서 배포 시작
+        run: |
+          ssh_vm() { ssh -i ~/.ssh/id_deploy -p "$VM_PORT" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 "$VM_USER@$VM_HOST" "$@"; }
+          # 연결이 끊겨도 배포가 계속되도록 VM에서 백그라운드로 돌리고, 아래에서 결과를 확인한다
+          for i in 1 2 3 4 5; do
+            if ssh_vm 'cd ~/OWN-server && rm -f /tmp/deploy-server.status && rm -rf src db deploy && tar xzf /tmp/own-server-release.tgz && chmod +x deploy/*.sh && (setsid nohup sh -c "flock /tmp/own-deploy.lock bash deploy/remote-deploy.sh > /tmp/deploy-server.log 2>&1; echo \$? > /tmp/deploy-server.status" > /dev/null 2>&1 &) ; echo started'; then ok=1; break; fi
+            echo "시작 실패, 재시도 $i"; sleep 10
+          done
+          [ "${ok:-0}" = 1 ]
+
+      - name: 배포 끝날 때까지 기다리기
+        run: |
+          ssh_vm() { ssh -i ~/.ssh/id_deploy -p "$VM_PORT" -o BatchMode=yes -o ConnectTimeout=20 "$VM_USER@$VM_HOST" "$@"; }
+          for i in $(seq 1 180); do
+            sleep 15
+            out=$(ssh_vm 'cat /tmp/deploy-server.status 2>/dev/null || echo RUNNING' 2>/dev/null) || continue
+            if [ "$out" != "RUNNING" ]; then status="$out"; break; fi
+          done
+          echo "---- 배포 로그 ----"
+          for i in 1 2 3; do ssh_vm 'cat /tmp/deploy-server.log' && break || sleep 5; done
+          [ "${status:-timeout}" = "0" ]

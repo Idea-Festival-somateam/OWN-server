@@ -69,7 +69,8 @@ public class AiCandidateFinder {
             List<Post> batch = search.openPostsByStart(userId, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
-                        sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null));
+                        sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null),
+                        excludedAuthors.contains(post.getAuthorId()));
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {
                     found.add(candidate(post));
                     if (found.size() == MAX_CANDIDATES) {
