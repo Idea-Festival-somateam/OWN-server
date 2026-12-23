@@ -10,6 +10,7 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.promotion.domain.PromotionAudience;
+import com.example.own.promotion.domain.PromotionDraft;
 import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Sport;
@@ -64,6 +65,7 @@ class PromotionConcurrencyTest {
     void cleanUp() {
         for (long postId : postIds) {
             jdbc.update("delete from promotions where post_id = ?", postId);
+            jdbc.update("delete from promotion_plans where post_id = ?", postId);
             jdbc.update("delete from notifications where post_id = ?", postId);
             jdbc.update("delete from posts where id = ?", postId);
         }
@@ -108,6 +110,44 @@ class PromotionConcurrencyTest {
                         .isEqualTo(ErrorCode.PROMOTION_NO_TARGET));
         assertThat(results).filteredOn(Exception.class::isInstance).hasSize(3);
         assertThat(followers).allSatisfy(follower -> assertThat(received(follower)).isEqualTo(3));
+    }
+
+    @RepeatedTest(5)
+    void 자동_홍보와_직접_홍보가_겹쳐도_한_번만_나간다() throws Exception {
+        long author = user();
+        long follower = follower(author);
+        long postId = post(author);
+        promotions.changeAuto(postId, author, true);
+        PromotionFacts facts = promotions.autoFacts(postId).orElseThrow();
+        Callable<Object> auto = () -> DeadlockRetry.run(
+                () -> promotions.sendAuto(postId, facts, new PromotionDraft("자동 문구", true)));
+
+        List<Object> results = together(List.of(auto, () -> send(postId, author), auto, () -> send(postId, author)));
+
+        assertThat(results).filteredOn(BusinessException.class::isInstance).hasSize(3)
+                .allSatisfy(e -> assertThat(((BusinessException) e).errorCode())
+                        .isEqualTo(ErrorCode.PROMOTION_ALREADY_SENT));
+        assertThat(received(follower)).isEqualTo(1);
+    }
+
+    @RepeatedTest(5)
+    void 초안_저장과_자동_켜기가_처음에_겹쳐도_둘_다_남는다() throws Exception {
+        long author = user();
+        long postId = post(author);
+
+        List<Object> results = together(List.of(
+                () -> {
+                    promotions.rememberDraft(postId, author, new PromotionDraft("초안", true));
+                    return "ok";
+                },
+                () -> {
+                    promotions.changeAuto(postId, author, true);
+                    return "ok";
+                }));
+
+        assertThat(results).containsOnly("ok");
+        assertThat(jdbc.queryForMap("select auto_enabled, draft_message from promotion_plans where post_id = ?",
+                postId)).containsEntry("auto_enabled", true).containsEntry("draft_message", "초안");
     }
 
     private Object send(long postId, long author) {

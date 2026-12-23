@@ -6,10 +6,12 @@ import com.example.own.global.error.ErrorResponse.Detail;
 import com.example.own.global.persistence.DeadlockRetry;
 import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.moderation.service.ContentModerator;
+import com.example.own.promotion.domain.PromotionDraft;
 import com.example.own.promotion.dto.PromotionRequest;
 import com.example.own.promotion.dto.PromotionResponse;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
@@ -32,10 +34,15 @@ public class PromotionSendService {
      *                           나머지는 {@link PromotionService#send}
      */
     public PromotionResponse send(long postId, long userId, PromotionRequest request) {
-        PromotionService.Order order = new PromotionService.Order(postId, userId,
+        PromotionService.Order written = new PromotionService.Order(postId, userId,
                 EnumSet.copyOf(request.audiences()), request.message(), false, false);
-        promotions.checkSendable(order);
-        inspect(request.message());
+        Optional<PromotionDraft> unchanged = promotions.checkSendable(written);
+        // 마지막 초안 그대로면 검사하지 않는다 (BR-93)
+        if (unchanged.isEmpty()) {
+            inspect(request.message());
+        }
+        PromotionService.Order order = written.withAiGenerated(
+                unchanged.map(PromotionDraft::aiGenerated).orElse(false));
         // 검사하는 동안 마감되거나 다른 운영진이 먼저 보냈을 수 있어서, 보낼 때 규칙을 다시 본다
         return PromotionResponse.from(DeadlockRetry.run(() -> promotions.send(order)));
     }

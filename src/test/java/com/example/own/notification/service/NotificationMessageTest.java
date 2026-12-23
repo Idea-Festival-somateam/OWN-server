@@ -165,4 +165,12 @@ class NotificationMessageTest {
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.OWN_LEVEL_CHANGED, "t", "b", 1L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void 자동_홍보_알림은_문구가_200자여도_받은_수가_잘리지_않는다() {
+        NotificationMessage message = NotificationMessage.promotionSent(1, 2, "가".repeat(200), 30, 10, true);
+
+        assertThat(message.body()).endsWith("(개인 30명, 클럽 10곳에 보냈어요)").hasSizeLessThanOrEqualTo(255);
+        assertThat(message.aiGenerated()).isTrue();
+    }
 }

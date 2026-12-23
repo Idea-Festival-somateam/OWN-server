@@ -5,6 +5,7 @@ import com.example.own.notification.service.NotificationSender;
 import com.example.own.post.domain.Post;
 import com.example.own.post.repository.PostRepository;
 import java.time.Instant;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,8 +18,10 @@ class PostShortageNotifier {
 
     private final PostRepository posts;
     private final NotificationSender notifications;
+    private final ApplicationEventPublisher events;
 
-    PostShortageNotifier(PostRepository posts, NotificationSender notifications) {
+    PostShortageNotifier(PostRepository posts, NotificationSender notifications, ApplicationEventPublisher events) {
+        this.events = events;
         this.posts = posts;
         this.notifications = notifications;
     }
@@ -32,6 +35,7 @@ class PostShortageNotifier {
         }
         notifications.send(NotificationMessage.postShortage(post.getAuthorId(), postId, post.getTitle(),
                 post.getDeadlineAt(), post.getConfirmedCount(), post.getCapacity()));
+        events.publishEvent(new PostShortageNotified(postId));
         return true;
     }
 }
