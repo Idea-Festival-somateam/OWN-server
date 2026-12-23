@@ -59,6 +59,10 @@ public class NotificationSetting {
     @Column(name = "timeout_release", nullable = false)
     private boolean timeoutRelease;
 
+    /** 자동 홍보 보냄 (작성자가 받는다) */
+    @Column(name = "auto_promotion_sent", nullable = false)
+    private boolean autoPromotionSent;
+
     /** 추천 모임. 끄면 홍보 대상에서 빠진다 (PRD v2 BR-91) */
     @Column(name = "promoted_post", nullable = false)
     private boolean promotedPost;
@@ -85,6 +89,7 @@ public class NotificationSetting {
         setting.gameReview = true;
         setting.ownLevelChanged = true;
         setting.timeoutRelease = true;
+        setting.autoPromotionSent = true;
         setting.promotedPost = true;
         setting.clubPromotion = true;
         return setting;
@@ -103,6 +108,7 @@ public class NotificationSetting {
         this.gameReview = orKeep(request.gameReview(), gameReview);
         this.ownLevelChanged = orKeep(request.ownLevelChanged(), ownLevelChanged);
         this.timeoutRelease = orKeep(request.timeoutRelease(), timeoutRelease);
+        this.autoPromotionSent = orKeep(request.autoPromotionSent(), autoPromotionSent);
         this.promotedPost = orKeep(request.promotedPost(), promotedPost);
         this.clubPromotion = orKeep(request.clubPromotion(), clubPromotion);
     }
@@ -126,6 +132,7 @@ public class NotificationSetting {
             case REVIEW_OPENED, MVP_SELECTED -> gameReview;
             case OWN_LEVEL_CHANGED -> ownLevelChanged;
             case TIMEOUT_RELEASE_REQUESTED, TIMEOUT_RELEASE_DECIDED -> timeoutRelease;
+            case PROMOTION_SENT -> autoPromotionSent;
             case PROMOTED_POST -> promotedPost;
             case CLUB_PROMOTED -> clubPromotion;
         };
@@ -173,6 +180,10 @@ public class NotificationSetting {
 
     public boolean isOwnLevelChanged() {
         return ownLevelChanged;
+    }
+
+    public boolean isAutoPromotionSent() {
+        return autoPromotionSent;
     }
 
     public boolean isPromotedPost() {

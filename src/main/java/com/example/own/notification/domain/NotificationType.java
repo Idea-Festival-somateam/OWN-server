@@ -56,7 +56,9 @@ public enum NotificationType {
     /** 추천 모임 → 홍보 대상 개인 */
     PROMOTED_POST,
     /** 클럽 홍보 → 대상 클럽의 클럽장과 운영진 */
-    CLUB_PROMOTED;
+    CLUB_PROMOTED,
+    /** 자동 홍보를 보냄 → 작성자 */
+    PROMOTION_SENT;
 
     /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {

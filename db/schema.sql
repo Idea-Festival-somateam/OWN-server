@@ -161,6 +161,7 @@
 
     create table notification_settings (
         alliance bit not null,
+        auto_promotion_sent bit not null,
         chat_banner bit not null,
         club_join_request bit not null,
         club_join_result bit not null,
@@ -188,7 +189,7 @@
         user_id bigint not null,
         title varchar(50) not null,
         body varchar(255) not null,
-        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT') not null,
+        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','PROMOTION_SENT','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT') not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -268,6 +269,14 @@
         sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
         status enum ('CANCELLED','CLOSED','ENDED','OPEN') not null,
         primary key (id)
+    ) engine=InnoDB;
+
+    create table promotion_plans (
+        auto_enabled bit not null,
+        draft_ai_generated bit not null,
+        post_id bigint not null,
+        draft_message varchar(200),
+        primary key (post_id)
     ) engine=InnoDB;
 
     create table promotions (

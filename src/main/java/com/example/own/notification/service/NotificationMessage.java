@@ -71,6 +71,14 @@ public record NotificationMessage(long userId, NotificationType type, String tit
                 postId, null, clubId, aiGenerated);
     }
 
+    /** 자동 홍보를 보냄 → 작성자 (PRD v2 BR-93, BR-108). 본문에 보낸 문구와 받은 수가 있다. */
+    public static NotificationMessage promotionSent(long userId, long postId, String message, int userCount,
+                                                    int clubCount, boolean aiGenerated) {
+        return new NotificationMessage(userId, NotificationType.PROMOTION_SENT, "자동 홍보를 보냈어요",
+                message + "\n(개인 " + userCount + "명, 클럽 " + clubCount + "곳에 보냈어요)", postId, null, null,
+                aiGenerated);
+    }
+
     /** 새 참가자가 확정됨 → 작성자 (BR-26). */
     public static NotificationMessage participationConfirmed(long authorId, long postId, String postTitle,
                                                              String participantNickname) {

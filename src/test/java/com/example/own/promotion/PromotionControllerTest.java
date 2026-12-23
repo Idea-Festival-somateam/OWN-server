@@ -1,7 +1,10 @@
 package com.example.own.promotion;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -9,12 +12,15 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.club.domain.ClubJoinType;
 import com.example.own.club.domain.ClubRole;
+import com.example.own.global.claude.ClaudeClient;
+import com.example.own.global.claude.ClaudeUnavailableException;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -35,7 +41,9 @@ import com.example.own.user.domain.PreferredTime;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -82,6 +90,9 @@ class PromotionControllerTest {
     /** 걸리지 않는 것이 기본이다 */
     @MockitoBean
     ContentModerator moderator;
+
+    @MockitoBean
+    ClaudeClient claude;
 
     MockMvc mvc;
     long author;
@@ -446,16 +457,111 @@ class PromotionControllerTest {
         assertThat(received("CLUB_PROMOTED")).containsExactly(leader);
     }
 
+    // --- 초안 ---
+
+    @Test
+    void 초안을_그대로_보내면_검사하지_않고_AI가_쓴_문구로_남긴다() throws Exception {
+        long postId = personalPost();
+        long user = matching();
+        written("AI가 쓴 첫 문구");
+        draft(author, postId).andExpect(status().isOk())
+                .andExpect(content().json("{\"message\": \"AI가 쓴 첫 문구\", \"aiGenerated\": true}"));
+        written(MESSAGE);
+        draft(author, postId).andExpect(jsonPath("$.message").value(MESSAGE));
+
+        send(author, postId, " " + MESSAGE + " ", "MATCHING_USERS").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.aiGenerated").value(true));
+
+        verify(moderator, never()).inspect(anyList());
+        assertThat(jdbc.queryForObject("select ai_generated from notifications where user_id = ?", Boolean.class,
+                user)).isTrue();
+        rejected(draft(author, postId), 409, "PROMOTION_ALREADY_SENT");
+    }
+
+    @Test
+    void 고친_문구나_마지막이_아닌_초안은_검사하고_AI가_썼다고_하지_않는다() throws Exception {
+        long postId = personalPost();
+        matching();
+        written("AI가 쓴 첫 문구");
+        draft(author, postId);
+        written("AI가 쓴 둘째 문구");
+        draft(author, postId);
+
+        send(author, postId, "AI가 쓴 첫 문구", "MATCHING_USERS").andExpect(jsonPath("$.aiGenerated").value(false));
+
+        verify(moderator).inspect(List.of("AI가 쓴 첫 문구"));
+    }
+
+    @Test
+    void AI가_쓰지_못하면_정해진_문구를_주고_그대로_보내도_AI가_썼다고_하지_않는다() throws Exception {
+        long postId = personalPost();
+        matching();
+        when(claude.ask(anyString(), anyString(), any(), any())).thenThrow(new ClaudeUnavailableException("장애"));
+
+        String body = draft(author, postId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiGenerated").value(false))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String message = JsonPath.read(body, "$.message");
+
+        assertThat(message).contains("배드민턴", "체육관", "5자리");
+        send(author, postId, message, "MATCHING_USERS").andExpect(jsonPath("$.aiGenerated").value(false));
+        verify(moderator, never()).inspect(anyList());
+    }
+
+    @Test
+    void 초안은_홍보_담당만_모집_중인_글에서_받는다() throws Exception {
+        long postId = personalPost();
+
+        rejected(draft(user(), postId), 403, "NOT_POST_AUTHOR");
+        rejected(draft(author, 999_999), 404, "POST_NOT_FOUND");
+        sql("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", postId);
+        rejected(draft(author, postId), 409, "POST_NOT_OPEN");
+        verify(claude, never()).ask(anyString(), anyString(), any(), any());
+    }
+
+    // --- 자동 홍보 ---
+
+    @Test
+    void 자동_홍보를_켜고_끈다() throws Exception {
+        long postId = personalPost();
+
+        auto(author, postId, "true").andExpect(status().isOk()).andExpect(jsonPath("$.autoEnabled").value(true))
+                .andExpect(jsonPath("$.audiences.length()").value(4));
+        promotion(author, postId).andExpect(jsonPath("$.autoEnabled").value(true));
+        auto(author, postId, "false").andExpect(jsonPath("$.autoEnabled").value(false));
+
+        rejected(auto(author, postId, "null"), 400, "INVALID_REQUEST");
+        rejected(auto(user(), postId, "true"), 403, "NOT_POST_AUTHOR");
+        rejected(auto(author, 999_999, "true"), 404, "POST_NOT_FOUND");
+    }
+
+    @Test
+    void 모집_중이_아니거나_이미_보낸_글은_켤_수_없지만_끄는_것은_언제나_된다() throws Exception {
+        long sent = personalPost();
+        matching();
+        send(author, sent, "MATCHING_USERS").andExpect(status().isCreated());
+        long closed = personalPost();
+        sql("update posts set status = 'CLOSED', closed_reason = 'CAPACITY' where id = ?", closed);
+
+        rejected(auto(author, sent, "true"), 409, "PROMOTION_ALREADY_SENT");
+        rejected(auto(author, closed, "true"), 409, "POST_NOT_OPEN");
+        auto(author, sent, "false").andExpect(status().isOk());
+        auto(author, closed, "false").andExpect(status().isOk());
+    }
+
     @Test
     void 모집글을_지우면_홍보_기록도_지운다() throws Exception {
         long postId = personalPost();
         matching();
+        written(MESSAGE);
+        draft(author, postId).andExpect(status().isOk());
         send(author, postId, "MATCHING_USERS").andExpect(status().isCreated());
 
         mvc.perform(delete("/v1/posts/{id}", postId).header("Authorization", bearer(author)))
                 .andExpect(status().isNoContent());
 
         assertThat(count("promotions")).isZero();
+        assertThat(count("promotion_plans")).isZero();
     }
 
     // --- 준비 ---
@@ -617,6 +723,29 @@ class PromotionControllerTest {
                 .header("Authorization", bearer(userId)).contentType(MediaType.APPLICATION_JSON).content(body));
         em.flush();
         return result;
+    }
+
+    /** AI가 이 문구를 쓴다 */
+    private void written(String message) {
+        doAnswer(call -> {
+            Class<?> type = call.getArgument(2);
+            var constructor = type.getDeclaredConstructor(String.class);
+            constructor.setAccessible(true);
+            return constructor.newInstance(message);
+        }).when(claude).ask(anyString(), anyString(), any(), any());
+    }
+
+    private ResultActions draft(long userId, long postId) throws Exception {
+        em.flush();
+        em.clear();
+        return mvc.perform(post("/v1/posts/{id}/promotion/draft", postId).header("Authorization", bearer(userId)));
+    }
+
+    private ResultActions auto(long userId, long postId, String enabled) throws Exception {
+        em.flush();
+        em.clear();
+        return mvc.perform(put("/v1/posts/{id}/promotion/auto", postId).header("Authorization", bearer(userId))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\": " + enabled + "}"));
     }
 
     private static ResultActions rejected(ResultActions result, int status, String code) throws Exception {
