@@ -6,7 +6,6 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.review.domain.GameReview;
-import com.example.own.review.domain.MvpVote;
 import com.example.own.review.dto.GameResultResponse;
 import com.example.own.review.repository.GameReviewRepository;
 import com.example.own.review.repository.MvpVoteRepository;
@@ -69,13 +68,8 @@ public class GameResultService {
         Map<Long, List<GameReview>> received = reviews.findByPostId(postId).stream()
                 .filter(review -> game.attended(review.getReviewerId()))
                 .collect(Collectors.groupingBy(GameReview::getTargetId));
-        Map<Long, Long> tally = votes.findByPostId(postId).stream()
-                .filter(vote -> game.attended(vote.getVoterId()) && game.attended(vote.getTargetId()))
-                .collect(Collectors.groupingBy(MvpVote::getTargetId, Collectors.counting()));
-        long top = tally.values().stream().mapToLong(Long::longValue).max().orElse(0);
-
-        List<GameResultResponse.Person> mvps = game.statuses().keySet().stream()
-                .filter(id -> byId.containsKey(id) && top > 0 && tally.getOrDefault(id, 0L) == top)
+        List<GameResultResponse.Person> mvps = game.mvps(votes.findByPostId(postId)).stream()
+                .filter(byId::containsKey)
                 .map(id -> new GameResultResponse.Person(id, byId.get(id).getNickname(),
                         byId.get(id).getProfileImageUrl()))
                 .toList();

@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.domain.NotificationType;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Sport;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 
@@ -132,10 +135,34 @@ class NotificationMessageTest {
     }
 
     @Test
-    void postId와_requestId와_clubId는_하나만_있어야_한다() {
+    void 경기_기록_알림은_모집글과_클럽을_같이_담고_OWN_등급_알림은_아무것도_담지_않는다() {
+        Instant deadline = OffsetDateTime.parse("2026-12-15T16:00:00+09:00").toInstant();
+        NotificationMessage requested = NotificationMessage.attendanceRequested(12, 7, 42, "정기 모임", deadline, false,
+                false);
+        NotificationMessage up = NotificationMessage.ownLevelChanged(12, Sport.BADMINTON, Level.BEGINNER,
+                Level.INTERMEDIATE);
+
+        assertThat(requested.postId()).isEqualTo(42);
+        assertThat(requested.clubId()).isEqualTo(7);
+        assertThat(requested.body()).isEqualTo("정기 모임이 끝났어요. 12/15(화) 16:00까지 출석을 기록해 주세요.");
+        assertThat(NotificationMessage.attendanceRequested(12, 7, 42, "정기 모임", deadline, true, true).body())
+                .isEqualTo("정기 모임의 출석을 아직 기록하지 않았어요. 12/15(화) 16:00까지 대리인을 정해 출석을 기록해 주세요.");
+        assertThat(NotificationMessage.noShow(12, 7, 42, "정기 모임", deadline).body())
+                .isEqualTo("정기 모임에 노쇼로 기록됐어요. 잘못됐다면 12/15(화) 16:00 전에 클럽에 고쳐 달라고 해 주세요.");
+        assertThat(up.body()).isEqualTo("배드민턴 OWN 등급이 초급에서 중급으로 올랐어요.");
+        assertThat(up.postId()).isNull();
+        assertThat(up.clubId()).isNull();
+        assertThat(NotificationMessage.ownLevelChanged(12, Sport.TENNIS, Level.BEGINNER, Level.ENTRY).title())
+                .isEqualTo("OWN 등급이 내려갔어요");
+    }
+
+    @Test
+    void 연결_대상은_종류에_맞아야_한다() {
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.POST_CLOSED, "t", "b", 1L, 2L))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.POST_CLOSED, "t", "b", null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.OWN_LEVEL_CHANGED, "t", "b", 1L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

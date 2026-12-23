@@ -33,7 +33,8 @@ class NotificationSettingControllerTest {
     static final String ALL_ON = """
             {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":true,
              "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true,
-             "clubJoinRequest":true,"clubJoinResult":true,"clubKicked":true,"clubRoleChanged":true}""";
+             "clubJoinRequest":true,"clubJoinResult":true,"clubKicked":true,"clubRoleChanged":true,
+             "attendanceRequested":true,"attendanceNoShow":true,"gameReview":true,"ownLevelChanged":true}""";
 
     @Autowired
     WebApplicationContext context;
@@ -67,7 +68,8 @@ class NotificationSettingControllerTest {
         String body = """
                 {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":false,
                  "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false,
-                 "clubJoinRequest":false,"clubJoinResult":false,"clubKicked":true,"clubRoleChanged":true}""";
+                 "clubJoinRequest":false,"clubJoinResult":false,"clubKicked":true,"clubRoleChanged":true,
+                 "attendanceRequested":true,"attendanceNoShow":true,"gameReview":false,"ownLevelChanged":false}""";
 
         put(meId, body).andExpect(status().isOk()).andExpect(content().json(body, true));
         get(meId).andExpect(content().json(body, true));
@@ -82,6 +84,8 @@ class NotificationSettingControllerTest {
         assertThat(row.get("alliance")).isEqualTo(false);
         assertThat(row.get("club_join_request")).isEqualTo(false);
         assertThat(row.get("club_join_result")).isEqualTo(false);
+        assertThat(row.get("game_review")).isEqualTo(false);
+        assertThat(row.get("own_level_changed")).isEqualTo(false);
     }
 
     @Test
@@ -91,7 +95,9 @@ class NotificationSettingControllerTest {
 
         String off = ALL_ON.replace("\"alliance\":true", "\"alliance\":false")
                 .replace("\"clubJoinRequest\":true", "\"clubJoinRequest\":false")
-                .replace("\"clubJoinResult\":true", "\"clubJoinResult\":false");
+                .replace("\"clubJoinResult\":true", "\"clubJoinResult\":false")
+                .replace("\"gameReview\":true", "\"gameReview\":false")
+                .replace("\"ownLevelChanged\":true", "\"ownLevelChanged\":false");
         put(meId, off).andExpect(status().isOk());
         put(meId, old).andExpect(status().isOk()).andExpect(content().json(off, true));
     }
@@ -110,7 +116,8 @@ class NotificationSettingControllerTest {
                 .replace("\"chatBanner\":true", "\"chatBanner\":false"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("REQUIRED_NOTIFICATION"));
-        for (String required : new String[] {"scheduleChanged", "clubKicked", "clubRoleChanged"}) {
+        for (String required : new String[] {"scheduleChanged", "clubKicked", "clubRoleChanged",
+                "attendanceRequested", "attendanceNoShow"}) {
             put(meId, ALL_ON.replace("\"" + required + "\":true", "\"" + required + "\":false"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("REQUIRED_NOTIFICATION"));

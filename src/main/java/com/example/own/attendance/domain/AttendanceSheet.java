@@ -12,7 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
- * 모임 하나의 출석 기록 상태와 대리인 (PRD v2 BR-54~56). 대리인을 정하거나 출석을 처음 저장할 때 만든다.
+ * 모임 하나의 출석 기록 상태와 대리인 (PRD v2 BR-54~56). 대리인을 정하거나, 출석 기록을 요청하거나, 출석을 처음 저장할 때 만든다.
  * 모집글 행을 잠근 뒤에만 만들고 바꾼다.
  */
 @Entity
@@ -49,6 +49,18 @@ public class AttendanceSheet {
     @Column(name = "deputy_participation_id")
     private Long deputyParticipationId;
 
+    /** 출석 기록 요청 알림을 보낸 시간. 서버를 다시 켜도 두 번 보내지 않게 남긴다 (BR-108) */
+    @Column(name = "requested_at")
+    private Instant requestedAt;
+
+    /** 기한이 가까워 한 번 더 보낸 시간 */
+    @Column(name = "reminded_at")
+    private Instant remindedAt;
+
+    /** MVP 알림을 처리한 시간. 뽑힌 사람이 없어도 남긴다 */
+    @Column(name = "mvp_notified_at")
+    private Instant mvpNotifiedAt;
+
     protected AttendanceSheet() {
     }
 
@@ -74,6 +86,34 @@ public class AttendanceSheet {
         }
         recordedAt = deadline;
         autoRecorded = true;
+    }
+
+    /**
+     * 출석 기록 요청을 보낸 것으로 남긴다.
+     *
+     * @param again 기한이 가까워 한 번 더 보내는 때인지. 첫 요청을 놓쳤으면 이때 하나만 보낸다
+     * @return 이번에 보내야 하면 true
+     */
+    public boolean markRequested(boolean again, Instant now) {
+        if (isRecorded() || remindedAt != null || (!again && requestedAt != null)) {
+            return false;
+        }
+        if (requestedAt == null) {
+            requestedAt = now;
+        }
+        if (again) {
+            remindedAt = now;
+        }
+        return true;
+    }
+
+    /** @return 처음이면 true */
+    public boolean markMvpNotified(Instant now) {
+        if (mvpNotifiedAt != null) {
+            return false;
+        }
+        mvpNotifiedAt = now;
+        return true;
     }
 
     public void assignDeputy(long userId, long memberId, Long participationId) {

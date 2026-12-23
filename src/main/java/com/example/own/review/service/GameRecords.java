@@ -11,8 +11,10 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostStatus;
+import com.example.own.review.domain.MvpVote;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -48,6 +50,15 @@ class GameRecords {
         boolean attended(long userId) {
             AttendanceStatus status = statuses.get(userId);
             return status == AttendanceStatus.PRESENT || status == AttendanceStatus.LATE;
+        }
+
+        /** 표를 가장 많이 받은 사람. 동점이면 모두 뽑고, 출석한 사람끼리의 표만 센다 (BR-59, BR-61) */
+        List<Long> mvps(List<MvpVote> votes) {
+            Map<Long, Long> tally = votes.stream()
+                    .filter(vote -> attended(vote.getVoterId()) && attended(vote.getTargetId()))
+                    .collect(Collectors.groupingBy(MvpVote::getTargetId, Collectors.counting()));
+            long top = tally.values().stream().mapToLong(Long::longValue).max().orElse(0);
+            return statuses.keySet().stream().filter(id -> top > 0 && tally.getOrDefault(id, 0L) == top).toList();
         }
     }
 

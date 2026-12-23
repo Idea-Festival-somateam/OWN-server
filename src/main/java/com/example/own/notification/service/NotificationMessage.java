@@ -5,15 +5,16 @@ import com.example.own.club.domain.ClubRole;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.domain.NotificationType;
 import com.example.own.post.domain.ClosedReason;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Sport;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
- * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청이나 클럽.
+ * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청이나 클럽. 경기 기록 알림은 모집글과 클럽을 같이 담는다.
  * 다른 도메인은 종류별 정적 메서드로 만들어서 {@link NotificationSender}에 넘긴다. 문구는 여기서만 정한다.
  *
  * <p>문구는 계약의 SCHEDULE_CHANGED 예시("일정이 바뀌었어요" / "주말 배드민턴 초보 모임이 12/14(일) 14:00로 바뀌었어요.")에
@@ -32,8 +33,9 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(body, "body");
-        if (Stream.of(postId, requestId, clubId).filter(Objects::nonNull).count() != 1) {
-            throw new IllegalArgumentException("postId, requestId, clubId 중 하나만 있어야 한다: " + type);
+        boolean noTarget = postId == null && requestId == null && clubId == null;
+        if (noTarget != type.hasNoTarget() || (requestId != null && (postId != null || clubId != null))) {
+            throw new IllegalArgumentException("postId, requestId, clubId가 종류에 맞지 않는다: " + type);
         }
         title = cut(title, Notification.TITLE_MAX);
         body = cut(body, Notification.BODY_MAX);
@@ -149,6 +151,73 @@ public record NotificationMessage(long userId, NotificationType type, String tit
             case MEMBER -> clubName + "의 운영진에서 해제됐어요.";
         };
         return club(userId, NotificationType.CLUB_ROLE_CHANGED, "클럽 역할이 바뀌었어요", body, clubId);
+    }
+
+    /** 그 모임의 출석 기록 대리인으로 지정·해제됨 → 본인 (PRD v2 BR-54, BR-108). */
+    public static NotificationMessage deputyChanged(long userId, long clubId, long postId, String postTitle,
+                                                    boolean assigned) {
+        return game(userId, NotificationType.CLUB_ROLE_CHANGED,
+                assigned ? "출석 기록 대리인이 됐어요" : "출석 기록 대리인에서 해제됐어요",
+                assigned ? postTitle + "의 출석을 대신 기록해 주세요. 모임이 끝나면 기록할 수 있어요."
+                        : postTitle + "의 출석은 이제 기록하지 않아도 돼요.", clubId, postId);
+    }
+
+    /**
+     * 출석을 기록해 달라는 요청 → 대리인, 없으면 클럽장 (PRD v2 BR-108).
+     *
+     * @param needsDeputy 클럽장이 참가하지 않았는데 대리인도 없다. 클럽장이 대리인부터 정해야 한다
+     * @param again       기한이 얼마 남지 않아 한 번 더 알리는 것인지
+     */
+    public static NotificationMessage attendanceRequested(long userId, long clubId, long postId, String postTitle,
+                                                          Instant deadline, boolean needsDeputy, boolean again) {
+        String body = (again ? postTitle + "의 출석을 아직 기록하지 않았어요. "
+                : postTitle + subjectParticle(postTitle) + " 끝났어요. ")
+                + shortDateTime(deadline) + "까지 " + (needsDeputy ? "대리인을 정해 " : "") + "출석을 기록해 주세요.";
+        return game(userId, NotificationType.ATTENDANCE_REQUESTED, "출석을 기록해 주세요", body, clubId, postId);
+    }
+
+    /** 노쇼로 기록됨 → 본인. 고칠 수 있는 기한을 같이 알린다 (PRD v2 BR-55, BR-108). */
+    public static NotificationMessage noShow(long userId, long clubId, long postId, String postTitle,
+                                             Instant deadline) {
+        return game(userId, NotificationType.ATTENDANCE_NO_SHOW, "노쇼로 기록됐어요",
+                postTitle + "에 노쇼로 기록됐어요. 잘못됐다면 " + shortDateTime(deadline)
+                        + " 전에 클럽에 고쳐 달라고 해 주세요.", clubId, postId);
+    }
+
+    /** 활약 평가가 열림 → 출석한 참가자 (PRD v2 BR-59, BR-108). */
+    public static NotificationMessage reviewOpened(long userId, long clubId, long postId, String postTitle,
+                                                   Instant deadline) {
+        return game(userId, NotificationType.REVIEW_OPENED, "활약 평가가 열렸어요",
+                postTitle + "에서 함께한 사람을 " + shortDateTime(deadline) + "까지 평가해 주세요.", clubId, postId);
+    }
+
+    /** 평가가 끝나고 MVP로 뽑힘 → 본인 (PRD v2 BR-61, BR-108). */
+    public static NotificationMessage mvpSelected(long userId, long clubId, long postId, String postTitle) {
+        return game(userId, NotificationType.MVP_SELECTED, "MVP로 뽑혔어요",
+                postTitle + "의 MVP로 뽑혔어요.", clubId, postId);
+    }
+
+    /** OWN 등급이 오르거나 내림 → 본인 (PRD v2 BR-105, BR-108). */
+    public static NotificationMessage ownLevelChanged(long userId, Sport sport, Level before, Level after) {
+        boolean up = after.compareTo(before) > 0;
+        return new NotificationMessage(userId, NotificationType.OWN_LEVEL_CHANGED,
+                up ? "OWN 등급이 올랐어요" : "OWN 등급이 내려갔어요",
+                sport.displayName() + " OWN 등급이 " + levelName(before) + "에서 " + levelName(after) + "으로 "
+                        + (up ? "올랐어요." : "내려갔어요."), null, null, null);
+    }
+
+    private static String levelName(Level level) {
+        return switch (level) {
+            case ENTRY -> "입문";
+            case BEGINNER -> "초급";
+            case INTERMEDIATE -> "중급";
+            case ADVANCED -> "고급";
+        };
+    }
+
+    private static NotificationMessage game(long userId, NotificationType type, String title, String body, long clubId,
+                                            long postId) {
+        return new NotificationMessage(userId, type, title, body, postId, null, clubId);
     }
 
     private static NotificationMessage club(long userId, NotificationType type, String title, String body,

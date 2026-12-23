@@ -33,14 +33,30 @@ public enum NotificationType {
     CLUB_JOIN_REJECTED,
     /** 클럽에서 강퇴됨 → 강퇴된 사람. 필수 알림 */
     CLUB_KICKED,
-    /** 클럽장을 넘겨받거나 운영진으로 지정·해제됨 → 본인. 필수 알림 */
-    CLUB_ROLE_CHANGED;
+    /** 클럽장을 넘겨받거나 운영진·대리인으로 지정·해제됨 → 본인. 필수 알림 */
+    CLUB_ROLE_CHANGED,
+    /** 모임이 끝나서 출석을 기록할 때가 됨 → 대리인, 없으면 클럽장. 필수 알림 */
+    ATTENDANCE_REQUESTED,
+    /** 노쇼로 기록됨 → 본인. 필수 알림 */
+    ATTENDANCE_NO_SHOW,
+    /** 활약 평가가 열림 → 출석한 참가자 */
+    REVIEW_OPENED,
+    /** 평가가 끝나고 MVP로 뽑힘 → 본인 */
+    MVP_SELECTED,
+    /** OWN 등급이 오르거나 내림 → 본인 */
+    OWN_LEVEL_CHANGED;
 
     /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {
         return switch (this) {
-            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED -> true;
+            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED, ATTENDANCE_REQUESTED,
+                 ATTENDANCE_NO_SHOW -> true;
             default -> false;
         };
+    }
+
+    /** 모집글, 메시지 요청, 클럽 어디에도 연결하지 않는 알림인지. 앱은 내 화면으로 간다 */
+    public boolean hasNoTarget() {
+        return this == OWN_LEVEL_CHANGED;
     }
 }

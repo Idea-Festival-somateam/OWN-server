@@ -10,6 +10,7 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
 import java.time.Instant;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +25,11 @@ class AttendanceCloser {
     private final AttendanceSheetRepository sheets;
     private final AttendanceRepository attendances;
     private final GameParticipants gameParticipants;
+    private final AttendanceNotifier notifier;
 
     AttendanceCloser(PostRepository posts, AttendanceSheetRepository sheets, AttendanceRepository attendances,
-                     GameParticipants gameParticipants) {
+                     GameParticipants gameParticipants, AttendanceNotifier notifier) {
+        this.notifier = notifier;
         this.posts = posts;
         this.sheets = sheets;
         this.attendances = attendances;
@@ -52,9 +55,11 @@ class AttendanceCloser {
             sheet = sheets.save(new AttendanceSheet(postId));
         }
         sheet.recordAutomatically(deadline);
-        attendances.saveAll(gameParticipants.of(post).userIds().stream()
+        Set<Long> attendedIds = gameParticipants.of(post).userIds();
+        attendances.saveAll(attendedIds.stream()
                 .map(userId -> new Attendance(postId, userId, AttendanceStatus.PRESENT))
                 .toList());
+        notifier.reviewOpened(post, sheet, attendedIds, now);
         return true;
     }
 }

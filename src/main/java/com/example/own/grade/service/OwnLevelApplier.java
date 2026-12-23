@@ -11,6 +11,8 @@ import com.example.own.grade.domain.GameOutcome;
 import com.example.own.grade.domain.OwnLevel;
 import com.example.own.grade.repository.AppliedGameRepository;
 import com.example.own.grade.repository.OwnLevelRepository;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
@@ -43,10 +45,12 @@ class OwnLevelApplier {
     private final AppliedGameRepository appliedGames;
     private final OwnLevelRepository levels;
     private final UserRepository users;
+    private final NotificationSender notifications;
 
     OwnLevelApplier(PostRepository posts, AttendanceSheetRepository sheets, AttendanceRepository attendances,
                     GameReviewRepository reviews, AppliedGameRepository appliedGames, OwnLevelRepository levels,
-                    UserRepository users) {
+                    UserRepository users, NotificationSender notifications) {
+        this.notifications = notifications;
         this.posts = posts;
         this.sheets = sheets;
         this.attendances = attendances;
@@ -103,7 +107,11 @@ class OwnLevelApplier {
             }
             level = levels.save(new OwnLevel(userId, sport, start));
         }
-        level.apply(outcome);
+        Level before = level.getLevel();
+        if (level.apply(outcome)) {
+            // 반영한 경기는 다시 반영하지 않으므로(own_level_games) 알림도 한 번만 간다
+            notifications.send(NotificationMessage.ownLevelChanged(userId, sport, before, level.getLevel()));
+        }
     }
 
     private static long count(List<LevelComparison> comparisons, LevelComparison value) {

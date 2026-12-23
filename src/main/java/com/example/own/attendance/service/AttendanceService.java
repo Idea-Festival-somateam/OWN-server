@@ -31,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
  * 출석 보기·기록과 대리인 (PRD v2 BR-42, BR-54~57).
  * 바꿀 때는 클럽 행, 모집글 행 순서로 잠근다. 그래서 권한과 참가자는 잠근 뒤의 지금 값이고,
  * 클럽장 넘기기·강퇴·나가기·참가 취소·자동 출석 처리와 겹치지 않는다.
- * 노쇼 기록, 평가 열림, 대리인 지정·해제 알림은 #141에서 더한다.
  */
 @Service
 public class AttendanceService {
@@ -43,11 +42,14 @@ public class AttendanceService {
     private final AttendanceRoles attendanceRoles;
     private final AttendanceAssembler assembler;
     private final ClubPostAccess clubs;
+    private final AttendanceNotifier notifier;
     private final Clock clock;
 
     AttendanceService(PostRepository posts, AttendanceSheetRepository sheets, AttendanceRepository attendances,
                       GameParticipants gameParticipants, AttendanceRoles attendanceRoles,
-                      AttendanceAssembler assembler, ClubPostAccess clubs, Clock clock) {
+                      AttendanceAssembler assembler, ClubPostAccess clubs, AttendanceNotifier notifier,
+                      Clock clock) {
+        this.notifier = notifier;
         this.posts = posts;
         this.sheets = sheets;
         this.attendances = attendances;
@@ -92,6 +94,10 @@ public class AttendanceService {
 
         Map<Long, Attendance> saved = attendances.findByPostId(postId).stream()
                 .collect(Collectors.toMap(Attendance::getUserId, Function.identity()));
+        List<Long> newNoShows = statuses.keySet().stream()
+                .filter(id -> statuses.get(id) == AttendanceStatus.NO_SHOW)
+                .filter(id -> !saved.containsKey(id) || saved.get(id).getStatus() != AttendanceStatus.NO_SHOW)
+                .toList();
         statuses.forEach((participantId, status) -> {
             Attendance attendance = saved.get(participantId);
             if (attendance == null) {
@@ -101,7 +107,15 @@ public class AttendanceService {
             }
         });
         AttendanceSheet sheet = sheetOf(game);
+        boolean first = !sheet.isRecorded();
         sheet.record(now);
+        notifier.noShow(game.post(), newNoShows);
+        if (first) {
+            notifier.reviewOpened(game.post(), sheet, statuses.keySet().stream()
+                    .filter(id -> statuses.get(id) == AttendanceStatus.PRESENT
+                            || statuses.get(id) == AttendanceStatus.LATE)
+                    .toList(), now);
+        }
         return assembler.assemble(game.post(), game.participants(), sheet, game.roles(), userId, now);
     }
 
@@ -121,6 +135,13 @@ public class AttendanceService {
         }
         AttendanceSheet sheet = sheetOf(game);
         sheet.assignDeputy(deputyId, memberId, game.participants().participationIds().get(deputyId));
+        Long before = game.roles().deputyId();
+        if (before == null || before != deputyId) {
+            if (before != null) {
+                notifier.deputyChanged(game.post(), before, false);
+            }
+            notifier.deputyChanged(game.post(), deputyId, true);
+        }
         return respond(game, sheet, userId, now);
     }
 
@@ -133,6 +154,9 @@ public class AttendanceService {
         requireBeforeDeadline(game.post(), now);
         if (game.sheet() != null) {
             game.sheet().clearDeputy();
+        }
+        if (game.roles().deputyId() != null) {
+            notifier.deputyChanged(game.post(), game.roles().deputyId(), false);
         }
         return respond(game, game.sheet(), userId, now);
     }

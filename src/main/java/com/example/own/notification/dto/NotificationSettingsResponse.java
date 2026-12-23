@@ -7,11 +7,14 @@ public record NotificationSettingsResponse(boolean participationConfirmed, boole
                                            boolean postCancelled, boolean participationCancelled,
                                            boolean postClosed, boolean messageRequest, boolean chatBanner,
                                            boolean alliance, boolean clubJoinRequest, boolean clubJoinResult,
-                                           boolean clubKicked, boolean clubRoleChanged) {
+                                           boolean clubKicked, boolean clubRoleChanged,
+                                           boolean attendanceRequested, boolean attendanceNoShow,
+                                           boolean gameReview, boolean ownLevelChanged) {
 
     public static NotificationSettingsResponse from(NotificationSetting s) {
         return new NotificationSettingsResponse(true, true, s.isPostCancelled(), s.isParticipationCancelled(),
                 s.isPostClosed(), s.isMessageRequest(), s.isChatBanner(), s.isAlliance(),
-                s.isClubJoinRequest(), s.isClubJoinResult(), true, true);
+                s.isClubJoinRequest(), s.isClubJoinResult(), true, true, true, true, s.isGameReview(),
+                s.isOwnLevelChanged());
     }
 }

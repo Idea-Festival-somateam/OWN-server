@@ -48,6 +48,13 @@ public class NotificationSetting {
     @Column(name = "club_join_result", nullable = false)
     private boolean clubJoinResult;
 
+    /** 활약 평가 열림과 MVP */
+    @Column(name = "game_review", nullable = false)
+    private boolean gameReview;
+
+    @Column(name = "own_level_changed", nullable = false)
+    private boolean ownLevelChanged;
+
     protected NotificationSetting() {
     }
 
@@ -63,6 +70,8 @@ public class NotificationSetting {
         setting.alliance = true;
         setting.clubJoinRequest = true;
         setting.clubJoinResult = true;
+        setting.gameReview = true;
+        setting.ownLevelChanged = true;
         return setting;
     }
 
@@ -76,6 +85,8 @@ public class NotificationSetting {
         this.alliance = orKeep(request.alliance(), alliance);
         this.clubJoinRequest = orKeep(request.clubJoinRequest(), clubJoinRequest);
         this.clubJoinResult = orKeep(request.clubJoinResult(), clubJoinResult);
+        this.gameReview = orKeep(request.gameReview(), gameReview);
+        this.ownLevelChanged = orKeep(request.ownLevelChanged(), ownLevelChanged);
     }
 
     private static boolean orKeep(Boolean requested, boolean saved) {
@@ -85,7 +96,8 @@ public class NotificationSetting {
     /** 이 종류의 알림을 만들어도 되는지. 필수 알림은 늘 true */
     public boolean allows(NotificationType type) {
         return switch (type) {
-            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED -> true;
+            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED, ATTENDANCE_REQUESTED,
+                 ATTENDANCE_NO_SHOW -> true;
             case POST_CANCELLED -> postCancelled;
             case PARTICIPATION_CANCELLED -> participationCancelled;
             case POST_CLOSED -> postClosed;
@@ -93,6 +105,8 @@ public class NotificationSetting {
             case ALLIANCE_REQUESTED, ALLIANCE_ACCEPTED, ALLIANCE_ENDED -> alliance;
             case CLUB_JOIN_REQUESTED -> clubJoinRequest;
             case CLUB_JOIN_APPROVED, CLUB_JOIN_REJECTED -> clubJoinResult;
+            case REVIEW_OPENED, MVP_SELECTED -> gameReview;
+            case OWN_LEVEL_CHANGED -> ownLevelChanged;
         };
     }
 
@@ -130,5 +144,13 @@ public class NotificationSetting {
 
     public boolean isClubJoinResult() {
         return clubJoinResult;
+    }
+
+    public boolean isGameReview() {
+        return gameReview;
+    }
+
+    public boolean isOwnLevelChanged() {
+        return ownLevelChanged;
     }
 }
