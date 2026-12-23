@@ -10,6 +10,7 @@ import com.example.own.user.dto.SportPreferenceResponse;
 import com.example.own.user.dto.VisibilityResponse;
 import com.example.own.user.repository.UserRepository;
 import java.util.List;
+import com.example.own.review.service.SportRecordQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +21,11 @@ public class MeService {
     private final UserRepository userRepository;
     private final FollowQuery followQuery;
     private final AttendanceRates attendanceRates;
+    private final SportRecordQuery sportRecords;
 
-    public MeService(UserRepository userRepository, FollowQuery followQuery, AttendanceRates attendanceRates) {
+    public MeService(UserRepository userRepository, FollowQuery followQuery, AttendanceRates attendanceRates,
+                     SportRecordQuery sportRecords) {
+        this.sportRecords = sportRecords;
         this.userRepository = userRepository;
         this.followQuery = followQuery;
         this.attendanceRates = attendanceRates;
@@ -50,6 +54,7 @@ public class MeService {
                 sports,
                 List.copyOf(user.getPreferredTimes()),
                 attendanceRates.of(userId),
+                sportRecords.of(user),
                 followQuery.countFollowers(userId),
                 followQuery.countFollowings(userId),
                 userRepository.isOnboardingCompleted(userId));

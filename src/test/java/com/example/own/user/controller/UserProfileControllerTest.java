@@ -81,6 +81,10 @@ class UserProfileControllerTest {
                           "gender": "FEMALE",
                           "ageGroup": 10,
                           "attendance": { "recordCount": 0, "attendedCount": null, "lateCount": null, "rate": null },
+                          "sportRecords": [
+                            { "sport": "BADMINTON", "sportOther": null, "ownLevel": "BEGINNER", "ratedGameCount": 0, "performanceAverage": null, "levelComparison": null, "mvpCount": 0 },
+                            { "sport": "OTHER", "sportOther": "요가", "ownLevel": null, "ratedGameCount": 0, "performanceAverage": null, "levelComparison": null, "mvpCount": 0 }
+                          ],
                           "followerCount": 0,
                           "followingCount": 0,
                           "isFollowing": false

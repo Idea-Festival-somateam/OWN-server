@@ -13,6 +13,7 @@ import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import com.example.own.review.service.SportRecordQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,9 +28,12 @@ public class UserProfileService {
     private final FollowQuery followQuery;
     private final Clock clock;
     private final AttendanceRates attendanceRates;
+    private final SportRecordQuery sportRecords;
 
     public UserProfileService(UserRepository userRepository, FollowQuery followQuery, Clock clock,
-                              AttendanceRates attendanceRates) {
+                              AttendanceRates attendanceRates,
+                              SportRecordQuery sportRecords) {
+        this.sportRecords = sportRecords;
         this.userRepository = userRepository;
         this.followQuery = followQuery;
         this.clock = clock;
@@ -59,6 +63,7 @@ public class UserProfileService {
                 user.isGenderPublic() ? user.getGender() : null,
                 user.isAgePublic() && user.getBirthDate() != null ? Ages.ageGroup(user.getBirthDate(), today) : null,
                 attendanceRates.of(userId),
+                sportRecords.of(user),
                 followQuery.countFollowers(userId),
                 followQuery.countFollowings(userId),
                 // 로그인하지 않았거나 본인 프로필이면 false
