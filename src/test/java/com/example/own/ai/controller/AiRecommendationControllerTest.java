@@ -173,7 +173,7 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 내_지역이나_관심_종목과_달라도_후보다() throws Exception {
+    void 활동_지역이_없으면_관심_종목과_달라도_전국_글이_후보다() throws Exception {
         long tennis = save(host, Sport.TENNIS, null, 3, PostConditions.NONE);
         claudePicks("답");
 

@@ -285,6 +285,28 @@ class PostPopularHostedControllerTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
 
+    @Test
+    void 토큰의_회원이_DB에_없어도_인기_글은_전국_글로_준다() throws Exception {
+        long seoul = save("서울 글", authorId, 6, 5, kst(3, 10), Region.of("11680"));
+        long buk = save("북구 글", authorId, 6, 3, kst(3, 10), GwangjuRegions.BUK_GU);
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular").header("Authorization", bearer(999_999L)))))
+                .containsExactly(seoul, buk);
+    }
+
+    @Test
+    void 한도가_3개로_줄기_전에_활동_지역을_5개_고른_회원도_5개_지역의_인기_글을_받는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU,
+                GwangjuRegions.BUK_GU, GwangjuRegions.GWANGSAN_GU);
+        long gwangsan = save("광산구 글", authorId, 6, 5, kst(3, 10), GwangjuRegions.GWANGSAN_GU);
+        long dong = save("동구 글", authorId, 6, 3, kst(3, 10), GwangjuRegions.DONG_GU);
+        save("서울 글", authorId, 6, 6, kst(3, 10), Region.of("11680"));
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular").header("Authorization", bearer(me)))))
+                .containsExactly(gwangsan, dong);
+    }
+
     // --- 주최 모임 ---
 
     @Test

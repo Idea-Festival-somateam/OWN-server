@@ -333,7 +333,7 @@ class PreferencesControllerTest {
     }
 
     @Test
-    void 지역이_5개를_넘으면_중복_검사_전에_400_INVALID_REQUEST() throws Exception {
+    void 지역이_3개를_넘으면_중복_검사_전에_400_INVALID_REQUEST() throws Exception {
         String regions = String.join(",", Collections.nCopies(10_000, "\"12300\""));
         expectError(save("{ \"regions\": [" + regions + "], \"sports\": [], \"preferredTimes\": [] }"))
                 .andExpect(jsonPath("$.details.length()").value(1))
