@@ -41,7 +41,8 @@ public record PostDetailResponse(
         Long chatRoomId,
         OffsetDateTime createdAt,
         PostClubResponse club,
-        JoinScope joinScope) {
+        JoinScope joinScope,
+        boolean viaAlliance) {
 
     public record Author(long userId, String nickname, String profileImageUrl) {
     }
@@ -58,11 +59,12 @@ public record PostDetailResponse(
      *
      * @param participants 작성자가 맨 앞이고 그 뒤에 확정 참가자가 신청한 순서대로 온다
      * @param myParticipation 로그인하지 않았으면 null
+     * @param viaAlliance 멤버만 글인데 연합 클럽 멤버라서 참가할 자격이 있으면 true (PRD v2 BR-51)
      *
      * chatRoomId는 채팅 테이블을 Nest만 써서 Spring이 알 수 없으므로 항상 null이다 (Spring이 방 ID를 전달받는 방법은 계약에 없다).
      */
     public static PostDetailResponse of(Post post, User author, List<Participant> participants, String myParticipation,
-                                        Joinable joinable, PostClubResponse club, Instant now) {
+                                        Joinable joinable, boolean viaAlliance, PostClubResponse club, Instant now) {
         List<String> imageUrls = post.getImageUrls();
         PostState state = post.effectiveState(now);
         return new PostDetailResponse(
@@ -91,6 +93,7 @@ public record PostDetailResponse(
                 null,
                 ClockConfig.toSeoul(post.getCreatedAt()),
                 club,
-                post.getJoinScope());
+                post.getJoinScope(),
+                viaAlliance);
     }
 }

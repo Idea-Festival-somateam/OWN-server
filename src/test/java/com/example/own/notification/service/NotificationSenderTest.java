@@ -354,7 +354,7 @@ class NotificationSenderTest {
     /** postCancelled 하나와 나머지 끌 수 있는 종류(participationCancelled, postClosed, messageRequest)를 정한다 */
     private void settings(boolean postCancelled, boolean others) {
         jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner) values (?, ?, ?, ?, ?, true)",
+                + " message_request, chat_banner, alliance) values (?, ?, ?, ?, ?, true, true)",
                 receiverId, postCancelled, others, others, others);
     }
 

@@ -32,7 +32,7 @@ class NotificationSettingControllerTest {
 
     static final String ALL_ON = """
             {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":true,
-             "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true}""";
+             "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true}""";
 
     @Autowired
     WebApplicationContext context;
@@ -65,7 +65,7 @@ class NotificationSettingControllerTest {
     void 끌_수_있는_알림을_끄고_바뀐_설정을_준다() throws Exception {
         String body = """
                 {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":false,
-                 "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false}""";
+                 "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false}""";
 
         put(meId, body).andExpect(status().isOk()).andExpect(content().json(body, true));
         get(meId).andExpect(content().json(body, true));
@@ -77,6 +77,17 @@ class NotificationSettingControllerTest {
         assertThat(row.get("post_closed")).isEqualTo(true);
         assertThat(row.get("message_request")).isEqualTo(false);
         assertThat(row.get("chat_banner")).isEqualTo(false);
+        assertThat(row.get("alliance")).isEqualTo(false);
+    }
+
+    @Test
+    void 연합_칸을_모르는_앱이_빼고_보내면_저장된_값을_지킨다() throws Exception {
+        String old = ALL_ON.replace(",\"alliance\":true", "");
+        put(meId, old).andExpect(status().isOk()).andExpect(content().json(ALL_ON, true));
+
+        String off = ALL_ON.replace("\"alliance\":true", "\"alliance\":false");
+        put(meId, off).andExpect(status().isOk());
+        put(meId, old).andExpect(status().isOk()).andExpect(content().json(off, true));
     }
 
     @Test

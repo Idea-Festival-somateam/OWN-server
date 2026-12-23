@@ -1,5 +1,7 @@
 package com.example.own.event;
 
+import java.util.List;
+
 /**
  * 이벤트별 payload. 필드 이름은 contracts/api/07-server-to-server.md 그대로다.
  * 이벤트를 보내려면 이 중 하나를 만들어 {@link EventPublisher#publish}에 넘긴다.
@@ -77,6 +79,35 @@ public sealed interface EventPayload {
         @Override
         public EventType type() {
             return EventType.CLUB_DISBANDED;
+        }
+    }
+
+    /** memberIds는 두 클럽의 클럽장과 운영진이다 (PRD v2 BR-52) */
+    record AllianceCreated(long allianceId, List<Long> clubIds, List<Long> memberIds) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.ALLIANCE_CREATED;
+        }
+    }
+
+    record AllianceJoined(long allianceId, long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.ALLIANCE_JOINED;
+        }
+    }
+
+    record AllianceLeft(long allianceId, long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.ALLIANCE_LEFT;
+        }
+    }
+
+    record AllianceEnded(long allianceId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.ALLIANCE_ENDED;
         }
     }
 

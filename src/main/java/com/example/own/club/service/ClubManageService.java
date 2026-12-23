@@ -43,12 +43,14 @@ public class ClubManageService {
     private final PostRepository posts;
     private final ClubKickParticipationCanceller participationCanceller;
     private final AttendanceRecords attendanceRecords;
+    private final ClubAllianceSync allianceSync;
 
     ClubManageService(ClubRepository clubs, ClubMemberRepository members, ClubKickedMemberRepository kickedMembers,
                       ClubJoinRequestRepository joinRequests, ClubStaffCheck staffCheck,
                       ClubDetailAssembler assembler, EventPublisher events, Clock clock,
                       PostRepository posts, ClubKickParticipationCanceller participationCanceller,
-                      AttendanceRecords attendanceRecords) {
+                      AttendanceRecords attendanceRecords, ClubAllianceSync allianceSync) {
+        this.allianceSync = allianceSync;
         this.attendanceRecords = attendanceRecords;
         this.posts = posts;
         this.participationCanceller = participationCanceller;
@@ -77,6 +79,7 @@ public class ClubManageService {
         kickedMembers.save(new ClubKickedMember(clubId, targetId, now));
         participationCanceller.cancel(clubId, targetId, now);
         events.publish(new EventPayload.ClubLeft(clubId, targetId, LeaveReason.KICKED));
+        allianceSync.roleChanged(clubId, targetId, target.getRole(), null);
     }
 
     /** 풀어 줘도 바로 멤버가 되지는 않는다. 목록에 없는 사람이어도 성공이다. */
@@ -88,30 +91,37 @@ public class ClubManageService {
     }
 
     /** @param role STAFF(지정) 또는 MEMBER(해제). 이미 그 역할이면 그대로 성공이다. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ClubRoleResponse changeStaff(long clubId, long actorId, long targetId, ClubRole role) {
         lock(clubId);
         requireLeader(clubId, actorId);
-        findTarget(clubId, targetId).changeRole(role);
+        ClubMember target = findTarget(clubId, targetId);
+        ClubRole before = target.getRole();
+        target.changeRole(role);
+        allianceSync.roleChanged(clubId, targetId, before, role);
         return new ClubRoleResponse(targetId, role);
     }
 
     /** 원래 클럽장은 일반 멤버가 된다 (BR-45). */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ClubDetailResponse handOver(long clubId, long actorId, long targetId) {
         Club club = lock(clubId);
         ClubMember leader = requireLeader(clubId, actorId);
         ClubMember target = findTarget(clubId, targetId);
+        ClubRole before = target.getRole();
         leader.changeRole(ClubRole.MEMBER);
         target.changeRole(ClubRole.LEADER);
+        allianceSync.roleChanged(clubId, actorId, ClubRole.LEADER, ClubRole.MEMBER);
+        allianceSync.roleChanged(clubId, targetId, before, ClubRole.LEADER);
         return assembler.assemble(club, actorId);
     }
 
     /**
      * 해체. 멤버, 가입 신청, 강퇴 목록까지 지워서 같은 이름을 다시 쓸 수 있다.
      * 끝나지 않은 클럽 모집글이 있거나, 끝난 모임의 출석 기록·평가 기한이 남았으면 막는다 (BR-47).
+     * 맺고 있던 연합도 모두 풀린다.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disband(long clubId, long actorId) {
         Club club = lock(clubId);
         requireLeader(clubId, actorId);
@@ -122,6 +132,7 @@ public class ClubManageService {
         if (attendanceRecords.existOpenOfClub(clubId, now)) {
             throw new BusinessException(ErrorCode.CLUB_HAS_OPEN_RECORDS);
         }
+        allianceSync.disbanded(club);
         joinRequests.deleteAllOfClub(clubId);
         kickedMembers.deleteAllOfClub(clubId);
         members.deleteAllOfClub(clubId);

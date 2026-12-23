@@ -93,7 +93,7 @@ class InternalNotificationControllerTest {
     @Test
     void 받는_사람이_메시지_요청_알림을_껐으면_만들지_않고_notificationId는_null() throws Exception {
         jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner) values (?, true, true, true, false, true)", receiverId);
+                + " message_request, chat_banner, alliance) values (?, true, true, true, false, true, true)", receiverId);
 
         create(receiverId, "MESSAGE_REQUEST_RECEIVED", 501, actorId)
                 .andExpect(status().isCreated())
@@ -104,7 +104,7 @@ class InternalNotificationControllerTest {
     @Test
     void 알림을_껐으면_수락됨도_만들지_않는다() throws Exception {
         jdbc.update("insert into notification_settings (user_id, post_cancelled, participation_cancelled, post_closed,"
-                + " message_request, chat_banner) values (?, true, true, true, false, true)", receiverId);
+                + " message_request, chat_banner, alliance) values (?, true, true, true, false, true, true)", receiverId);
 
         create(receiverId, "MESSAGE_REQUEST_ACCEPTED", 502, actorId)
                 .andExpect(status().isCreated())

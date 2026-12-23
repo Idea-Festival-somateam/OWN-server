@@ -90,7 +90,8 @@ public class NotificationSender {
             }
             return notificationRepository.save(new Notification(
                     message.userId(), message.type(), message.title(), message.body(),
-                    message.postId(), message.requestId(), clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId();
+                    message.postId(), message.requestId(), message.clubId(),
+                    clock.instant().truncatedTo(ChronoUnit.SECONDS))).getId();
         });
     }
 

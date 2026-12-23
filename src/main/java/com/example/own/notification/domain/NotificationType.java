@@ -18,7 +18,13 @@ public enum NotificationType {
     /** 메시지 요청을 받음 → 받은 사람 (Nest가 내부 API로 만든다) */
     MESSAGE_REQUEST_RECEIVED,
     /** 보낸 메시지 요청이 수락됨 → 보낸 사람 (Nest가 내부 API로 만든다) */
-    MESSAGE_REQUEST_ACCEPTED;
+    MESSAGE_REQUEST_ACCEPTED,
+    /** 연합 요청이 옴 → 상대 클럽장 (PRD v2 BR-108) */
+    ALLIANCE_REQUESTED,
+    /** 보낸 연합 요청이 수락됨 → 요청한 클럽의 클럽장 */
+    ALLIANCE_ACCEPTED,
+    /** 연합이 풀리거나 상대 클럽이 해체됨 → 상대 클럽장 */
+    ALLIANCE_ENDED;
 
     /** 끌 수 없는 필수 알림인지 (BR-26: 참가 확정, 일정 변경) */
     public boolean isRequired() {

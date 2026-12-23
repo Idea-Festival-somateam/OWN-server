@@ -111,7 +111,21 @@ class NotificationMessageTest {
     }
 
     @Test
-    void postId와_requestId는_하나만_있어야_한다() {
+    void 연합_알림은_받는_사람의_클럽을_담는다() {
+        NotificationMessage requested = NotificationMessage.allianceRequested(12, 7, "북구셔틀콕");
+        NotificationMessage ended = NotificationMessage.allianceEnded(12, 7, "광산버디");
+
+        assertThat(requested.clubId()).isEqualTo(7);
+        assertThat(requested.postId()).isNull();
+        assertThat(requested.requestId()).isNull();
+        assertThat(requested.body()).isEqualTo("북구셔틀콕이 연합을 요청했어요. 7일 안에 답해 주세요.");
+        assertThat(NotificationMessage.allianceAccepted(12, 7, "광산버디").body())
+                .isEqualTo("광산버디가 연합 요청을 수락했어요.");
+        assertThat(ended.body()).isEqualTo("우리 클럽과 광산버디의 연합이 풀렸어요.");
+    }
+
+    @Test
+    void postId와_requestId와_clubId는_하나만_있어야_한다() {
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.POST_CLOSED, "t", "b", 1L, 2L))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.POST_CLOSED, "t", "b", null, null))

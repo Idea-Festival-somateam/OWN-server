@@ -9,23 +9,30 @@ import java.time.OffsetDateTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
- * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청.
+ * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청이나 클럽.
  * 다른 도메인은 종류별 정적 메서드로 만들어서 {@link NotificationSender}에 넘긴다. 문구는 여기서만 정한다.
  *
  * <p>문구는 계약의 SCHEDULE_CHANGED 예시("일정이 바뀌었어요" / "주말 배드민턴 초보 모임이 12/14(일) 14:00로 바뀌었어요.")에
  * 맞췄고, 나머지 종류의 문구는 제안이다. 팀이 정하면 여기만 바꾼다.
  */
 public record NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
-                                  Long requestId) {
+                                  Long requestId, Long clubId) {
+
+    /** 모집글이나 메시지 요청에 연결된 알림 */
+    public NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
+                               Long requestId) {
+        this(userId, type, title, body, postId, requestId, null);
+    }
 
     public NotificationMessage {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(body, "body");
-        if ((postId == null) == (requestId == null)) {
-            throw new IllegalArgumentException("postId와 requestId 중 하나만 있어야 한다: " + type);
+        if (Stream.of(postId, requestId, clubId).filter(Objects::nonNull).count() != 1) {
+            throw new IllegalArgumentException("postId, requestId, clubId 중 하나만 있어야 한다: " + type);
         }
         title = cut(title, Notification.TITLE_MAX);
         body = cut(body, Notification.BODY_MAX);
@@ -81,6 +88,29 @@ public record NotificationMessage(long userId, NotificationType type, String tit
     public static NotificationMessage messageRequestAccepted(long senderId, long requestId, String accepterNickname) {
         return request(senderId, NotificationType.MESSAGE_REQUEST_ACCEPTED, "메시지 요청이 수락됐어요",
                 accepterNickname + "님이 메시지 요청을 수락했어요.", requestId);
+    }
+
+    /** 연합 요청이 옴 → 상대 클럽장 (PRD v2 BR-50). */
+    public static NotificationMessage allianceRequested(long leaderId, long clubId, String fromClubName) {
+        return club(leaderId, NotificationType.ALLIANCE_REQUESTED, "연합 요청이 왔어요",
+                fromClubName + subjectParticle(fromClubName) + " 연합을 요청했어요. 7일 안에 답해 주세요.", clubId);
+    }
+
+    /** 보낸 연합 요청이 수락됨 → 요청한 클럽의 클럽장 (PRD v2 BR-50). */
+    public static NotificationMessage allianceAccepted(long leaderId, long clubId, String partnerClubName) {
+        return club(leaderId, NotificationType.ALLIANCE_ACCEPTED, "연합이 맺어졌어요",
+                partnerClubName + subjectParticle(partnerClubName) + " 연합 요청을 수락했어요.", clubId);
+    }
+
+    /** 연합이 풀림 → 상대 클럽장 (PRD v2 BR-53). 상대 클럽이 해체돼서 풀린 때도 같다. */
+    public static NotificationMessage allianceEnded(long leaderId, long clubId, String partnerClubName) {
+        return club(leaderId, NotificationType.ALLIANCE_ENDED, "연합이 풀렸어요",
+                "우리 클럽과 " + partnerClubName + "의 연합이 풀렸어요.", clubId);
+    }
+
+    private static NotificationMessage club(long userId, NotificationType type, String title, String body,
+                                            long clubId) {
+        return new NotificationMessage(userId, type, title, body, null, null, clubId);
     }
 
     private static NotificationMessage post(long userId, NotificationType type, String title, String body,

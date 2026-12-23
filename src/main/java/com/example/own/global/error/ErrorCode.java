@@ -70,10 +70,18 @@ public enum ErrorCode {
     CLUB_JOIN_REQUEST_NOT_FOUND(404, "가입 신청을 찾을 수 없어요."), // 없는 가입 신청, 취소할 신청이 없음
     CLUB_JOIN_REQUEST_NOT_PENDING(409, "이미 처리된 가입 신청이에요."), // 이미 처리·만료·취소된 신청
 
-    CLUB_MEMBERS_ONLY(403, "클럽 멤버만 참가할 수 있는 모임이에요."), // 멤버만 모집글에 멤버가 아닌 사람이 신청
+    CLUB_MEMBERS_ONLY(403, "클럽 멤버만 참가할 수 있는 모임이에요."), // 멤버만 모집글에 그 클럽이나 연합 클럽의 멤버가 아닌 사람이 신청
     CLUB_SPORT_MISMATCH(400, "클럽 종목으로만 모집글을 쓸 수 있어요."), // 클럽 모집글의 종목이 클럽과 다름
     CLUB_HAS_ACTIVE_POSTS(409, "끝나지 않은 클럽 모집글이 있어서 해체할 수 없어요."), // 모집 중·모집 완료 글이 있는데 해체
     CLUB_HAS_OPEN_RECORDS(409, "출석이나 평가가 끝나지 않은 모임이 있어서 해체할 수 없어요."), // 출석 기록 기한이나 평가 기한이 남은 모임이 있는데 해체
+
+    // 연합
+    CANNOT_ALLY_SELF(400, "자기 클럽과는 연합할 수 없어요."), // 자기 클럽에 연합 요청
+    ALREADY_ALLIED(409, "이미 연합한 클럽이에요."), // 이미 연합한 클럽에 요청
+    ALLIANCE_REQUEST_ALREADY_PENDING(409, "이미 대기 중인 연합 요청이 있어요."), // 두 클럽 사이에 대기 중인 요청이 있음 (상대가 보낸 것 포함)
+    ALLIANCE_REQUEST_NOT_FOUND(404, "연합 요청을 찾을 수 없어요."), // 없거나 받은 요청이 아님
+    ALLIANCE_REQUEST_NOT_PENDING(409, "이미 처리된 연합 요청이에요."), // 이미 처리됐거나 만료된 요청
+    ALLIANCE_NOT_FOUND(404, "연합을 찾을 수 없어요."), // 없거나 풀린 연합
 
     // 출석·활약 평가
     NO_GAME_RECORD(409, "기록을 남기지 않는 모임이에요."), // 개인 모집글이나 모집 취소된 글

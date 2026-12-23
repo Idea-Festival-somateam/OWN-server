@@ -11,6 +11,7 @@ import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 클럽 나가기 (PRD v2 BR-45). 스스로 나간 사람은 다시 가입할 수 있다. */
@@ -20,15 +21,18 @@ public class ClubLeaveService {
     private final ClubRepository clubs;
     private final ClubMemberRepository members;
     private final EventPublisher events;
+    private final ClubAllianceSync allianceSync;
 
-    ClubLeaveService(ClubRepository clubs, ClubMemberRepository members, EventPublisher events) {
+    ClubLeaveService(ClubRepository clubs, ClubMemberRepository members, EventPublisher events,
+                     ClubAllianceSync allianceSync) {
+        this.allianceSync = allianceSync;
         this.clubs = clubs;
         this.members = members;
         this.events = events;
     }
 
     /** @param userId 인증 토큰에서 꺼낸 사용자 ID */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leave(long clubId, long userId) {
         Club club = clubs.findByIdForUpdate(clubId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
@@ -42,5 +46,6 @@ public class ClubLeaveService {
         club.removeMember();
         // 커밋된 뒤에만 나간다. Nest가 받아서 클럽 채팅방에서 뺀다 (BR-49).
         events.publish(new EventPayload.ClubLeft(clubId, userId, LeaveReason.LEFT));
+        allianceSync.roleChanged(clubId, userId, member.getRole(), null);
     }
 }

@@ -128,7 +128,7 @@ public class RecommendationService {
     private static JoinApplicant applicant(User user, Level level, Level ownLevel, Integer attendanceRate,
                                            boolean blockedWithAuthor, ClubPostAccess.Standing standing) {
         return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, ownLevel, attendanceRate,
-                blockedWithAuthor, standing.memberClubIds(), standing.kickedClubIds());
+                blockedWithAuthor, standing.membersOnlyClubIds(), standing.kickedClubIds());
     }
 
     private static Comparator<Scored> comparator(RecommendationSort sort) {

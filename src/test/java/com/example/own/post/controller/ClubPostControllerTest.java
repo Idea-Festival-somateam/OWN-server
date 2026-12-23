@@ -168,6 +168,55 @@ class ClubPostControllerTest {
                 .andExpect(jsonPath("$.content[0].post.postId").value(membersOnly));
     }
 
+    // --- 연합 클럽 (PRD v2 BR-51, BR-53) ---
+
+    @Test
+    void 연합_클럽_멤버는_멤버만_글에_참가할_수_있고_상세에_viaAlliance가_나온다() throws Exception {
+        long postId = clubPost(staff, "MEMBERS_ONLY");
+        long anyone = clubPost(staff, "ANYONE");
+        ally(outsider);
+
+        mvc.perform(as(get("/v1/posts/" + postId), outsider))
+                .andExpect(jsonPath("$.joinable.available").value(true))
+                .andExpect(jsonPath("$.viaAlliance").value(true));
+        // 그 클럽 멤버, 누구나 글, 로그인하지 않은 사람은 false다
+        mvc.perform(as(get("/v1/posts/" + postId), member)).andExpect(jsonPath("$.viaAlliance").value(false));
+        mvc.perform(as(get("/v1/posts/" + anyone), outsider)).andExpect(jsonPath("$.viaAlliance").value(false));
+        mvc.perform(get("/v1/posts/" + postId)).andExpect(jsonPath("$.viaAlliance").value(false));
+        assertThat(aiCandidates.find(outsider)).extracting("postId").containsExactlyInAnyOrder(postId, anyone);
+        join(postId, outsider).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 연합이_풀리면_새로_참가할_수_없고_확정된_참가는_그대로다() throws Exception {
+        long postId = clubPost(staff, "MEMBERS_ONLY");
+        long allied = UserRows.insert(jdbc, "연합멤버");
+        long otherClub = ally(outsider);
+        ClubRows.addMember(jdbc, otherClub, allied, ClubRole.MEMBER);
+        join(postId, allied).andExpect(status().isCreated());
+        long allianceId = jdbc.queryForObject("select id from club_alliances where club_b_id = ?", Long.class, otherClub);
+
+        mvc.perform(as(delete("/v1/clubs/" + clubId + "/alliances/" + allianceId), leader))
+                .andExpect(status().isNoContent());
+
+        rejected(join(postId, outsider), 403, "CLUB_MEMBERS_ONLY");
+        mvc.perform(as(get("/v1/posts/" + postId), outsider))
+                .andExpect(jsonPath("$.joinable.reason").value("CLUB_MEMBERS_ONLY"))
+                .andExpect(jsonPath("$.viaAlliance").value(false));
+        mvc.perform(as(get("/v1/posts/" + postId), allied))
+                .andExpect(jsonPath("$.myParticipation").value("CONFIRMED"));
+    }
+
+    @Test
+    void 강퇴된_사람은_연합_클럽_멤버여도_참가할_수_없다() throws Exception {
+        long postId = clubPost(staff, "MEMBERS_ONLY");
+        kick(leader, member);
+        ally(member);
+
+        rejected(join(postId, member), 403, "CLUB_KICKED");
+        mvc.perform(as(get("/v1/posts/" + postId), member)).andExpect(jsonPath("$.viaAlliance").value(false));
+    }
+
     // --- 관리 ---
 
     @Test
@@ -325,6 +374,16 @@ class ClubPostControllerTest {
     }
 
     // --- 도우미 ---
+
+    /** 그 사람이 클럽장인 새 클럽을 만들어 북구셔틀콕과 연합시킨다 */
+    private long ally(long otherLeader) {
+        em.flush();
+        long otherClub = ClubRows.insert(jdbc, "연합클럽", otherLeader, 20, ClubJoinType.INSTANT);
+        jdbc.update("insert into club_alliances (club_a_id, club_b_id, allied_at) values (?, ?, '2026-12-20 00:00:00')",
+                clubId, otherClub);
+        em.clear();
+        return otherClub;
+    }
 
     private String clubFields(String scope) {
         return ", \"clubId\": " + clubId + ", \"joinScope\": \"" + scope + "\"";

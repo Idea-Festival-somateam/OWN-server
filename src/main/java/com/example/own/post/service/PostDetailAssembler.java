@@ -13,6 +13,7 @@ import com.example.own.participation.service.SportLevels;
 import com.example.own.post.domain.JoinApplicant;
 import com.example.own.post.domain.JoinBlock;
 import com.example.own.post.domain.JoinCheck;
+import com.example.own.post.domain.JoinScope;
 import com.example.own.club.repository.ClubRepository;
 import com.example.own.club.service.ClubPostAccess;
 import com.example.own.post.domain.Post;
@@ -67,6 +68,7 @@ public class PostDetailAssembler {
         List<PostDetailResponse.Participant> participants = participantList(author, confirmed);
 
         String myParticipation = null;
+        boolean viaAlliance = false;
         PostDetailResponse.Joinable joinable;
         User viewer = viewerId == null ? null : users.findById(viewerId).orElse(null);
         if (viewer == null) {
@@ -80,14 +82,15 @@ public class PostDetailAssembler {
                     selfLevel, ownLevels.of(viewer.getId(), post.getSport(), selfLevel),
                     attendanceRates.of(viewer.getId()).rate(),
                     blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()),
-                    standing.memberClubIds(), standing.kickedClubIds());
+                    standing.membersOnlyClubIds(), standing.kickedClubIds());
             joinable = joinable(post, applicant, isConfirmed, now);
+            viaAlliance = post.getJoinScope() == JoinScope.MEMBERS_ONLY && standing.onlyViaAlliance(post.getClubId());
         }
         PostClubResponse club = post.getClubId() == null ? null
                 : clubs.findById(post.getClubId())
                         .map(found -> new PostClubResponse(found.getId(), found.getName()))
                         .orElse(null);
-        return PostDetailResponse.of(post, author, participants, myParticipation, joinable, club, now);
+        return PostDetailResponse.of(post, author, participants, myParticipation, joinable, viaAlliance, club, now);
     }
 
     /** 작성자가 맨 앞이고 확정 참가자가 신청한 순서대로 온다. 작성자와 확정 참가자의 최소 정보만 담는다 (FR-JOIN-06). */
