@@ -34,7 +34,7 @@ public class NotificationSettingService {
     }
 
     /**
-     * 일곱 칸을 통째로 바꾼다. 같은 회원의 요청이 겹치면 회원 행 락으로 하나씩 처리한다 (처음 저장할 때 같은 줄을 두 번
+     * 모든 칸을 통째로 바꾼다. 같은 회원의 요청이 겹치면 회원 행 락으로 하나씩 처리한다 (처음 저장할 때 같은 줄을 두 번
      * 넣지 않게).
      *
      * 빈 칸이나 형식 오류는 컨트롤러 검증에서 먼저 INVALID_REQUEST가 되고, 필수 알림 검사는 회원 확인보다 먼저 한다.
@@ -53,7 +53,8 @@ public class NotificationSettingService {
         NotificationSetting setting = settingRepository.findById(userId)
                 .orElseGet(() -> settingRepository.save(NotificationSetting.defaults(userId)));
         setting.change(request.postCancelled(), request.participationCancelled(), request.postClosed(),
-                request.messageRequest(), request.chatBanner());
+                request.messageRequest(), request.chatBanner(),
+                request.alliance() == null ? setting.isAlliance() : request.alliance());
         return NotificationSettingsResponse.from(setting);
     }
 

@@ -15,7 +15,8 @@ import java.util.Optional;
  *   <li>모집 중 (POST_NOT_OPEN)</li>
  *   <li>마감 시간 전 (DEADLINE_PASSED)</li>
  *   <li>작성자가 아님 (OWN_POST)</li>
- *   <li>클럽 모집글: 강퇴되지 않았고, 멤버만 글이면 멤버임 (CLUB_KICKED, CLUB_MEMBERS_ONLY, PRD v2 BR-30, BR-46)</li>
+ *   <li>클럽 모집글: 강퇴되지 않았고, 멤버만 글이면 그 클럽이나 연합 클럽의 멤버임
+ *       (CLUB_KICKED, CLUB_MEMBERS_ONLY, PRD v2 BR-30, BR-46, BR-51)</li>
  *   <li>참가 조건: 운동 수준, 성별, 나이, 출석률 (LEVEL_NOT_SET, CONDITION_NOT_MET, 출석률은 PRD v2 BR-69)</li>
  *   <li>이미 확정된 참가가 없음. 이건 에러가 아니라 200과 기존 참가 정보라서 호출하는 쪽이 먼저 처리한다</li>
  *   <li>확정 인원 &lt; 정원 (CAPACITY_FULL)</li>
@@ -46,7 +47,7 @@ public final class JoinCheck {
             if (applicant.kickedClubIds().contains(post.getClubId())) {
                 return Optional.of(new JoinBlock(ErrorCode.CLUB_KICKED));
             }
-            if (post.getJoinScope() == JoinScope.MEMBERS_ONLY && !applicant.memberClubIds().contains(post.getClubId())) {
+            if (post.getJoinScope() == JoinScope.MEMBERS_ONLY && !applicant.membersOnlyClubIds().contains(post.getClubId())) {
                 return Optional.of(new JoinBlock(ErrorCode.CLUB_MEMBERS_ONLY));
             }
         }

@@ -14,7 +14,7 @@ import java.time.Instant;
 /**
  * 앱 내 알림 하나 (contracts/api/05-mypage-notification.md의 GET /v1/notifications 항목).
  * 제목과 본문은 만들 때의 문구 그대로 저장한다. 나중에 글 제목이 바뀌어도 받은 알림은 그대로다.
- * 모집글 알림은 postId, 메시지 요청 알림은 requestId가 있다.
+ * 모집글 알림은 postId, 메시지 요청 알림은 requestId, 클럽 알림은 clubId가 있다.
  */
 @Entity
 @Table(name = "notifications",
@@ -51,6 +51,10 @@ public class Notification {
     @Column(name = "request_id", updatable = false)
     private Long requestId;
 
+    /** 받는 사람의 클럽. 앱이 그 클럽 화면으로 간다 */
+    @Column(name = "club_id", updatable = false)
+    private Long clubId;
+
     /** READ는 MySQL 예약어라 컬럼 이름을 is_read로 둔다 */
     @Column(name = "is_read", nullable = false)
     private boolean read;
@@ -62,13 +66,14 @@ public class Notification {
     }
 
     public Notification(long userId, NotificationType type, String title, String body, Long postId, Long requestId,
-                        Instant createdAt) {
+                        Long clubId, Instant createdAt) {
         this.userId = userId;
         this.type = type;
         this.title = title;
         this.body = body;
         this.postId = postId;
         this.requestId = requestId;
+        this.clubId = clubId;
         this.read = false;
         this.createdAt = createdAt;
     }
@@ -104,6 +109,10 @@ public class Notification {
 
     public Long getRequestId() {
         return requestId;
+    }
+
+    public Long getClubId() {
+        return clubId;
     }
 
     public boolean isRead() {

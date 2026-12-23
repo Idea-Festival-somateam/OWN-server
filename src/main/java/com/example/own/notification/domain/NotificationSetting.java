@@ -35,6 +35,10 @@ public class NotificationSetting {
     @Column(name = "chat_banner", nullable = false)
     private boolean chatBanner;
 
+    /** 연합 요청·수락·해제 (PRD v2 BR-108) */
+    @Column(nullable = false)
+    private boolean alliance;
+
     protected NotificationSetting() {
     }
 
@@ -42,17 +46,18 @@ public class NotificationSetting {
     public static NotificationSetting defaults(long userId) {
         NotificationSetting setting = new NotificationSetting();
         setting.userId = userId;
-        setting.change(true, true, true, true, true);
+        setting.change(true, true, true, true, true, true);
         return setting;
     }
 
     public void change(boolean postCancelled, boolean participationCancelled, boolean postClosed,
-                       boolean messageRequest, boolean chatBanner) {
+                       boolean messageRequest, boolean chatBanner, boolean alliance) {
         this.postCancelled = postCancelled;
         this.participationCancelled = participationCancelled;
         this.postClosed = postClosed;
         this.messageRequest = messageRequest;
         this.chatBanner = chatBanner;
+        this.alliance = alliance;
     }
 
     /** 이 종류의 알림을 만들어도 되는지. 필수 알림은 늘 true */
@@ -66,6 +71,7 @@ public class NotificationSetting {
             case PARTICIPATION_CANCELLED -> participationCancelled;
             case POST_CLOSED -> postClosed;
             case MESSAGE_REQUEST_RECEIVED, MESSAGE_REQUEST_ACCEPTED -> messageRequest;
+            case ALLIANCE_REQUESTED, ALLIANCE_ACCEPTED, ALLIANCE_ENDED -> alliance;
         };
     }
 
@@ -91,5 +97,9 @@ public class NotificationSetting {
 
     public boolean isChatBanner() {
         return chatBanner;
+    }
+
+    public boolean isAlliance() {
+        return alliance;
     }
 }

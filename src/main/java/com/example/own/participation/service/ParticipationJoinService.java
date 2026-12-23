@@ -131,7 +131,7 @@ public class ParticipationJoinService {
                 ownLevels.of(userId, post.getSport(), selfLevel),
                 attendanceRates.of(userId).rate(),
                 blockQuery.isBlockedBetween(userId, post.getAuthorId()),
-                standing.memberClubIds(), standing.kickedClubIds());
+                standing.membersOnlyClubIds(), standing.kickedClubIds());
 
         Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant, now);
 

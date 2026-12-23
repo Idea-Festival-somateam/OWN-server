@@ -101,7 +101,7 @@ public class AiCandidateFinder {
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
                         selfLevel, applied.getOrDefault(post.getSport(), selfLevel),
                         attendanceRate, excludedAuthors.contains(post.getAuthorId()),
-                        standing.memberClubIds(), standing.kickedClubIds());
+                        standing.membersOnlyClubIds(), standing.kickedClubIds());
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {
                     found.add(candidate(post));
                     if (found.size() == MAX_CANDIDATES) {
