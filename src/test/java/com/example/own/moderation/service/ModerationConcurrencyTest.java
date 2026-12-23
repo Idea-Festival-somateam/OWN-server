@@ -89,15 +89,20 @@ class ModerationConcurrencyTest {
     }
 
     @RepeatedTest(5)
-    void 댓글이_동시에_걸려도_횟수가_겹치지_않는다() throws Exception {
+    void 겹친_댓글_요청이_모두_걸려도_한_번만_센다() throws Exception {
+        Instant requestedAt = Instant.now();
+
         List<Object> results = together(3, () -> {
-            recorder.recordComment(user, "글", INSULT);
+            recorder.recordComment(user, "글", requestedAt, INSULT);
             return "ok";
         });
 
         assertThat(results).containsOnly("ok");
-        assertThat(jdbc.queryForList("select strike_count from moderation_strikes where user_id = ? order by id",
-                Integer.class, user)).containsExactly(1, 2, 3);
+        assertThat(strikes(user)).isEqualTo(1);
+
+        recorder.recordComment(user, "글", Instant.now(), INSULT);
+
+        assertThat(strikes(user)).as("알려준 뒤 다시 보낸 댓글은 센다").isEqualTo(2);
     }
 
     @RepeatedTest(5)
@@ -121,8 +126,8 @@ class ModerationConcurrencyTest {
     }
 
     private void timeout() {
-        recorder.recordComment(user, "글", INSULT);
-        recorder.recordComment(user, "글", INSULT);
+        recorder.recordComment(user, "글", Instant.now(), INSULT);
+        recorder.recordComment(user, "글", Instant.now(), INSULT);
     }
 
     private static CheckedMessage message(long id, long userId) {

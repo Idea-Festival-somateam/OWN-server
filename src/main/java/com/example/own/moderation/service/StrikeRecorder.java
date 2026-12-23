@@ -69,14 +69,22 @@ public class StrikeRecorder {
     /**
      * 걸린 참가자 댓글. 댓글 저장은 CONTENT_FLAGGED로 실패하므로, 함께 되돌려지지 않게 그 트랜잭션 밖에서 부른다.
      *
-     * @param categories 걸린 항목. 하나 이상
+     * <p>마지막으로 횟수가 오른 시각보다 먼저 보낸 댓글은 세지 않는다 (채팅과 같은 규칙, contracts/api/11-moderation.md).
+     * 버튼을 두 번 누르거나 앱이 같은 요청을 다시 보내도 경고와 타임아웃을 한꺼번에 받지 않는다.
+     *
+     * @param requestedAt 댓글 저장 요청을 받은 시각
+     * @param categories  걸린 항목. 하나 이상
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void recordComment(long userId, String comment, List<ModerationCategory> categories) {
+    public void recordComment(long userId, String comment, Instant requestedAt, List<ModerationCategory> categories) {
         if (users.findByIdForUpdate(userId).isEmpty()) {
             return;
         }
-        ModerationStrike strike = strike(userId, last(userId), clock.instant(), FlaggedSource.COMMENT, categories);
+        ModerationStrike last = last(userId);
+        if (last != null && requestedAt.isBefore(last.getFlaggedAt())) {
+            return;
+        }
+        ModerationStrike strike = strike(userId, last, clock.instant(), FlaggedSource.COMMENT, categories);
         contents.save(new FlaggedContent(strike, FlaggedSource.COMMENT, comment, categories));
     }
 

@@ -91,24 +91,28 @@ public class ReviewService {
                 !game.finalized(clock.instant()), votedFor, targets);
     }
 
-    /** 한 사람에 대한 평가를 덮어쓴다. 모두 비우면 지운다. 불참한 사람은 댓글만 바꾼다. */
+    /**
+     * 저장할 수 있는 요청인지 먼저 보고, 댓글을 AI가 검사해야 하는지 알려 준다 (BR-74).
+     * 저장된 댓글과 같거나 댓글이 없으면 검사하지 않는다. 저장할 수 없는 요청의 댓글은 AI에 보내지 않게 여기서 거절한다.
+     */
+    @Transactional(readOnly = true)
+    public boolean needsInspection(long postId, long userId, long targetId, ReviewRequest request) {
+        Game game = requireOpen(games.of(posts.findById(postId).orElseThrow(ReviewService::postNotFound)), userId);
+        checkWritable(game, requireTarget(game, userId, targetId), request);
+        return checkComment(game, userId, request, storedOrNew(postId, userId, targetId));
+    }
+
+    /**
+     * 한 사람에 대한 평가를 덮어쓴다. 모두 비우면 지운다. 불참한 사람은 댓글만 바꾼다.
+     * 새 댓글은 검사를 거쳐야 하므로 {@link ReviewWriteService}로만 부른다.
+     */
     @Transactional
     public ReviewTargetResponse write(long postId, long userId, long targetId, ReviewRequest request) {
         Game game = lockOpenGame(postId, userId);
         User target = requireTarget(game, userId, targetId);
-        boolean scored = request.levelComparison() != null || request.performance() != null;
-        if (scored && !game.attended(targetId)) {
-            throw new BusinessException(ErrorCode.REVIEW_TARGET_ABSENT);
-        }
-        if (request.levelComparison() != null && currentOwnLevel(game.post(), target) == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-        GameReview review = reviews.findByPostIdAndReviewerIdAndTargetId(postId, userId, targetId)
-                .orElseGet(() -> new GameReview(postId, userId, targetId));
-        // 이미 저장된 댓글을 그대로 보내면 점수만 고치는 것이라 타임아웃 중에도 된다 (PRD v2 BR-80)
-        if (request.comment() != null && !request.comment().equals(review.getComment())) {
-            timeouts.requireNotBlocked(userId, game.post().getClubId());
-        }
+        checkWritable(game, target, request);
+        GameReview review = storedOrNew(postId, userId, targetId);
+        checkComment(game, userId, request, review);
         if (game.attended(targetId)) {
             review.write(request.levelComparison(), request.performance(), request.comment());
         } else {
@@ -156,12 +160,43 @@ public class ReviewService {
 
     // 잠금이 트랜잭션의 첫 조회여야 한다. 앞에 다른 조회를 넣으면 MySQL에서 잠그기 전의 값을 보게 된다
     private Game lockOpenGame(long postId, long userId) {
-        Game game = games.of(posts.findByIdForUpdate(postId).orElseThrow(ReviewService::postNotFound));
+        return requireOpen(games.of(posts.findByIdForUpdate(postId).orElseThrow(ReviewService::postNotFound)), userId);
+    }
+
+    private Game requireOpen(Game game, long userId) {
         requireOpenedAndAttended(game, userId);
         if (game.finalized(clock.instant())) {
             throw new BusinessException(ErrorCode.REVIEW_DEADLINE_PASSED);
         }
         return game;
+    }
+
+    private void checkWritable(Game game, User target, ReviewRequest request) {
+        boolean scored = request.levelComparison() != null || request.performance() != null;
+        if (scored && !game.attended(target.getId())) {
+            throw new BusinessException(ErrorCode.REVIEW_TARGET_ABSENT);
+        }
+        if (request.levelComparison() != null && currentOwnLevel(game.post(), target) == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    private GameReview storedOrNew(long postId, long userId, long targetId) {
+        return reviews.findByPostIdAndReviewerIdAndTargetId(postId, userId, targetId)
+                .orElseGet(() -> new GameReview(postId, userId, targetId));
+    }
+
+    /**
+     * 새로 쓰거나 고친 댓글이면 타임아웃이 아닌지 본다. 저장된 댓글을 그대로 보내면 점수만 고치는 것이라 타임아웃 중에도 된다 (BR-80).
+     *
+     * @return 새로 쓰거나 고친 댓글이면 true
+     */
+    private boolean checkComment(Game game, long userId, ReviewRequest request, GameReview stored) {
+        if (request.comment() == null || request.comment().equals(stored.getComment())) {
+            return false;
+        }
+        timeouts.requireNotBlocked(userId, game.post().getClubId());
+        return true;
     }
 
     private static void requireOpenedAndAttended(Game game, long userId) {

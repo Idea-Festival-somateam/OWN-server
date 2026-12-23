@@ -142,7 +142,7 @@ class InternalModerationControllerTest {
 
     @Test
     void 댓글과_채팅을_합쳐서_세고_타임아웃이면_Nest에_알린다() throws Exception {
-        recorder.recordComment(user, BAD, List.of(ModerationCategory.INSULT));
+        recorder.recordComment(user, BAD, Instant.now(), List.of(ModerationCategory.INSULT));
         verify(events, never()).publish(new EventPayload.UserTimeoutChanged(user));
 
         moderate(message(1, user, BAD));

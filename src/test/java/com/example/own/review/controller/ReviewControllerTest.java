@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,7 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.own.club.domain.ClubJoinType;
 import com.example.own.club.domain.ClubRole;
+import com.example.own.global.error.BusinessException;
+import com.example.own.global.error.ErrorCode;
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.moderation.domain.ModerationCategory;
+import com.example.own.moderation.service.ContentModerator;
 import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
@@ -35,6 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -62,6 +71,10 @@ class ReviewControllerTest {
     @Autowired
     EntityManager em;
 
+    /** 걸리지 않는 것이 기본이다 */
+    @MockitoBean
+    ContentModerator moderator;
+
     MockMvc mvc;
     long author;
     long mate;
@@ -74,6 +87,7 @@ class ReviewControllerTest {
 
     @BeforeEach
     void setUp() {
+        when(moderator.inspect(anyList())).thenReturn(List.of(List.of()));
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         author = UserRows.insert(jdbc, "작성자");
         mate = UserRows.insert(jdbc, "멤버참가");
@@ -186,6 +200,64 @@ class ReviewControllerTest {
                 values (?, ?, ?, '풀어 주세요', 'RELEASED', '2099-01-01 00:00:00', '2026-12-23 00:00:00')
                 """, strikeId, clubId, author);
         write(author, guest, "{\"comment\": \"새 댓글\"}").andExpect(status().isOk());
+    }
+
+    // --- 댓글 AI 검사 (PRD v2 BR-74~78) ---
+
+    @Test
+    void 걸린_댓글은_저장하지_않고_걸린_항목을_알려_주고_횟수에_넣는다() throws Exception {
+        when(moderator.inspect(List.of("걸릴 댓글")))
+                .thenReturn(List.of(List.of(ModerationCategory.INSULT, ModerationCategory.HATE)));
+
+        write(author, mate, "{\"performance\": 5, \"comment\": \" 걸릴 댓글 \"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CONTENT_FLAGGED"))
+                .andExpect(jsonPath("$.details[*].field").value(contains("comment", "comment")))
+                .andExpect(jsonPath("$.details[*].reason").value(contains("INSULT", "HATE")));
+
+        em.flush();
+        assertThat(count("select count(*) from game_reviews")).isZero();
+        assertThat(count("select count(*) from moderation_strikes where user_id = " + author)).isEqualTo(1);
+        assertThat(count("select count(*) from flagged_contents where source = 'COMMENT'")).isEqualTo(1);
+        close();
+        results(mate).andExpect(jsonPath("$.participants[1].comments").value(hasSize(0)));
+    }
+
+    @Test
+    void AI가_답하지_않으면_댓글을_저장하지_않고_횟수에도_넣지_않는다() throws Exception {
+        when(moderator.inspect(anyList())).thenThrow(new BusinessException(ErrorCode.MODERATION_UNAVAILABLE));
+
+        rejected(write(author, mate, "{\"performance\": 5, \"comment\": \"댓글\"}"), 503, "MODERATION_UNAVAILABLE");
+
+        em.flush();
+        assertThat(count("select count(*) from game_reviews")).isZero();
+        assertThat(count("select count(*) from moderation_strikes")).isZero();
+        // 댓글이 없으면 AI가 멈춰도 저장된다
+        write(author, mate, "{\"performance\": 5}").andExpect(status().isOk());
+    }
+
+    @Test
+    void 고친_댓글이_걸리면_전에_쓴_댓글이_그대로_남는다() throws Exception {
+        write(author, mate, "{\"comment\": \"처음\"}").andExpect(status().isOk());
+        when(moderator.inspect(List.of("고침"))).thenReturn(List.of(List.of(ModerationCategory.SEXUAL)));
+
+        rejected(write(author, mate, "{\"comment\": \"고침\"}"), 400, "CONTENT_FLAGGED");
+
+        sheet(author).andExpect(jsonPath("$.targets[0].review.comment").value("처음"));
+    }
+
+    @Test
+    void 새로_쓰거나_고친_댓글만_검사하고_저장할_수_없는_요청은_AI에_보내지_않는다() throws Exception {
+        write(author, mate, "{\"comment\": \"같은 댓글\"}").andExpect(status().isOk());
+        write(author, mate, "{\"performance\": 4, \"comment\": \"같은 댓글\"}").andExpect(status().isOk());
+        write(author, mate, "{\"performance\": 4}").andExpect(status().isOk());
+        rejected(write(author, author, "{\"comment\": \"나\"}"), 400, "CANNOT_REVIEW_SELF");
+        rejected(write(absent, mate, "{\"comment\": \"노쇼\"}"), 403, "NOT_ATTENDED");
+        rejected(write(author, absent, "{\"performance\": 1, \"comment\": \"불참\"}"), 409, "REVIEW_TARGET_ABSENT");
+        timeout(author);
+        rejected(write(author, guest, "{\"comment\": \"타임아웃\"}"), 403, "USER_TIMED_OUT");
+
+        verify(moderator, times(1)).inspect(anyList());
     }
 
     // --- MVP ---
