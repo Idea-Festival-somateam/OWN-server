@@ -10,6 +10,7 @@ import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -33,16 +34,16 @@ class JoinCheckTest {
     }
 
     private static JoinApplicant applicant(long userId) {
-        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, false);
+        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, false, Set.of(), Set.of());
     }
 
     /** 작성자와 차단 관계인 회원 */
     private static JoinApplicant blockedApplicant() {
-        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, true);
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, true, Set.of(), Set.of());
     }
 
     private static JoinApplicant applicant(Gender gender, LocalDate birthDate, Level level) {
-        return new JoinApplicant(12, gender, birthDate, level, false);
+        return new JoinApplicant(12, gender, birthDate, level, false, Set.of(), Set.of());
     }
 
     private static Optional<ErrorCode> code(Optional<JoinBlock> block) {

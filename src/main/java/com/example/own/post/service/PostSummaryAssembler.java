@@ -1,6 +1,9 @@
 package com.example.own.post.service;
 
+import com.example.own.club.domain.Club;
+import com.example.own.club.repository.ClubRepository;
 import com.example.own.post.domain.Post;
+import com.example.own.post.dto.PostClubResponse;
 import com.example.own.post.dto.PostSummaryResponse;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.user.domain.User;
@@ -9,6 +12,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -24,7 +28,10 @@ public class PostSummaryAssembler {
     private final UserRepository users;
     private final PostRepository posts;
 
-    PostSummaryAssembler(UserRepository users, PostRepository posts) {
+    private final ClubRepository clubs;
+
+    PostSummaryAssembler(UserRepository users, PostRepository posts, ClubRepository clubs) {
+        this.clubs = clubs;
         this.users = users;
         this.posts = posts;
     }
@@ -41,9 +48,13 @@ public class PostSummaryAssembler {
         for (Object[] row : posts.findThumbnails(list.stream().map(Post::getId).toList())) {
             thumbnails.put((Long) row[0], (String) row[1]);
         }
+        Map<Long, PostClubResponse> clubsById = clubs
+                .findAllById(list.stream().map(Post::getClubId).filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(Club::getId, club -> new PostClubResponse(club.getId(), club.getName())));
         return list.stream()
                 .filter(post -> authors.containsKey(post.getAuthorId()))
-                .map(post -> PostSummaryResponse.of(post, authors.get(post.getAuthorId()), thumbnails.get(post.getId()), now))
+                .map(post -> PostSummaryResponse.of(post, authors.get(post.getAuthorId()), thumbnails.get(post.getId()),
+                        post.getClubId() == null ? null : clubsById.get(post.getClubId()), now))
                 .toList();
     }
 }

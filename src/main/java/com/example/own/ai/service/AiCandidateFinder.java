@@ -1,6 +1,7 @@
 package com.example.own.ai.service;
 
 import com.example.own.block.service.BlockQuery;
+import com.example.own.club.service.ClubPostAccess;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.participation.service.SportLevels;
@@ -48,9 +49,11 @@ public class AiCandidateFinder {
     private final SportLevels sportLevels;
     private final PostSummaryAssembler assembler;
     private final Clock clock;
+    private final ClubPostAccess clubAccess;
 
     AiCandidateFinder(PostSearchRepository search, PostRepository posts, UserRepository users, BlockQuery blocks, SportLevels sportLevels,
-                      PostSummaryAssembler assembler, Clock clock) {
+                      PostSummaryAssembler assembler, Clock clock, ClubPostAccess clubAccess) {
+        this.clubAccess = clubAccess;
         this.search = search;
         this.posts = posts;
         this.users = users;
@@ -78,12 +81,14 @@ public class AiCandidateFinder {
     private void collect(List<AiRecommender.Candidate> found, User user, List<Region> regions, RegionScope scope,
                          Set<Long> excludedAuthors, Instant now) {
         long userId = user.getId();
+        ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         for (int offset = 0; offset < MAX_SCAN && found.size() < MAX_CANDIDATES; offset += BATCH) {
             List<Post> batch = search.openPostsByStart(userId, regions, scope, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
                         sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null),
-                        excludedAuthors.contains(post.getAuthorId()));
+                        excludedAuthors.contains(post.getAuthorId()),
+                        standing.memberClubIds(), standing.kickedClubIds());
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {
                     found.add(candidate(post));
                     if (found.size() == MAX_CANDIDATES) {

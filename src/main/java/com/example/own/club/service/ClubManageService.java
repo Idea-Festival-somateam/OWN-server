@@ -16,8 +16,12 @@ import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import java.time.Clock;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.own.participation.service.ClubKickParticipationCanceller;
+import com.example.own.post.repository.PostRepository;
 
 /**
  * 강퇴와 풀기, 운영진 지정·해제, 클럽장 넘기기, 해체 (PRD v2 BR-40, BR-43~47).
@@ -35,10 +39,15 @@ public class ClubManageService {
     private final ClubDetailAssembler assembler;
     private final EventPublisher events;
     private final Clock clock;
+    private final PostRepository posts;
+    private final ClubKickParticipationCanceller participationCanceller;
 
     ClubManageService(ClubRepository clubs, ClubMemberRepository members, ClubKickedMemberRepository kickedMembers,
                       ClubJoinRequestRepository joinRequests, ClubStaffCheck staffCheck,
-                      ClubDetailAssembler assembler, EventPublisher events, Clock clock) {
+                      ClubDetailAssembler assembler, EventPublisher events, Clock clock,
+                      PostRepository posts, ClubKickParticipationCanceller participationCanceller) {
+        this.posts = posts;
+        this.participationCanceller = participationCanceller;
         this.clubs = clubs;
         this.members = members;
         this.kickedMembers = kickedMembers;
@@ -49,8 +58,8 @@ public class ClubManageService {
         this.clock = clock;
     }
 
-    /** 운영진은 일반 멤버만, 클럽장은 운영진과 멤버를 내보낸다. */
-    @Transactional
+    /** 운영진은 일반 멤버만, 클럽장은 운영진과 멤버를 내보낸다. 시작 전 클럽 모임의 참가도 취소한다 (BR-46). */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void kick(long clubId, long actorId, long targetId) {
         Club club = lock(clubId);
         staffCheck.require(clubId, actorId);
@@ -60,7 +69,9 @@ public class ClubManageService {
         }
         members.delete(target);
         club.removeMember();
-        kickedMembers.save(new ClubKickedMember(clubId, targetId, clock.instant()));
+        Instant now = clock.instant();
+        kickedMembers.save(new ClubKickedMember(clubId, targetId, now));
+        participationCanceller.cancel(clubId, targetId, now);
         events.publish(new EventPayload.ClubLeft(clubId, targetId, LeaveReason.KICKED));
     }
 
@@ -94,12 +105,15 @@ public class ClubManageService {
 
     /**
      * 해체. 멤버, 가입 신청, 강퇴 목록까지 지워서 같은 이름을 다시 쓸 수 있다.
-     * 끝나지 않은 클럽 모집글이나 기록 기한이 남았을 때 막는 것(BR-47)은 클럽 모집글이 생기는 2단계에서 더한다.
+     * 끝나지 않은 클럽 모집글이 있으면 막는다 (BR-47). 출석·평가 기한이 남았을 때 막는 것은 그 기능에서 더한다.
      */
     @Transactional
     public void disband(long clubId, long actorId) {
         Club club = lock(clubId);
         requireLeader(clubId, actorId);
+        if (posts.existsActiveOfClub(clubId, clock.instant())) {
+            throw new BusinessException(ErrorCode.CLUB_HAS_ACTIVE_POSTS);
+        }
         joinRequests.deleteAllOfClub(clubId);
         kickedMembers.deleteAllOfClub(clubId);
         members.deleteAllOfClub(clubId);

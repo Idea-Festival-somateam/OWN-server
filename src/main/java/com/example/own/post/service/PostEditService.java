@@ -21,8 +21,11 @@ public class PostEditService {
     private final PostImageUrls postImageUrls;
     private final PostDetailAssembler assembler;
     private final Clock clock;
+    private final PostManagers managers;
 
-    PostEditService(PostRepository posts, PostImageUrls postImageUrls, PostDetailAssembler assembler, Clock clock) {
+    PostEditService(PostRepository posts, PostImageUrls postImageUrls, PostDetailAssembler assembler, Clock clock,
+                    PostManagers managers) {
+        this.managers = managers;
         this.postImageUrls = postImageUrls;
         this.posts = posts;
         this.assembler = assembler;
@@ -35,9 +38,7 @@ public class PostEditService {
         // 정원 변경과 상태 전이가 다른 요청과 겹치지 않게 모집글 행을 먼저 잠근다 (PRD 13장)
         Post post = posts.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        if (!post.getAuthorId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        managers.require(post, userId);
         Instant now = clock.instant();
         // 종료·취소된 글은 바꿀 수 없다. 종료 시간이 지났으면 자동 종료 전이라도 종료로 본다 (BR-08)
         if (!post.isChangeable(now)) {
@@ -53,7 +54,7 @@ public class PostEditService {
             PostPolicy.validateConditions(conditions);
         }
         if (request.imageUrls() != null) {
-            postImageUrls.validate(post.getAuthorId(), request.imageUrls());
+            postImageUrls.validateEdit(userId, post.getImageUrls(), request.imageUrls());
         }
 
         // 마감 시간이 지났는데 자동 마감 전이면 먼저 마감으로 맞춘다. 그래야 정원 변경이 닫힌 사유를 잘못 정하지 않는다 (FR-STATE-03)

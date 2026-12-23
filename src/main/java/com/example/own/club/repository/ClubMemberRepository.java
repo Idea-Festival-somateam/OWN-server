@@ -3,6 +3,7 @@ package com.example.own.club.repository;
 import com.example.own.club.domain.ClubMember;
 import com.example.own.club.domain.ClubRole;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,6 +30,9 @@ public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
             """,
             countQuery = "select count(m) from ClubMember m where m.clubId = :clubId")
     Page<ClubMember> findRoster(@Param("clubId") long clubId, Pageable pageable);
+
+    @Query("select m.clubId from ClubMember m where m.userId = :userId")
+    Set<Long> findClubIdsByUserId(@Param("userId") long userId);
 
     @Modifying
     @Query("delete from ClubMember m where m.clubId = :clubId")
