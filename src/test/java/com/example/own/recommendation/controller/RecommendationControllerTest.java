@@ -12,6 +12,7 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
@@ -67,7 +68,7 @@ class RecommendationControllerTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         me = UserRows.insert(jdbc, "나");
         host = UserRows.insert(jdbc, "주최자");
-        UserRows.insertRegions(jdbc, me, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU);
         UserRows.insertSports(jdbc, me, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
         UserRows.insertPreferredTimes(jdbc, me, PreferredTime.WEEKEND_EVENING);
     }
@@ -87,7 +88,7 @@ class RecommendationControllerTest {
     }
 
     private long save(Instant start) {
-        return save(host, Sport.BADMINTON, null, Region.BUK_GU, start, PostConditions.NONE);
+        return save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, start, PostConditions.NONE);
     }
 
     private ResultActions recommend(String query) throws Exception {
@@ -117,8 +118,8 @@ class RecommendationControllerTest {
 
     @Test
     void 지역이_다르거나_종목이_다른_글은_후보가_아니다() throws Exception {
-        save(host, Sport.BADMINTON, null, Region.NAM_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
-        save(host, Sport.TENNIS, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(host, Sport.BADMINTON, null, GwangjuRegions.NAM_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(host, Sport.TENNIS, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
 
         assertThat(ids("")).isEmpty();
     }
@@ -128,14 +129,14 @@ class RecommendationControllerTest {
         jdbc.update("delete from user_sports where user_id = ?", me);
         UserRows.insertSports(jdbc, me, new SportPreference(Sport.OTHER, "펜싱", Level.BEGINNER),
                 new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
-        save(host, Sport.OTHER, "펜싱", Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(host, Sport.OTHER, "펜싱", GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
 
         assertThat(ids("")).isEmpty();
     }
 
     @Test
     void 내가_쓴_글은_뺀다() throws Exception {
-        save(me, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(me, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
 
         assertThat(ids("")).isEmpty();
     }
@@ -161,8 +162,8 @@ class RecommendationControllerTest {
         long blockedMe = UserRows.insert(jdbc, "나를차단");
         jdbc.update("insert into blocks (blocked_at, blocked_id, blocker_id) values (now(), ?, ?)", blockedByMe, me);
         jdbc.update("insert into blocks (blocked_at, blocked_id, blocker_id) values (now(), ?, ?)", me, blockedMe);
-        save(blockedByMe, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
-        save(blockedMe, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(blockedByMe, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
+        save(blockedMe, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19), PostConditions.NONE);
         long ok = save(at(DayOfWeek.SATURDAY, 20));
 
         assertThat(ids("")).containsExactly(ok);
@@ -172,9 +173,9 @@ class RecommendationControllerTest {
 
     @Test
     void 수준_조건에_안_맞는_글은_뺀다() throws Exception {
-        save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19),
+        save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
                 new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null));
-        long ok = save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 20),
+        long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
                 new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null));
 
         assertThat(ids("")).containsExactly(ok);
@@ -183,9 +184,9 @@ class RecommendationControllerTest {
     @Test
     void 성별_조건에_안_맞는_글은_뺀다() throws Exception {
         // 나는 여성이다
-        save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19),
+        save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
                 new PostConditions(null, null, Gender.MALE, null, null));
-        long ok = save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 20),
+        long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
                 new PostConditions(null, null, Gender.FEMALE, null, null));
 
         assertThat(ids("")).containsExactly(ok);
@@ -194,9 +195,9 @@ class RecommendationControllerTest {
     @Test
     void 나이_조건에_안_맞는_글은_뺀다() throws Exception {
         // 나는 2000-01-01생이라 20대 중반이다
-        save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 19),
+        save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
                 new PostConditions(null, null, null, 40, 50));
-        long ok = save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.SATURDAY, 20),
+        long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
                 new PostConditions(null, null, null, 20, 39));
 
         assertThat(ids("")).containsExactly(ok);
@@ -236,7 +237,7 @@ class RecommendationControllerTest {
 
     @Test
     void 수준_조건이_있고_내_수준이_범위_안이면_수준이_맞는다() throws Exception {
-        save(host, Sport.BADMINTON, null, Region.BUK_GU, at(DayOfWeek.MONDAY, 9),
+        save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.MONDAY, 9),
                 new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null));
 
         recommend("").andExpect(jsonPath("$.content[0].matched.level").value(true));
@@ -306,7 +307,7 @@ class RecommendationControllerTest {
         em.clear();
         assertThat(ids("")).isEmpty();
 
-        UserRows.insertRegions(jdbc, me, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU);
         jdbc.update("delete from user_sports where user_id = ?", me);
         em.clear();
         assertThat(ids("")).isEmpty();

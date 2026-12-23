@@ -17,6 +17,7 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
@@ -83,8 +84,12 @@ class AiRecommendationControllerTest {
     }
 
     private long save(long author, Sport sport, String sportOther, int daysAhead, PostConditions conditions) {
+        return save(author, sport, sportOther, daysAhead, conditions, GwangjuRegions.BUK_GU);
+    }
+
+    private long save(long author, Sport sport, String sportOther, int daysAhead, PostConditions conditions, Region region) {
         Instant start = kst(daysAhead);
-        Post post = Post.create(author, "글" + daysAhead, sport, sportOther, Region.BUK_GU, "장소", start,
+        Post post = Post.create(author, "글" + daysAhead, sport, sportOther, region, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, conditions, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
@@ -93,6 +98,10 @@ class AiRecommendationControllerTest {
 
     private long save(int daysAhead) {
         return save(host, Sport.BADMINTON, null, daysAhead, PostConditions.NONE);
+    }
+
+    private long saveIn(Region region, int daysAhead) {
+        return save(host, Sport.BADMINTON, null, daysAhead, PostConditions.NONE, region);
     }
 
     private ResultActions ask(String message) throws Exception {
@@ -164,13 +173,60 @@ class AiRecommendationControllerTest {
     }
 
     @Test
-    void 내_지역이나_관심_종목과_달라도_후보다() throws Exception {
+    void 활동_지역이_없으면_관심_종목과_달라도_전국_글이_후보다() throws Exception {
         long tennis = save(host, Sport.TENNIS, null, 3, PostConditions.NONE);
         claudePicks("답");
 
         ask("추천").andExpect(status().isOk());
 
         assertThat(sentCandidates()).extracting(AiRecommender.Candidate::postId).containsExactly(tennis);
+    }
+
+    @Test
+    void 활동_지역_글을_먼저_넣고_모자라면_다른_지역_글을_일정이_가까운_순으로_채운다() throws Exception {
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU, Region.of("11680"));
+        long seoulOther = saveIn(Region.of("11650"), 2);
+        long gangnam = saveIn(Region.of("11680"), 7);
+        long buk = saveIn(GwangjuRegions.BUK_GU, 5);
+        long busanBuk = saveIn(Region.of("26320"), 3);
+        claudePicks("답");
+
+        ask("추천").andExpect(status().isOk());
+
+        assertThat(sentCandidates()).extracting(AiRecommender.Candidate::postId)
+                .containsExactly(buk, gangnam, seoulOther, busanBuk);
+    }
+
+    @Test
+    void 활동_지역_글이_20개를_채우면_다른_지역_글은_후보에_없다() throws Exception {
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU);
+        saveIn(Region.of("11680"), 1);
+        for (int day = 2; day < 23; day++) {
+            saveIn(GwangjuRegions.BUK_GU, day);
+        }
+        claudePicks("답");
+
+        ask("추천").andExpect(status().isOk());
+
+        List<AiRecommender.Candidate> sent = sentCandidates();
+        assertThat(sent).hasSize(20);
+        assertThat(sent).extracting(candidate -> candidate.region().code()).containsOnly("12300");
+        assertThat(sent).extracting(AiRecommender.Candidate::startAt).isSorted();
+    }
+
+    @Test
+    void 활동_지역에서_참가할_수_없는_글은_건너뛰고_다른_지역_글로_채운다() throws Exception {
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU);
+        // 내 배드민턴 수준은 초급. 중급 이상만 받는 글과 내가 쓴 글은 활동 지역 안이어도 후보가 아니다
+        save(host, Sport.BADMINTON, null, 2, new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null),
+                GwangjuRegions.BUK_GU);
+        save(me, Sport.BADMINTON, null, 3, PostConditions.NONE, GwangjuRegions.BUK_GU);
+        long seoul = saveIn(Region.of("11680"), 4);
+        claudePicks("답");
+
+        ask("추천").andExpect(status().isOk());
+
+        assertThat(sentCandidates()).extracting(AiRecommender.Candidate::postId).containsExactly(seoul);
     }
 
     @Test

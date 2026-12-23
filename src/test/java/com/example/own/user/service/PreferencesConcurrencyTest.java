@@ -2,6 +2,7 @@ package com.example.own.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.PreferredTime;
@@ -50,7 +51,7 @@ class PreferencesConcurrencyTest {
     @BeforeEach
     void setUp() {
         userId = UserRows.insert(jdbc, "동시저장");
-        UserRows.insertRegions(jdbc, userId, Region.DONG_GU, Region.SEO_GU, Region.NAM_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU);
         UserRows.insertSports(jdbc, userId,
                 new SportPreference(Sport.SOCCER, null, Level.ENTRY),
                 new SportPreference(Sport.TENNIS, null, Level.BEGINNER),
@@ -104,7 +105,7 @@ class PreferencesConcurrencyTest {
 
         // 세 목록이 모두 같은 한 요청에서 온 값이어야 한다
         assertThat(requests).anySatisfy(request -> {
-            assertThat(regions).isEqualTo(request.regions().stream().map(Enum::name).toList());
+            assertThat(regions).isEqualTo(request.regions().stream().map(Region::code).toList());
             assertThat(sports).isEqualTo(request.sports().stream().map(s -> s.sport().name()).toList());
             assertThat(times).isEqualTo(request.preferredTimes().stream().map(Enum::name).toList());
         });
@@ -112,8 +113,9 @@ class PreferencesConcurrencyTest {
 
     /** 요청마다 길이와 순서가 다른 목록. 같은 칸을 서로 다른 값으로 고치거나 지우게 만든다. */
     private static UpdatePreferencesRequest request(int i) {
-        Region[] allRegions = Region.values();
-        List<Region> regions = IntStream.range(0, i % allRegions.length + 1)
+        // 활동 지역은 3개까지라(BR-17) 서로 다른 5개 구 중 1~3개를 골라 길이와 순서를 바꾼다
+        Region[] allRegions = {GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU, GwangjuRegions.BUK_GU, GwangjuRegions.GWANGSAN_GU};
+        List<Region> regions = IntStream.range(0, i % 3 + 1)
                 .mapToObj(k -> allRegions[(i + k) % allRegions.length])
                 .toList();
 

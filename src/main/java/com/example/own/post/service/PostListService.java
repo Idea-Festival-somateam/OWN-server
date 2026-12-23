@@ -8,6 +8,7 @@ import com.example.own.global.page.PageResponse;
 import com.example.own.post.domain.PostSearchCriteria;
 import com.example.own.post.dto.PostSummaryResponse;
 import com.example.own.post.repository.PostSearchRepository;
+import com.example.own.user.domain.Region;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -51,6 +52,7 @@ public class PostListService {
 
     /**
      * 홈의 인기 모집글 (FR-HOME-02, BR-24a). 모집 중인 글이 없으면 빈 배열이다.
+     * 회원은 활동 지역의 글 중에서 고른다. 비회원과 활동 지역이 없는 회원은 전국 글 중에서 고른다.
      *
      * @param viewerId Access 토큰의 사용자 ID. 로그인하지 않았으면 null
      */
@@ -58,7 +60,15 @@ public class PostListService {
     public List<PostSummaryResponse> popular(int size, Long viewerId) {
         validateSize(size);
         Instant now = clock.instant();
-        return assembler.summaries(search.popular(size, blockedAuthorIds(viewerId), now), now);
+        return assembler.summaries(search.popular(size, activityRegions(viewerId), blockedAuthorIds(viewerId), now), now);
+    }
+
+    /** 회원의 활동 지역. 비회원이거나 토큰의 회원이 DB에 없으면 빈 목록(전국)이다 */
+    private List<Region> activityRegions(Long viewerId) {
+        if (viewerId == null) {
+            return List.of();
+        }
+        return users.findById(viewerId).map(user -> List.copyOf(user.getRegions())).orElse(List.of());
     }
 
     /**

@@ -19,8 +19,8 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
@@ -80,7 +80,7 @@ class PostRemoveControllerTest {
     /** 확정 인원 1(작성자뿐), 시작은 이틀 뒤. */
     private long savePost() {
         Instant start = Instant.now().plus(Duration.ofDays(2));
-        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터",
+        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), null, 6, PostConditions.NONE, List.of("https://a/1.jpg"),
                 "라켓 빌려드려요.", Instant.now());
         long id = posts.saveAndFlush(post).getId();

@@ -15,8 +15,8 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -74,7 +74,7 @@ class PostStateServiceTest {
     private long save(Duration startFromNow, Duration deadlineFromNow, PostStatus status, ClosedReason reason) {
         Instant start = NOW.plus(startFromNow);
         Instant deadline = deadlineFromNow == null ? null : NOW.plus(deadlineFromNow);
-        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), deadline, 6, PostConditions.NONE, List.of(), "설명", NOW.minusSeconds(3600));
         long id = posts.saveAndFlush(post).getId();
         if (status != PostStatus.OPEN) {
@@ -264,7 +264,7 @@ class PostStateServiceTest {
     @Test
     void 정기_작업은_Clock의_서버_시간으로_처리한다() {
         Instant real = Instant.now();
-        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", real.plusSeconds(7200),
+        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", real.plusSeconds(7200),
                 real.plusSeconds(14400), real.plusSeconds(3600), 6, PostConditions.NONE, List.of(), "설명", real);
         long id = posts.saveAndFlush(post).getId();
         jdbc.update("update posts set deadline_at = ? where id = ?", java.sql.Timestamp.from(real.minusSeconds(60)), id);

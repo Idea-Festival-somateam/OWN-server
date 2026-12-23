@@ -27,7 +27,7 @@ public final class UserRows {
     public static void insertRegions(JdbcTemplate jdbc, long userId, Region... regions) {
         for (int i = 0; i < regions.length; i++) {
             jdbc.update("insert into user_regions (user_id, display_order, region) values (?, ?, ?)",
-                    userId, i, regions[i].name());
+                    userId, i, regions[i].code());
         }
     }
 

@@ -21,6 +21,31 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table club_members (
+        club_id bigint not null,
+        id bigint not null auto_increment,
+        joined_at datetime(6) not null,
+        user_id bigint not null,
+        role enum ('LEADER','MEMBER','STAFF') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table clubs (
+        capacity integer not null,
+        member_count integer not null,
+        region varchar(5) not null,
+        created_at datetime(6) not null,
+        id bigint not null auto_increment,
+        name varchar(20) not null,
+        name_key varchar(20) not null,
+        sport_other varchar(20),
+        description varchar(150),
+        image_url varchar(500),
+        join_type enum ('APPROVAL','INSTANT') not null,
+        sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table follows (
         followed_at datetime(6) not null,
         followee_id bigint not null,
@@ -91,6 +116,7 @@
         confirmed_count integer not null,
         deadline_custom bit not null,
         start_hour integer not null,
+        region varchar(5) not null,
         author_id bigint not null,
         created_at datetime(6) not null,
         deadline_at datetime(6) not null,
@@ -104,7 +130,6 @@
         closed_reason enum ('CAPACITY','DEADLINE'),
         level_max enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         level_min enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
-        region enum ('BUK_GU','DONG_GU','GWANGSAN_GU','NAM_GU','SEO_GU') not null,
         required_gender enum ('FEMALE','MALE'),
         sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
         status enum ('CANCELLED','CLOSED','ENDED','OPEN') not null,
@@ -121,8 +146,8 @@
 
     create table user_regions (
         display_order integer not null,
+        region varchar(5) not null,
         user_id bigint not null,
-        region enum ('BUK_GU','DONG_GU','GWANGSAN_GU','NAM_GU','SEO_GU') not null,
         primary key (display_order, user_id),
         check ((display_order>=0))
     ) engine=InnoDB;
@@ -165,6 +190,12 @@
     alter table blocks 
        add constraint uk_blocks_blocker_blocked unique (blocker_id, blocked_id);
 
+    alter table club_members 
+       add constraint uk_club_members_club_user unique (club_id, user_id);
+
+    alter table clubs 
+       add constraint uk_clubs_name_key unique (name_key);
+
     create index idx_follows_followee_id_id 
        on follows (followee_id, id);
 
@@ -203,7 +234,6 @@
 
     create index idx_posts_author_start 
        on posts (author_id, start_at);
-
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);

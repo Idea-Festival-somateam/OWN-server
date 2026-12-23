@@ -69,13 +69,18 @@ public class PostSearchRepository {
     /**
      * 인기 모집글 (BR-24a). 서버 시간 기준으로 모집 중인 글 중 확정 인원 / 정원 비율이 높은 순이고,
      * 비율이 같으면 일정(시작 시간)이 가까운 글이 먼저다. excludedAuthorIds(보는 사람과 차단 관계인 사람)의 글은 처음부터 뺀다.
+     *
+     * @param regions 이 지역의 글만 준다. 비었으면 전국이다
      */
-    public List<Post> popular(int size, Collection<Long> excludedAuthorIds, Instant now) {
+    public List<Post> popular(int size, Collection<Region> regions, Collection<Long> excludedAuthorIds, Instant now) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<Post> query = cb.createQuery(Post.class);
         Root<Post> root = query.from(Post.class);
         List<Predicate> where = new ArrayList<>();
         where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        if (!regions.isEmpty()) {
+            where.add(root.get("region").in(regions));
+        }
         if (!excludedAuthorIds.isEmpty()) {
             where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));
         }
@@ -111,16 +116,33 @@ public class PostSearchRepository {
         return em.createQuery(query).getResultList();
     }
 
+    /** AI 챗봇 추천 후보를 읽을 지역 범위 (BR-24) */
+    public enum RegionScope {
+        /** 주어진 지역의 글만 */
+        INSIDE,
+        /** 주어진 지역 밖의 글만. 지역이 비었으면 전국 */
+        OUTSIDE
+    }
+
     /**
      * AI 챗봇 추천의 1차 후보 (BR-24). 서버 시간 기준으로 모집 중인 글을 시작이 가까운 순으로 읽는다. 종목이 기타인 글도 포함한다.
      * 내가 쓴 글과 excludedAuthorIds(차단 관계)의 글은 처음부터 뺀다. 참가할 수 있는지는 호출하는 쪽이 JoinCheck로 거른다.
+     * 활동 지역 글을 먼저 채우려고 regions 안(INSIDE)과 밖(OUTSIDE)을 따로 읽는다.
      */
-    public List<Post> openPostsByStart(long userId, Collection<Long> excludedAuthorIds, Instant now, int offset, int size) {
+    public List<Post> openPostsByStart(long userId, Collection<Region> regions, RegionScope scope,
+                                       Collection<Long> excludedAuthorIds, Instant now, int offset, int size) {
+        if (scope == RegionScope.INSIDE && regions.isEmpty()) {
+            return List.of();
+        }
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<Post> query = cb.createQuery(Post.class);
         Root<Post> root = query.from(Post.class);
         List<Predicate> where = new ArrayList<>();
         where.add(statusPredicate(cb, root, PostStatusFilter.OPEN, now));
+        if (!regions.isEmpty()) {
+            Predicate inRegions = root.get("region").in(regions);
+            where.add(scope == RegionScope.INSIDE ? inRegions : cb.not(inRegions));
+        }
         where.add(cb.notEqual(root.get("authorId"), userId));
         if (!excludedAuthorIds.isEmpty()) {
             where.add(cb.not(root.get("authorId").in(excludedAuthorIds)));

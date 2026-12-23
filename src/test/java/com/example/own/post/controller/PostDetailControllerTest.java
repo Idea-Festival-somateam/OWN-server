@@ -12,8 +12,8 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -65,7 +65,7 @@ class PostDetailControllerTest {
 
     private long savePost(Instant deadlineAt) {
         Instant start = Instant.now().plus(Duration.ofDays(2));
-        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터",
+        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), deadlineAt, 6, PostConditions.NONE,
                 List.of("https://s3.example.com/post/1.jpg", "https://s3.example.com/post/2.jpg"),
                 "라켓 빌려드려요.", Instant.now());
@@ -94,7 +94,7 @@ class PostDetailControllerTest {
                 .andExpect(jsonPath("$.postId").value(postId))
                 .andExpect(jsonPath("$.title").value("주말 배드민턴 초보 모임"))
                 .andExpect(jsonPath("$.sport").value("BADMINTON"))
-                .andExpect(jsonPath("$.region").value("BUK_GU"))
+                .andExpect(jsonPath("$.region").value("12300"))
                 .andExpect(jsonPath("$.place").value("운암동 국민체육센터"))
                 .andExpect(jsonPath("$.startAt", matchesPattern(".*\\+09:00")))
                 .andExpect(jsonPath("$.endAt", matchesPattern(".*\\+09:00")))

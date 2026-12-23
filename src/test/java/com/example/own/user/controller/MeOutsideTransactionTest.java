@@ -6,10 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.PreferredTime;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import java.util.List;
@@ -48,7 +48,7 @@ class MeOutsideTransactionTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         userId = UserRows.insert(jdbc, "트랜잭션밖");
-        UserRows.insertRegions(jdbc, userId, Region.BUK_GU, Region.GWANGSAN_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.BUK_GU, GwangjuRegions.GWANGSAN_GU);
         UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
         UserRows.insertPreferredTimes(jdbc, userId, PreferredTime.WEEKDAY_EVENING);
     }
@@ -65,7 +65,7 @@ class MeOutsideTransactionTest {
     void 테스트_트랜잭션이_없어도_목록을_모두_담아_200을_준다() throws Exception {
         mockMvc.perform(get("/v1/me").header("Authorization", "Bearer " + tokenProvider.issueAccess(userId).value()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions[1]").value("GWANGSAN_GU"))
+                .andExpect(jsonPath("$.regions[1]").value("12330"))
                 .andExpect(jsonPath("$.sports[0].sport").value("BADMINTON"))
                 .andExpect(jsonPath("$.preferredTimes[0]").value("WEEKDAY_EVENING"))
                 .andExpect(jsonPath("$.onboardingCompleted").value(true));

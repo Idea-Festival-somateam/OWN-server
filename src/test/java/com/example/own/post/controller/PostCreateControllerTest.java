@@ -84,7 +84,7 @@ class PostCreateControllerTest {
                   "title": "주말 배드민턴 초보 모임",
                   "sport": "BADMINTON",
                   "sportOther": null,
-                  "region": "BUK_GU",
+                  "region": "12300",
                   "place": "운암동 국민체육센터",
                   "startAt": "%s",
                   "endAt": "%s",
@@ -122,7 +122,7 @@ class PostCreateControllerTest {
                 .andExpect(jsonPath("$.title").value("주말 배드민턴 초보 모임"))
                 .andExpect(jsonPath("$.sport").value("BADMINTON"))
                 .andExpect(jsonPath("$.sportOther").doesNotExist())
-                .andExpect(jsonPath("$.region").value("BUK_GU"))
+                .andExpect(jsonPath("$.region").value("12300"))
                 .andExpect(jsonPath("$.place").value("운암동 국민체육센터"))
                 .andExpect(jsonPath("$.startAt", matchesPattern(".*\\+09:00")))
                 .andExpect(jsonPath("$.endAt", matchesPattern(".*\\+09:00")))
@@ -354,9 +354,18 @@ class PostCreateControllerTest {
     }
 
     @Test
+    void 광주_밖_전국_시군구에도_작성할_수_있다() throws Exception {
+        create(body().replace("\"region\": \"12300\"", "\"region\": \"11680\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.region").value("11680"));
+    }
+
+    @Test
     void 필수값이_빠졌거나_형식이_틀리면_INVALID_REQUEST() throws Exception {
         assertRejected(create(body().replace("\"sport\": \"BADMINTON\",", "")), 400, "INVALID_REQUEST");
-        assertRejected(create(body().replace("\"region\": \"BUK_GU\"", "\"region\": \"SEOUL\"")), 400, "INVALID_REQUEST");
+        assertRejected(create(body().replace("\"region\": \"12300\"", "\"region\": \"SEOUL\"")), 400, "INVALID_REQUEST");
+        assertRejected(create(body().replace("\"region\": \"12300\"", "\"region\": \"BUK_GU\"")), 400, "INVALID_REQUEST");
+        assertRejected(create(body().replace("\"region\": \"12300\"", "\"region\": \"99999\"")), 400, "INVALID_REQUEST");
         assertRejected(create(body().replace("\"capacity\": 6,", "")), 400, "INVALID_REQUEST");
         assertRejected(create(body().replaceFirst("\"startAt\": \"[^\"]*\"", "\"startAt\": \"내일\"")), 400, "INVALID_REQUEST");
         assertRejected(create("{}"), 400, "INVALID_REQUEST");

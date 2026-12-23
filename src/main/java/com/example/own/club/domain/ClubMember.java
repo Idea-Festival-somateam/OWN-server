@@ -1,0 +1,71 @@
+package com.example.own.club.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
+
+/** 지금 클럽에 있는 사람과 그 역할 (PRD v2 BR-40). 한 사람은 한 클럽에 한 줄만 있다. */
+@Entity
+@Table(name = "club_members", uniqueConstraints = @UniqueConstraint(name = ClubMember.UNIQUE_CLUB_USER,
+        columnNames = {"club_id", "user_id"}))
+public class ClubMember {
+
+    public static final String UNIQUE_CLUB_USER = "uk_club_members_club_user";
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "club_id", nullable = false, updatable = false)
+    private Long clubId;
+
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ClubRole role;
+
+    @Column(name = "joined_at", nullable = false, updatable = false)
+    private Instant joinedAt;
+
+    protected ClubMember() {
+    }
+
+    /** 클럽을 만든 사람이 클럽장이 된다 (BR-35). */
+    public static ClubMember leader(long clubId, long userId, Instant now) {
+        ClubMember member = new ClubMember();
+        member.clubId = clubId;
+        member.userId = userId;
+        member.role = ClubRole.LEADER;
+        member.joinedAt = now;
+        return member;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public ClubRole getRole() {
+        return role;
+    }
+
+    public Instant getJoinedAt() {
+        return joinedAt;
+    }
+}

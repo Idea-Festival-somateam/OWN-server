@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.PostConditions;
-import com.example.own.user.domain.Region;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Sport;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -76,7 +76,7 @@ class GeminiAiRecommenderTest {
 
     private static List<AiRecommender.Candidate> candidates() {
         Instant start = Instant.parse("2026-12-30T05:00:00Z");
-        return List.of(new AiRecommender.Candidate(5, "제목", Sport.RUNNING, null, Region.DONG_GU, "공원", start,
+        return List.of(new AiRecommender.Candidate(5, "제목", Sport.RUNNING, null, GwangjuRegions.DONG_GU, "공원", start,
                 start.plus(Duration.ofHours(1)), 4, 1, PostConditions.NONE, "설명"));
     }
 

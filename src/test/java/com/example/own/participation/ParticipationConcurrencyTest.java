@@ -18,8 +18,8 @@ import com.example.own.post.service.PostEditService;
 import com.example.own.post.service.PostRemoveService;
 import com.example.own.post.service.PostScheduleService;
 import com.example.own.post.service.PostStateService;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -130,7 +130,7 @@ class ParticipationConcurrencyTest {
     private void savePost(Duration deadlineFromNow, int capacity) {
         Instant start = Instant.now().plus(Duration.ofDays(2));
         Instant deadline = deadlineFromNow == null ? null : Instant.now().plus(deadlineFromNow);
-        Post post = Post.create(authorId, "동시성", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        Post post = Post.create(authorId, "동시성", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), deadline, capacity, PostConditions.NONE, List.of(), "설명", Instant.now());
         postId = posts.saveAndFlush(post).getId();
     }
@@ -492,7 +492,7 @@ class ParticipationConcurrencyTest {
         List<Callable<?>> tasks = new ArrayList<>();
         tasks.add(() -> cancelService.cancel(postId, user));
         tasks.add(() -> scheduleService.change(postId, authorId,
-                new PostScheduleRequest(newStart, newStart.plusHours(2), null, Region.SEO_GU, "새 장소", null)));
+                new PostScheduleRequest(newStart, newStart.plusHours(2), null, GwangjuRegions.SEO_GU, "새 장소", null)));
 
         List<Outcome> outcomes = runTogether(tasks);
 

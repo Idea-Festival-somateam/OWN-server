@@ -6,9 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.PostConditions;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,7 +20,7 @@ class AiPromptTest {
 
     private static AiRecommender.Candidate candidate(String title, String description, PostConditions conditions) {
         Instant start = Instant.parse("2026-12-13T05:00:00Z"); // 한국 시간 14시
-        return new AiRecommender.Candidate(42, title, Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터", start,
+        return new AiRecommender.Candidate(42, title, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "운암동 국민체육센터", start,
                 start.plus(Duration.ofHours(2)), 6, 3, conditions, description);
     }
 
@@ -29,7 +29,7 @@ class AiPromptTest {
         String text = AiPrompt.user("주말에 할 운동", List.of(candidate("주말 배드민턴", "라켓 빌려드려요",
                 new PostConditions(Level.ENTRY, Level.BEGINNER, Gender.FEMALE, 20, 30))));
 
-        assertThat(text).contains("[postId=42]", "제목: 주말 배드민턴", "종목: 배드민턴", "지역: 북구", "장소: 운암동 국민체육센터",
+        assertThat(text).contains("[postId=42]", "제목: 주말 배드민턴", "종목: 배드민턴", "지역: 광주 북구", "장소: 운암동 국민체육센터",
                 "12월 13일", "14:00", "인원: 3/6", "수준 ENTRY~BEGINNER", "성별 FEMALE", "나이 20~30", "설명: 라켓 빌려드려요");
         assertThat(text).contains("<user_message>\n주말에 할 운동\n</user_message>");
     }
@@ -37,7 +37,7 @@ class AiPromptTest {
     @Test
     void 종목이_기타면_직접_적은_이름이_들어간다() {
         Instant start = Instant.parse("2026-12-13T05:00:00Z");
-        AiRecommender.Candidate other = new AiRecommender.Candidate(7, "펜싱", Sport.OTHER, "펜싱", Region.DONG_GU, "체육관",
+        AiRecommender.Candidate other = new AiRecommender.Candidate(7, "펜싱", Sport.OTHER, "펜싱", GwangjuRegions.DONG_GU, "체육관",
                 start, start.plus(Duration.ofHours(2)), 4, 1, PostConditions.NONE, "설명");
 
         assertThat(AiPrompt.user("m", List.of(other))).contains("종목: 기타(펜싱)").contains("참가 조건: 없음");

@@ -142,7 +142,7 @@ public class PostController {
         return listService.list(new PostSearchCriteria(q, region, sport, dateFrom, dateTo, timeSlot, level, status, sort, page, size), userId);
     }
 
-    /** 홈의 인기 모집글. 모집 중인 글을 확정 인원 / 정원 비율이 높은 순으로, 같으면 일정이 가까운 순으로 준다. 로그인했으면 나와 차단 관계인 사람의 글은 빠진다. 없으면 빈 배열이다. */
+    /** 홈의 인기 모집글. 모집 중인 글을 확정 인원 / 정원 비율이 높은 순으로, 같으면 일정이 가까운 순으로 준다. 로그인했으면 내 활동 지역의 글 중에서 주고(활동 지역이 없으면 전국) 나와 차단 관계인 사람의 글은 빠진다. 없으면 빈 배열이다 (BR-24a). */
     @GetMapping("/v1/posts/popular")
     public List<PostSummaryResponse> popular(@CurrentUser(required = false) Long userId,
                                              @RequestParam(defaultValue = "" + PostListService.DEFAULT_POPULAR_SIZE) int size) {

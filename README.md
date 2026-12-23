@@ -40,13 +40,13 @@ REDIS_HOST=localhost JPA_DDL_AUTO=update ./gradlew bootRun
 | `TERMS_SERVICE_URL` | (없음) | 서비스 이용약관 전문 주소. `GET /v1/terms`가 그대로 준다 |
 | `TERMS_PRIVACY_URL` | (없음) | 개인정보 수집·이용 동의 전문 주소 |
 | `TRUSTED_PROXIES` | 루프백(127.x, ::1) | `X-Forwarded-For`를 믿을 프록시 주소. 정규식이다 (예: `10\.0\.1\.5`) |
-| `AWS_S3_BUCKET` | (없음) | 프로필·모집글 사진을 저장할 S3 버킷. 없으면 서버는 뜨지만 사진 올리기가 실패한다 |
+| `AWS_S3_BUCKET` | (없음) | 프로필·모집글·클럽 사진을 저장할 S3 버킷. 없으면 서버는 뜨지만 사진 올리기가 실패한다 |
 | `AWS_REGION` | `ap-northeast-2` | S3 버킷의 리전 (서울) |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | (없음) | S3에 쓸 수 있는 IAM 사용자 키. 서버에 IAM 역할을 붙였으면 넣지 않는다 |
 
 프록시(nginx, 로드밸런서) 뒤에서 돌릴 때는 프록시가 `X-Forwarded-For` 헤더를 붙여야 한다. 안 붙이면 로그인 속도 제한(IP당 1분 30번)에 모든 사용자가 한 사람처럼 묶인다. 프록시가 같은 서버에 있지 않으면 `TRUSTED_PROXIES`에 프록시 주소를 넣는다. 그 밖의 주소에서 온 헤더는 믿지 않는다.
 
-사진은 S3 주소(`https://{버킷}.s3.{리전}.amazonaws.com/profile/7_1733148000.jpg`)를 앱이 그대로 보여 준다. 그래서 버킷의 `profile/`, `post/` 아래 파일은 누구나 읽을 수 있게 버킷 정책을 열어 둔다 (쓰기는 서버 키만). 서버 키에는 그 버킷의 `s3:PutObject` 권한만 주면 된다.
+사진은 S3 주소(`https://{버킷}.s3.{리전}.amazonaws.com/profile/7_1733148000.jpg`)를 앱이 그대로 보여 준다. 그래서 버킷의 `profile/`, `post/`, `club/` 아래 파일은 누구나 읽을 수 있게 버킷 정책을 열어 둔다 (쓰기는 서버 키만). 서버 키에는 그 버킷의 `s3:PutObject` 권한만 주면 된다.
 
 JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 줄바꿈 대신 `\n`을 넣어 한 줄로 넣어도 된다.
 
@@ -55,7 +55,7 @@ JWT 키 만드는 방법과 규칙은 `docs/contracts/jwt.md`에 있다. PEM은 
 ```
 src/main/java/com/example/own/
 ├── global/            공통 에러 형식(ErrorCode, BusinessException), 보안 설정
-├── auth/ user/ follow/ block/ post/ participation/
+├── auth/ user/ follow/ block/ post/ participation/ club/
 ├── recommendation/ ai/ notification/ mypage/
 ├── internal/          Nest 전용 내부 API
 └── event/             Redis 이벤트 발행

@@ -12,8 +12,8 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -83,7 +83,7 @@ class PostStateSchedulingTest {
     void Redis가_끊긴_순간에_종료돼도_post_ended는_Outbox에_남아_다시_발행된다() {
         when(sender.send(anyString())).thenThrow(new IllegalStateException("redis down"));
         Instant start = NOW.minus(Duration.ofHours(5));
-        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        Post post = Post.create(authorId, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, PostConditions.NONE, List.of(), "설명",
                 NOW.minusSeconds(86400));
         long id = posts.saveAndFlush(post).getId();

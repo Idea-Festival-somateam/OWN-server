@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.PreferredTime;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import java.util.Collections;
@@ -43,7 +43,7 @@ class PreferencesControllerTest {
 
     private static final String FULL_BODY = """
             {
-              "regions": ["BUK_GU", "GWANGSAN_GU"],
+              "regions": ["12300", "12330"],
               "sports": [
                 { "sport": "BADMINTON", "sportOther": null, "level": "BEGINNER" },
                 { "sport": "OTHER", "sportOther": "클라이밍", "level": "ENTRY" }
@@ -79,8 +79,8 @@ class PreferencesControllerTest {
                 .andExpect(jsonPath("$.userId").value(userId))
                 .andExpect(jsonPath("$.nickname").value("Banana"))
                 .andExpect(jsonPath("$.visibility.regionPublic").value(true))
-                .andExpect(jsonPath("$.regions[0]").value("BUK_GU"))
-                .andExpect(jsonPath("$.regions[1]").value("GWANGSAN_GU"))
+                .andExpect(jsonPath("$.regions[0]").value("12300"))
+                .andExpect(jsonPath("$.regions[1]").value("12330"))
                 .andExpect(jsonPath("$.sports[0].sport").value("BADMINTON"))
                 .andExpect(jsonPath("$.sports[0].sportOther").isEmpty())
                 .andExpect(jsonPath("$.sports[0].level").value("BEGINNER"))
@@ -92,14 +92,14 @@ class PreferencesControllerTest {
                 .andExpect(jsonPath("$.followerCount").value(0))
                 .andExpect(jsonPath("$.onboardingCompleted").value(true));
 
-        assertThat(regions()).containsExactly("BUK_GU", "GWANGSAN_GU");
+        assertThat(regions()).containsExactly("12300", "12330");
         assertThat(sports()).containsExactly("BADMINTON/null/BEGINNER", "OTHER/클라이밍/ENTRY");
         assertThat(times()).containsExactly("WEEKEND_AFTERNOON", "WEEKDAY_EVENING");
     }
 
     @Test
     void 전체를_덮어쓰고_예전_값은_남지_않는다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.DONG_GU, Region.SEO_GU, Region.NAM_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU);
         UserRows.insertSports(jdbc, userId,
                 new SportPreference(Sport.SOCCER, null, Level.ADVANCED),
                 new SportPreference(Sport.TENNIS, null, Level.INTERMEDIATE),
@@ -107,7 +107,7 @@ class PreferencesControllerTest {
         UserRows.insertPreferredTimes(jdbc, userId, PreferredTime.WEEKDAY_MORNING, PreferredTime.WEEKEND_NIGHT);
 
         save("""
-                { "regions": ["NAM_GU"],
+                { "regions": ["12270"],
                   "sports": [ { "sport": "TENNIS", "level": "ADVANCED" } ],
                   "preferredTimes": ["WEEKEND_MORNING"] }
                 """)
@@ -116,7 +116,7 @@ class PreferencesControllerTest {
                 .andExpect(jsonPath("$.sports.length()").value(1))
                 .andExpect(jsonPath("$.preferredTimes.length()").value(1));
 
-        assertThat(regions()).containsExactly("NAM_GU");
+        assertThat(regions()).containsExactly("12270");
         assertThat(sports()).containsExactly("TENNIS/null/ADVANCED");
         assertThat(times()).containsExactly("WEEKEND_MORNING");
     }
@@ -124,28 +124,28 @@ class PreferencesControllerTest {
     @Test
     void 보낸_순서대로_저장하고_돌려준다() throws Exception {
         save("""
-                { "regions": ["GWANGSAN_GU", "DONG_GU", "BUK_GU"],
+                { "regions": ["12330", "12210", "12300"],
                   "sports": [ { "sport": "SWIMMING", "level": "ENTRY" }, { "sport": "BADMINTON", "level": "ADVANCED" } ],
                   "preferredTimes": ["WEEKEND_NIGHT", "WEEKDAY_MORNING"] }
                 """)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions[0]").value("GWANGSAN_GU"))
+                .andExpect(jsonPath("$.regions[0]").value("12330"))
                 .andExpect(jsonPath("$.sports[0].sport").value("SWIMMING"))
                 .andExpect(jsonPath("$.preferredTimes[0]").value("WEEKEND_NIGHT"));
 
-        assertThat(regions()).containsExactly("GWANGSAN_GU", "DONG_GU", "BUK_GU");
+        assertThat(regions()).containsExactly("12330", "12210", "12300");
     }
 
     @Test
     void 줄이거나_순서를_바꿔도_display_order는_0부터_빈칸_없이_이어진다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.DONG_GU, Region.SEO_GU, Region.NAM_GU, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU, GwangjuRegions.BUK_GU);
         UserRows.insertSports(jdbc, userId,
                 new SportPreference(Sport.SOCCER, null, Level.ENTRY),
                 new SportPreference(Sport.TENNIS, null, Level.ENTRY),
                 new SportPreference(Sport.RUNNING, null, Level.ENTRY));
 
         save("""
-                { "regions": ["BUK_GU", "DONG_GU"],
+                { "regions": ["12300", "12210"],
                   "sports": [ { "sport": "RUNNING", "level": "ENTRY" }, { "sport": "SOCCER", "level": "ADVANCED" } ],
                   "preferredTimes": ["WEEKDAY_EVENING", "WEEKEND_MORNING", "WEEKEND_NIGHT"] }
                 """).andExpect(status().isOk());
@@ -153,20 +153,20 @@ class PreferencesControllerTest {
         assertThat(orders("user_regions")).containsExactly(0, 1);
         assertThat(orders("user_sports")).containsExactly(0, 1);
         assertThat(orders("user_preferred_times")).containsExactly(0, 1, 2);
-        assertThat(regions()).containsExactly("BUK_GU", "DONG_GU");
+        assertThat(regions()).containsExactly("12300", "12210");
         assertThat(sports()).containsExactly("RUNNING/null/ENTRY", "SOCCER/null/ADVANCED");
     }
 
     @Test
-    void 광주_5개_구와_선호_시간_8가지를_모두_고를_수_있다() throws Exception {
+    void 전국에서_활동_지역_3개와_선호_시간_8가지를_고를_수_있다() throws Exception {
         save("""
-                { "regions": ["DONG_GU", "SEO_GU", "NAM_GU", "BUK_GU", "GWANGSAN_GU"],
+                { "regions": ["11680", "36110", "41281"],
                   "sports": [ { "sport": "BADMINTON", "level": "ENTRY" } ],
                   "preferredTimes": ["WEEKDAY_MORNING", "WEEKDAY_AFTERNOON", "WEEKDAY_EVENING", "WEEKDAY_NIGHT",
                                      "WEEKEND_MORNING", "WEEKEND_AFTERNOON", "WEEKEND_EVENING", "WEEKEND_NIGHT"] }
                 """)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions.length()").value(5))
+                .andExpect(jsonPath("$.regions.length()").value(3))
                 .andExpect(jsonPath("$.preferredTimes.length()").value(8));
     }
 
@@ -202,7 +202,7 @@ class PreferencesControllerTest {
 
     @Test
     void 세_목록을_빈_배열로_보내면_비우고_onboardingCompleted는_false가_된다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.BUK_GU);
         UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.ENTRY));
         UserRows.insertPreferredTimes(jdbc, userId, PreferredTime.WEEKDAY_EVENING);
 
@@ -220,7 +220,7 @@ class PreferencesControllerTest {
 
     @Test
     void 지역만_있고_종목이_없으면_onboardingCompleted는_false다() throws Exception {
-        save("{ \"regions\": [\"BUK_GU\"], \"sports\": [], \"preferredTimes\": [\"WEEKDAY_EVENING\"] }")
+        save("{ \"regions\": [\"12300\"], \"sports\": [], \"preferredTimes\": [\"WEEKDAY_EVENING\"] }")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboardingCompleted").value(false));
     }
@@ -234,7 +234,7 @@ class PreferencesControllerTest {
 
     @Test
     void 선호_시간이_없어도_지역과_종목이_있으면_onboardingCompleted는_true다() throws Exception {
-        save("{ \"regions\": [\"BUK_GU\"], \"sports\": [ { \"sport\": \"BADMINTON\", \"level\": \"ENTRY\" } ], \"preferredTimes\": [] }")
+        save("{ \"regions\": [\"12300\"], \"sports\": [ { \"sport\": \"BADMINTON\", \"level\": \"ENTRY\" } ], \"preferredTimes\": [] }")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboardingCompleted").value(true));
     }
@@ -246,7 +246,7 @@ class PreferencesControllerTest {
         mockMvc.perform(get("/v1/me")
                         .header("Authorization", bearer(userId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions[1]").value("GWANGSAN_GU"))
+                .andExpect(jsonPath("$.regions[1]").value("12330"))
                 .andExpect(jsonPath("$.sports[1].sportOther").value("클라이밍"))
                 .andExpect(jsonPath("$.preferredTimes[0]").value("WEEKEND_AFTERNOON"))
                 .andExpect(jsonPath("$.onboardingCompleted").value(true));
@@ -256,7 +256,7 @@ class PreferencesControllerTest {
 
     @Test
     void 같은_종목을_두_번_넣으면_400_INVALID_REQUEST() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.DONG_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.DONG_GU);
 
         expectError(save(body("""
                 [ { "sport": "BADMINTON", "level": "ENTRY" }, { "sport": "BADMINTON", "level": "ADVANCED" } ]
@@ -264,7 +264,7 @@ class PreferencesControllerTest {
                 .andExpect(jsonPath("$.details[0].field").value("sports[1].sport"))
                 .andExpect(jsonPath("$.details[0].reason").value("DUPLICATED"));
 
-        assertThat(regions()).containsExactly("DONG_GU");
+        assertThat(regions()).containsExactly("12210");
         assertThat(sports()).isEmpty();
     }
 
@@ -303,7 +303,7 @@ class PreferencesControllerTest {
 
     @Test
     void 같은_지역을_두_번_넣으면_400_INVALID_REQUEST() throws Exception {
-        expectError(save("{ \"regions\": [\"BUK_GU\", \"NAM_GU\", \"BUK_GU\"], \"sports\": [], \"preferredTimes\": [] }"))
+        expectError(save("{ \"regions\": [\"12300\", \"12270\", \"12300\"], \"sports\": [], \"preferredTimes\": [] }"))
                 .andExpect(jsonPath("$.details[0].field").value("regions[2]"))
                 .andExpect(jsonPath("$.details[0].reason").value("DUPLICATED"));
         assertThat(regions()).isEmpty();
@@ -317,8 +317,24 @@ class PreferencesControllerTest {
     }
 
     @Test
-    void 지역이_5개를_넘으면_중복_검사_전에_400_INVALID_REQUEST() throws Exception {
-        String regions = String.join(",", Collections.nCopies(10_000, "\"BUK_GU\""));
+    void 서로_다른_지역도_4개면_400_INVALID_REQUEST() throws Exception {
+        expectError(save("""
+                { "regions": ["11680", "26350", "36110", "12300"], "sports": [], "preferredTimes": [] }
+                """))
+                .andExpect(jsonPath("$.details[0].field").value("regions"));
+        assertThat(regions()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BUK_GU", "99999", "1230051000", "12", ""})
+    void 없는_지역_코드나_옛_enum_값은_400_INVALID_REQUEST(String code) throws Exception {
+        expectError(save("{ \"regions\": [\"" + code + "\"], \"sports\": [], \"preferredTimes\": [] }"));
+        assertThat(regions()).isEmpty();
+    }
+
+    @Test
+    void 지역이_3개를_넘으면_중복_검사_전에_400_INVALID_REQUEST() throws Exception {
+        String regions = String.join(",", Collections.nCopies(10_000, "\"12300\""));
         expectError(save("{ \"regions\": [" + regions + "], \"sports\": [], \"preferredTimes\": [] }"))
                 .andExpect(jsonPath("$.details.length()").value(1))
                 .andExpect(jsonPath("$.details[0].field").value("regions"))
@@ -467,7 +483,7 @@ class PreferencesControllerTest {
             "{ \"regions\": [], \"sports\": [ { \"sport\": \"GOLF\", \"level\": \"ENTRY\" } ], \"preferredTimes\": [] }",
             "{ \"regions\": [], \"sports\": [ { \"sport\": \"BADMINTON\", \"level\": \"PRO\" } ], \"preferredTimes\": [] }",
             "{ \"regions\": [], \"sports\": [], \"preferredTimes\": [\"WEEKDAY_DAWN\"] }",
-            "{ \"regions\": \"BUK_GU\", \"sports\": [], \"preferredTimes\": [] }",
+            "{ \"regions\": \"12300\", \"sports\": [], \"preferredTimes\": [] }",
             "{regions:"
     })
     void 정해진_값이_아니거나_JSON이_깨지면_400_INVALID_REQUEST(String json) throws Exception {
@@ -476,17 +492,17 @@ class PreferencesControllerTest {
 
     @Test
     void 실패하면_아무것도_바뀌지_않는다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.BUK_GU);
         UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.ENTRY));
 
         // 지역은 맞지만 종목이 틀린 요청
         expectError(save("""
-                { "regions": ["DONG_GU"],
+                { "regions": ["12210"],
                   "sports": [ { "sport": "SOCCER", "sportOther": "x", "level": "ENTRY" } ],
                   "preferredTimes": ["WEEKDAY_EVENING"] }
                 """));
 
-        assertThat(regions()).containsExactly("BUK_GU");
+        assertThat(regions()).containsExactly("12300");
         assertThat(sports()).containsExactly("BADMINTON/null/ENTRY");
         assertThat(times()).isEmpty();
     }
@@ -497,11 +513,11 @@ class PreferencesControllerTest {
     void 본문의_userId는_무시하고_토큰의_회원만_바꾼다() throws Exception {
         long other = UserRows.insert(jdbc, "다른사람");
 
-        save("{ \"userId\": " + other + ", \"regions\": [\"BUK_GU\"], \"sports\": [], \"preferredTimes\": [] }")
+        save("{ \"userId\": " + other + ", \"regions\": [\"12300\"], \"sports\": [], \"preferredTimes\": [] }")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(userId));
 
-        assertThat(regions()).containsExactly("BUK_GU");
+        assertThat(regions()).containsExactly("12300");
         assertThat(jdbc.queryForObject("select count(*) from user_regions where user_id = ?", Integer.class, other))
                 .isZero();
     }

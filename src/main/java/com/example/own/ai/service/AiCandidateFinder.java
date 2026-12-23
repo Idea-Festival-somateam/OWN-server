@@ -10,7 +10,9 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.dto.PostSummaryResponse;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.post.repository.PostSearchRepository;
+import com.example.own.post.repository.PostSearchRepository.RegionScope;
 import com.example.own.post.service.PostSummaryAssembler;
+import com.example.own.user.domain.Region;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * AI 챗봇 추천의 1차 필터 (PRD BR-24). 모집 중이고, 차단 관계가 없고, 이 사용자가 참가할 수 있는 글 중
  * 일정이 가까운 순으로 최대 20개를 고른다. 종목이 기타인 글도 포함한다.
+ * 활동 지역의 글을 먼저 채우고, 20개가 안 되면 다른 지역 글을 일정이 가까운 순으로 채운다. 활동 지역이 없으면 전국이다.
  * 참가할 수 있는지는 참가 신청과 같은 JoinCheck로 본다. DB는 여기서만 읽고, AI를 부르는 동안에는 트랜잭션을 잡지 않는다.
  */
 @Component
@@ -63,10 +66,20 @@ public class AiCandidateFinder {
         User user = users.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         Instant now = clock.instant();
         Set<Long> excludedAuthors = blocks.relatedUserIds(userId);
+        List<Region> regions = List.copyOf(user.getRegions());
 
         List<AiRecommender.Candidate> found = new ArrayList<>();
+        collect(found, user, regions, RegionScope.INSIDE, excludedAuthors, now);
+        collect(found, user, regions, RegionScope.OUTSIDE, excludedAuthors, now);
+        return found;
+    }
+
+    /** 그 범위의 글을 일정이 가까운 순으로 훑어 참가할 수 있는 글을 found에 더한다. 범위마다 최대 MAX_SCAN개를 훑는다 */
+    private void collect(List<AiRecommender.Candidate> found, User user, List<Region> regions, RegionScope scope,
+                         Set<Long> excludedAuthors, Instant now) {
+        long userId = user.getId();
         for (int offset = 0; offset < MAX_SCAN && found.size() < MAX_CANDIDATES; offset += BATCH) {
-            List<Post> batch = search.openPostsByStart(userId, excludedAuthors, now, offset, BATCH);
+            List<Post> batch = search.openPostsByStart(userId, regions, scope, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
                         sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null),
@@ -82,7 +95,6 @@ public class AiCandidateFinder {
                 break;
             }
         }
-        return found;
     }
 
     /** 응답에 넣을 모집글 정보. AI가 쓴 것이 아니라 DB 값이다. 후보에 있는 글 ID만 넘긴다. */
