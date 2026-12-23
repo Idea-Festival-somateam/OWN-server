@@ -60,7 +60,9 @@ public enum NotificationType {
     /** 클럽 홍보 → 대상 클럽의 클럽장과 운영진 */
     CLUB_PROMOTED,
     /** 자동 홍보를 보냄 → 작성자 */
-    PROMOTION_SENT;
+    PROMOTION_SENT,
+    /** 영상 분석이 끝나거나 실패함 → 본인 */
+    VIDEO_ANALYSIS_FINISHED;
 
     /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {
@@ -71,7 +73,7 @@ public enum NotificationType {
         };
     }
 
-    /** 모집글, 메시지 요청, 클럽 어디에도 연결하지 않는 알림인지. 앱은 내 화면으로 간다 */
+    /** 모집글, 메시지 요청, 클럽, 영상 분석 어디에도 연결하지 않는 알림인지. 앱은 내 화면으로 간다 */
     public boolean hasNoTarget() {
         return this == OWN_LEVEL_CHANGED || this == MODERATION_WARNED || this == USER_TIMED_OUT;
     }

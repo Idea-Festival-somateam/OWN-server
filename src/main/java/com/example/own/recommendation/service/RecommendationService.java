@@ -99,10 +99,10 @@ public class RecommendationService {
 
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         Integer attendanceRate = attendanceRates.of(userId).rate();
-        Map<Sport, Level> applied = ownLevels.appliedOf(userId);
+        Map<Sport, Level> graded = ownLevels.gradedOf(userId);
         List<Scored> scored = candidates.stream()
                 .map(post -> Map.entry(post, applicant(user, levels.get(post.getSport()),
-                        applied.getOrDefault(post.getSport(), levels.get(post.getSport())), attendanceRate,
+                        graded.getOrDefault(post.getSport(), levels.get(post.getSport())), attendanceRate,
                         excludedAuthors.contains(post.getAuthorId()), standing)))
                 .filter(entry -> JoinCheck.blockedBy(entry.getKey(), entry.getValue(), now).isEmpty())
                 .map(entry -> new Scored(entry.getKey(), RecommendationScore.of(entry.getKey(),

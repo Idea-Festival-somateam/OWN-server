@@ -75,6 +75,10 @@ public class NotificationSetting {
     @Column(name = "club_promotion", nullable = false)
     private boolean clubPromotion;
 
+    /** 영상 분석이 끝나거나 실패함 */
+    @Column(name = "video_analysis", nullable = false)
+    private boolean videoAnalysis;
+
     protected NotificationSetting() {
     }
 
@@ -97,6 +101,7 @@ public class NotificationSetting {
         setting.autoPromotionSent = true;
         setting.promotedPost = true;
         setting.clubPromotion = true;
+        setting.videoAnalysis = true;
         return setting;
     }
 
@@ -117,6 +122,7 @@ public class NotificationSetting {
         this.autoPromotionSent = orKeep(request.autoPromotionSent(), autoPromotionSent);
         this.promotedPost = orKeep(request.promotedPost(), promotedPost);
         this.clubPromotion = orKeep(request.clubPromotion(), clubPromotion);
+        this.videoAnalysis = orKeep(request.videoAnalysis(), videoAnalysis);
     }
 
     private static boolean orKeep(Boolean requested, boolean saved) {
@@ -142,6 +148,7 @@ public class NotificationSetting {
             case PROMOTION_SENT -> autoPromotionSent;
             case PROMOTED_POST -> promotedPost;
             case CLUB_PROMOTED -> clubPromotion;
+            case VIDEO_ANALYSIS_FINISHED -> videoAnalysis;
         };
     }
 
@@ -199,6 +206,10 @@ public class NotificationSetting {
 
     public boolean isClubPromotion() {
         return clubPromotion;
+    }
+
+    public boolean isVideoAnalysis() {
+        return videoAnalysis;
     }
 
     public boolean isTimeoutRelease() {

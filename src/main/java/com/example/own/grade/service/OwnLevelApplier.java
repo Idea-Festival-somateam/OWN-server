@@ -22,6 +22,7 @@ import com.example.own.review.repository.GameReviewRepository;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.repository.UserRepository;
+import com.example.own.video.service.VideoGrades;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +47,12 @@ class OwnLevelApplier {
     private final OwnLevelRepository levels;
     private final UserRepository users;
     private final NotificationSender notifications;
+    private final VideoGrades videoGrades;
 
     OwnLevelApplier(PostRepository posts, AttendanceSheetRepository sheets, AttendanceRepository attendances,
                     GameReviewRepository reviews, AppliedGameRepository appliedGames, OwnLevelRepository levels,
-                    UserRepository users, NotificationSender notifications) {
+                    UserRepository users, NotificationSender notifications, VideoGrades videoGrades) {
+        this.videoGrades = videoGrades;
         this.notifications = notifications;
         this.posts = posts;
         this.sheets = sheets;
@@ -94,14 +97,18 @@ class OwnLevelApplier {
     private void apply(long userId, Sport sport, GameOutcome outcome) {
         OwnLevel level = levels.findByUserIdAndSport(userId, sport).orElse(null);
         if (level == null) {
-            Level start = users.findById(userId)
-                    .flatMap(user -> user.getSports().stream()
-                            .filter(preference -> preference.getSport() == sport)
-                            .map(preference -> preference.getLevel())
-                            .filter(Objects::nonNull)
-                            .findFirst())
-                    .orElse(null);
-            // 평가를 받은 뒤 그 종목을 지웠으면 시작점이 없어서 반영하지 않는다
+            // 영상 등급이 있으면 거기서, 없으면 본인 수준에서 시작한다 (BR-103)
+            Level start = videoGrades.levelsOf(List.of(userId), sport).get(userId);
+            if (start == null) {
+                start = users.findById(userId)
+                        .flatMap(user -> user.getSports().stream()
+                                .filter(preference -> preference.getSport() == sport)
+                                .map(preference -> preference.getLevel())
+                                .filter(Objects::nonNull)
+                                .findFirst())
+                        .orElse(null);
+            }
+            // 평가를 받은 뒤 그 종목을 지웠고 영상 등급도 없으면 시작점이 없어서 반영하지 않는다
             if (start == null) {
                 return;
             }

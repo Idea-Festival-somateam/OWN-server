@@ -93,13 +93,13 @@ public class AiCandidateFinder {
         long userId = user.getId();
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         Integer attendanceRate = attendanceRates.of(userId).rate();
-        Map<Sport, Level> applied = ownLevels.appliedOf(userId);
+        Map<Sport, Level> graded = ownLevels.gradedOf(userId);
         for (int offset = 0; offset < MAX_SCAN && found.size() < MAX_CANDIDATES; offset += BATCH) {
             List<Post> batch = search.openPostsByStart(userId, regions, scope, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
                 Level selfLevel = sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null);
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
-                        selfLevel, applied.getOrDefault(post.getSport(), selfLevel),
+                        selfLevel, graded.getOrDefault(post.getSport(), selfLevel),
                         attendanceRate, excludedAuthors.contains(post.getAuthorId()),
                         standing.membersOnlyClubIds(), standing.kickedClubIds());
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {

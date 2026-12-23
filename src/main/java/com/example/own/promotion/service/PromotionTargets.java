@@ -177,8 +177,8 @@ class PromotionTargets {
     private List<Candidate> score(Post post, List<Long> userIds, Set<Long> kicked, Instant now) {
         Set<Long> closed = inbox.closedToPromotedPost(userIds, now);
         Map<Long, Level> levels = sportLevels.levelsOf(userIds, post.getSport(), post.getSportOther());
-        Map<Long, Level> applied = post.getSport() == Sport.OTHER ? Map.of()
-                : ownLevels.appliedOf(userIds, post.getSport());
+        Map<Long, Level> graded = post.getSport() == Sport.OTHER ? Map.of()
+                : ownLevels.gradedOf(userIds, post.getSport());
         var rates = attendanceRates.of(userIds);
         Map<Long, List<PreferredTime>> times = candidates.findPreferredTimes(userIds).stream()
                 .collect(Collectors.groupingBy(PromotionCandidateRepository.Time::userId,
@@ -195,7 +195,7 @@ class PromotionTargets {
             Integer rate = rates.containsKey(userId) ? rates.get(userId).rate() : null;
             // 차단 관계는 이미 뺐다. '멤버만' 글의 대상은 그 클럽 멤버뿐이라 이 클럽의 멤버로 본다
             JoinApplicant applicant = new JoinApplicant(userId, person.gender(), person.birthDate(), level,
-                    applied.getOrDefault(userId, post.getSport() == Sport.OTHER ? null : level), rate, false,
+                    graded.getOrDefault(userId, post.getSport() == Sport.OTHER ? null : level), rate, false,
                     thisClub, kicked.contains(userId) ? thisClub : Set.of());
             if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {
                 result.add(new Candidate(userId, RecommendationScore.of(post,

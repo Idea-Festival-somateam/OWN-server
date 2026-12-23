@@ -81,10 +81,10 @@ public class ReviewService {
                 .filter(targetIds::contains)
                 .filter(game::attended)
                 .orElse(null);
-        Map<Long, Level> applied = ownLevels.appliedOf(targetIds, game.post().getSport());
+        Map<Long, Level> graded = ownLevels.gradedOf(targetIds, game.post().getSport());
         List<ReviewTargetResponse> targets = targetIds.stream()
                 .filter(byId::containsKey)
-                .map(id -> target(game, byId.get(id), mine.get(id), ownLevel(game.post(), byId.get(id), applied.get(id))))
+                .map(id -> target(game, byId.get(id), mine.get(id), ownLevel(game.post(), byId.get(id), graded.get(id))))
                 .toList();
         return new ReviewSheetResponse(postId, game.post().getSport(), game.post().getSportOther(),
                 ClockConfig.toSeoul(game.openedAt()), ClockConfig.toSeoul(game.deadline()),
@@ -237,20 +237,20 @@ public class ReviewService {
 
     private Level currentOwnLevel(Post post, User user) {
         return ownLevel(post, user,
-                ownLevels.appliedOf(List.of(user.getId()), post.getSport()).get(user.getId()));
+                ownLevels.gradedOf(List.of(user.getId()), post.getSport()).get(user.getId()));
     }
 
     /**
-     * 그 종목의 OWN 등급 (BR-103). 기타 종목이거나 본인 수준을 정한 적이 없으면 null이다.
+     * 그 종목의 OWN 등급 (BR-103). 기타 종목이거나 본인 수준도 영상 등급도 없으면 null이다.
      *
-     * @param applied 경기 결과가 반영된 등급. 없으면 null
+     * @param graded 경기 결과가 반영된 등급이나 영상 등급. 없으면 null
      */
-    private static Level ownLevel(Post post, User user, Level applied) {
+    private static Level ownLevel(Post post, User user, Level graded) {
         if (post.getSport() == Sport.OTHER) {
             return null;
         }
-        if (applied != null) {
-            return applied;
+        if (graded != null) {
+            return graded;
         }
         return user.getSports().stream()
                 .filter(preference -> preference.getSport() == post.getSport())
