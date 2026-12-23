@@ -15,6 +15,7 @@ import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
 import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
+import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -70,7 +71,11 @@ class PostPopularHostedControllerTest {
 
     /** 사흘 뒤 시작이 기본이다. confirmed는 작성자를 포함한 확정 인원이다. */
     private long save(String title, long author, int capacity, int confirmed, Instant start) {
-        Post post = Post.create(author, title, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
+        return save(title, author, capacity, confirmed, start, GwangjuRegions.BUK_GU);
+    }
+
+    private long save(String title, long author, int capacity, int confirmed, Instant start, Region region) {
+        Post post = Post.create(author, title, Sport.BADMINTON, null, region, "장소", start, start.plus(Duration.ofHours(2)),
                 null, capacity, PostConditions.NONE, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.flush();
@@ -243,6 +248,41 @@ class PostPopularHostedControllerTest {
                 .header("Authorization", bearer(me))))).containsExactly(first, second);
         // 로그인하지 않았으면 그대로 다 나온다
         assertThat(arrayIds(popular(""))).containsExactly(hidden1, hidden2, first, second);
+    }
+
+    @Test
+    void 회원은_활동_지역의_글_중에서_인기_글을_받는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU, Region.of("11680"));
+        long gangnam = save("강남 글", authorId, 6, 3, kst(3, 10), Region.of("11680"));
+        long seoulOther = save("서초 글", authorId, 6, 6, kst(3, 10), Region.of("11650"));
+        long buk = save("북구 글", authorId, 6, 4, kst(3, 10), GwangjuRegions.BUK_GU);
+        long busanBuk = save("부산 북구 글", authorId, 6, 5, kst(3, 10), Region.of("26320"));
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular").header("Authorization", bearer(me)))))
+                .containsExactly(buk, gangnam);
+        // 비회원은 전국 글에서 고른다
+        assertThat(arrayIds(popular(""))).containsExactly(seoulOther, busanBuk, buk, gangnam);
+    }
+
+    @Test
+    void 활동_지역이_없는_회원은_전국_글에서_인기_글을_받는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long seoul = save("서울 글", authorId, 6, 5, kst(3, 10), Region.of("11680"));
+        long buk = save("북구 글", authorId, 6, 3, kst(3, 10), GwangjuRegions.BUK_GU);
+
+        assertThat(arrayIds(mvc.perform(get("/v1/posts/popular").header("Authorization", bearer(me)))))
+                .containsExactly(seoul, buk);
+    }
+
+    @Test
+    void 활동_지역에_모집_중인_글이_없으면_다른_지역_글로_채우지_않고_빈_배열이다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        UserRows.insertRegions(jdbc, me, Region.of("50110"));
+        save("북구 글", authorId, 6, 3, kst(3, 10), GwangjuRegions.BUK_GU);
+
+        mvc.perform(get("/v1/posts/popular").header("Authorization", bearer(me)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
 
     // --- 주최 모임 ---

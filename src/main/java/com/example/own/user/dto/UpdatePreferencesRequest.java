@@ -18,7 +18,7 @@ import java.util.List;
  * Bean Validation은 길이 검사가 실패해도 칸 검사를 멈추지 않아서, 한 단계로 두면 아주 긴 목록이 칸마다 details를
  * 한 줄씩 만든다. 지역은 5개까지다(BR-17). 선호 시간은 같은 값을 두 번 넣을 수 없어서 값의 개수(8)를 넘으면 반드시 틀린 요청이다.
  *
- * @param regions        활동 지역. 시·군·구 코드, 5개까지 (PRD BR-17)
+ * @param regions        활동 지역. 시·군·구 코드, 3개까지 (PRD BR-17)
  * @param sports         관심 종목과 종목별 운동 수준 (PRD BR-18, BR-19). 5개까지
  * @param preferredTimes 선호 시간 조합 (PRD BR-19a)
  */
@@ -34,7 +34,7 @@ public record UpdatePreferencesRequest(
         List<@NotNull(groups = Elements.class) PreferredTime> preferredTimes) {
 
     /** 활동 지역 최대 개수. 전국 시·군·구 중에서 고른다 (BR-17, 2026-12-23 결정) */
-    static final int REGION_MAX_COUNT = 5;
+    static final int REGION_MAX_COUNT = 3;
     /** 선호 시간 조합 8가지 (PreferredTime 값 개수) */
     static final int PREFERRED_TIME_COUNT = 8;
     /** 관심 종목 최대 개수. 기타 종목을 이름만 바꿔 끝없이 넣지 못하게 한다 (2026-12-21 결정, own-docs 계약에 아직 없음) */

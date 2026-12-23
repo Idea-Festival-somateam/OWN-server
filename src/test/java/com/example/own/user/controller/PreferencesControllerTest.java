@@ -158,15 +158,15 @@ class PreferencesControllerTest {
     }
 
     @Test
-    void 전국에서_활동_지역_5개와_선호_시간_8가지를_고를_수_있다() throws Exception {
+    void 전국에서_활동_지역_3개와_선호_시간_8가지를_고를_수_있다() throws Exception {
         save("""
-                { "regions": ["11680", "26350", "36110", "41281", "12300"],
+                { "regions": ["11680", "36110", "41281"],
                   "sports": [ { "sport": "BADMINTON", "level": "ENTRY" } ],
                   "preferredTimes": ["WEEKDAY_MORNING", "WEEKDAY_AFTERNOON", "WEEKDAY_EVENING", "WEEKDAY_NIGHT",
                                      "WEEKEND_MORNING", "WEEKEND_AFTERNOON", "WEEKEND_EVENING", "WEEKEND_NIGHT"] }
                 """)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.regions.length()").value(5))
+                .andExpect(jsonPath("$.regions.length()").value(3))
                 .andExpect(jsonPath("$.preferredTimes.length()").value(8));
     }
 
@@ -317,9 +317,9 @@ class PreferencesControllerTest {
     }
 
     @Test
-    void 서로_다른_지역도_6개면_400_INVALID_REQUEST() throws Exception {
+    void 서로_다른_지역도_4개면_400_INVALID_REQUEST() throws Exception {
         expectError(save("""
-                { "regions": ["11680", "26350", "36110", "41281", "12300", "12330"], "sports": [], "preferredTimes": [] }
+                { "regions": ["11680", "26350", "36110", "12300"], "sports": [], "preferredTimes": [] }
                 """))
                 .andExpect(jsonPath("$.details[0].field").value("regions"));
         assertThat(regions()).isEmpty();

@@ -113,9 +113,9 @@ class PreferencesConcurrencyTest {
 
     /** 요청마다 길이와 순서가 다른 목록. 같은 칸을 서로 다른 값으로 고치거나 지우게 만든다. */
     private static UpdatePreferencesRequest request(int i) {
-        // 활동 지역은 5개까지라(BR-17) 서로 다른 5개 구 안에서 길이와 순서를 바꾼다
+        // 활동 지역은 3개까지라(BR-17) 서로 다른 5개 구 중 1~3개를 골라 길이와 순서를 바꾼다
         Region[] allRegions = {GwangjuRegions.DONG_GU, GwangjuRegions.SEO_GU, GwangjuRegions.NAM_GU, GwangjuRegions.BUK_GU, GwangjuRegions.GWANGSAN_GU};
-        List<Region> regions = IntStream.range(0, i % allRegions.length + 1)
+        List<Region> regions = IntStream.range(0, i % 3 + 1)
                 .mapToObj(k -> allRegions[(i + k) % allRegions.length])
                 .toList();
 
