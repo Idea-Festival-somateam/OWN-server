@@ -6,13 +6,13 @@ import com.example.own.follow.dto.FollowResponse;
 import com.example.own.follow.repository.FollowRepository;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.global.persistence.DeadlockRetry;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 팔로우와 팔로우 취소 (PRD FR-PROF-06, BR-27, BR-25, contracts/api/02-profile.md).
@@ -60,8 +60,8 @@ public class FollowService {
         }
         if (!followRepository.existsFollow(followerId, targetId)) {
             try {
-                followRepository.saveAndFlush(
-                        new Follow(follower, target, clock.instant().truncatedTo(ChronoUnit.SECONDS)));
+                DeadlockRetry.run(() -> followRepository.saveAndFlush(
+                        new Follow(follower, target, clock.instant().truncatedTo(ChronoUnit.SECONDS))));
             } catch (DataIntegrityViolationException e) {
                 // 그 사이 같은 팔로우가 먼저 저장됐다. 지금은 없다면 차단이 그 팔로우를 지운 것이니 차단으로 거절하고,
                 // 차단도 아니면 원래 오류를 그대로 던진다
@@ -75,25 +75,24 @@ public class FollowService {
         }
         // 저장한 뒤 다시 본다. 그 사이 차단이 저장됐으면 방금 팔로우를 지우고 거절한다
         if (blockQuery.isBlockedBetween(followerId, targetId)) {
-            followRepository.deleteBetween(followerId, targetId);
+            cutBetween(followerId, targetId);
             throw new BusinessException(ErrorCode.BLOCKED_USER);
         }
         return new FollowResponse(targetId, true, followRepository.countFollowers(targetId));
     }
 
     /** 팔로우를 취소한다. 팔로우하지 않은 상대(없는 사용자, 자기 자신 포함)여도 같은 결과를 돌려준다. */
-    @Transactional
     public FollowResponse unfollow(long followerId, long targetId) {
-        followRepository.deleteFollow(followerId, targetId);
+        DeadlockRetry.run(() -> followRepository.deleteFollow(followerId, targetId));
         return new FollowResponse(targetId, false, followRepository.countFollowers(targetId));
     }
 
     /**
      * 두 사람 사이의 팔로우를 양쪽 모두 끊는다. 차단할 때 차단을 저장한 다음에 부른다 (BR-25).
      * 저장한 다음에 불러야 동시에 들어온 팔로우가 남지 않는다 ({@link #follow} 참고).
+     * 교착이면 다시 하므로 다른 트랜잭션 안에서 부르지 않는다.
      */
-    @Transactional
     public void cutBetween(long userId, long otherId) {
-        followRepository.deleteBetween(userId, otherId);
+        DeadlockRetry.run(() -> followRepository.deleteBetween(userId, otherId));
     }
 }

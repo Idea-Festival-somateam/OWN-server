@@ -21,6 +21,7 @@ Java 21, Spring Boot 4.2, Gradle 9.9 (Groovy).
 - `com.example.own.<도메인>`: auth, user, follow, block, post, participation, club, attendance, moderation, recommendation, ai, notification, mypage, internal, event. 각 `package-info.java`에 관련 PRD 규칙과 계약 문서가 적혀 있다.
 - `com.example.own.global`: 공통 에러(`ErrorCode`, `BusinessException`, `GlobalExceptionHandler`), 보안 설정, JWT(`security.jwt`), 서버 시간(`Clock` 빈)
 - 사진 업로드는 `global.storage`를 쓴다: `UploadedImage.from(file)`로 jpg·png·5MB를 검사하고 촬영 위치(GPS)를 지운 뒤, `ImageUploadLimiter.tryAcquire(userId)`로 하루 30번(프로필·모집글·클럽 합산)을 확인하고 `ImageStorage.store(...)`로 S3에 저장한다. 테스트에서는 `ImageStorage`와 `ImageUploadLimiter`를 가짜로 바꾼다.
+- 같은 행을 동시에 넣고 지우는데 먼저 잠글 행이 없으면(팔로우, 차단) `global.persistence.DeadlockRetry.run(...)`으로 트랜잭션 하나를 감싼다. MySQL이 교착으로 되돌린 쪽을 다시 한다. H2에서는 교착이 나지 않는다.
 - 컨트롤러에서 로그인한 사용자는 `@CurrentUser Long userId`로 받는다.
 - 시각은 엔티티에서 `Instant`로 두고 DB에는 UTC로 저장한다. 응답에는 `ClockConfig.toSeoul`로 바꿔 넣는다 (+09:00).
 - DB 구조: `db/schema.sql`(빈 DB용 전체 구조), `db/changes/`(이미 쓰는 DB에 실행할 변경 SQL, 날짜 이름). 운영은 `ddl-auto=validate`라 엔티티를 바꾸면 둘 다 고친다. `SchemaFileTest`가 schema.sql을 엔티티와 비교하고, 다르면 `build/generated-schema.sql`을 보고 옮긴다.

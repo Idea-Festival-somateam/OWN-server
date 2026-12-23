@@ -3,6 +3,9 @@ package com.example.own.block.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.own.event.EventPublisher;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -63,6 +67,28 @@ class BlockEventAtomicityTest {
         assertThatThrownBy(() -> blockService.unblock(meId, targetId)).isInstanceOf(IllegalStateException.class);
 
         assertThat(blocks()).isEqualTo(1);
+    }
+
+    // 교착은 H2에서 나지 않아서, 트랜잭션 안의 이벤트 저장이 한 번 교착으로 실패한 것으로 흉내 낸다
+    @Test
+    void 차단이_교착으로_되돌려지면_다시_차단한다() {
+        doThrow(new CannotAcquireLockException("Deadlock found")).doReturn(null).when(eventPublisher).publish(any());
+
+        blockService.block(meId, targetId);
+
+        assertThat(blocks()).isEqualTo(1);
+    }
+
+    @Test
+    void 차단_해제가_교착으로_되돌려지면_다시_푼다() {
+        doThrow(new CannotAcquireLockException("Deadlock found")).doReturn(null).when(eventPublisher).publish(any());
+        jdbc.update("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')",
+                meId, targetId);
+
+        blockService.unblock(meId, targetId);
+
+        assertThat(blocks()).isZero();
+        verify(eventPublisher, times(2)).publish(any());
     }
 
     private int blocks() {
