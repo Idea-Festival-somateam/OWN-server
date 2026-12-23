@@ -9,6 +9,7 @@ import com.example.own.review.dto.ReviewSheetResponse;
 import com.example.own.review.dto.ReviewTargetResponse;
 import com.example.own.review.service.GameResultService;
 import com.example.own.review.service.ReviewService;
+import com.example.own.review.service.ReviewWriteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReviewController {
 
     private final ReviewService reviews;
+    private final ReviewWriteService writer;
     private final GameResultService results;
 
-    ReviewController(ReviewService reviews, GameResultService results) {
+    ReviewController(ReviewService reviews, ReviewWriteService writer, GameResultService results) {
+        this.writer = writer;
         this.reviews = reviews;
         this.results = results;
     }
@@ -41,7 +44,7 @@ public class ReviewController {
     @PutMapping("/reviews/{targetId}")
     public ReviewTargetResponse write(@PathVariable long postId, @PathVariable long targetId,
                                       @CurrentUser Long userId, @Valid @RequestBody ReviewRequest request) {
-        return reviews.write(postId, userId, targetId, request);
+        return writer.write(postId, userId, targetId, request);
     }
 
     @DeleteMapping("/reviews/{targetId}/comment")
