@@ -330,6 +330,7 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.ownLevelChanged(receiverId, Sport.BADMINTON, Level.ENTRY, Level.BEGINNER));
         sender.send(NotificationMessage.timeoutReleaseRequested(receiverId, 7, "북구셔틀콕", "스매시"));
         sender.send(NotificationMessage.timeoutReleaseDecided(receiverId, 7, "북구셔틀콕", true));
+        sender.send(NotificationMessage.postShortage(receiverId, 42, "배드민턴", Instant.now(), 2, 6));
 
         assertThat(notifications()).isEmpty();
     }
