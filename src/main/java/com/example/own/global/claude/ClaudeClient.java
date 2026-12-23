@@ -15,6 +15,7 @@ import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredMessage;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,9 @@ import org.springframework.stereotype.Component;
  * 다시 부르지 않는다. 사용자가 기다리는 시간이 정한 시간을 넘지 않게 하기 위해서다.
  * 로그에는 실패 종류와 HTTP 상태만 남긴다. 보낸 글, 사진, 받은 답, 키는 남기지 않는다.
  *
+ * <p>한꺼번에 {@code own.claude.max-concurrent}개까지만 부르고, 넘으면 기다리지 않고 실패한다. Claude가 느려졌을 때
+ * 답을 기다리는 요청이 서버 스레드를 다 차지해 다른 API까지 멈추는 일을 막는다.
+ *
  * <p>DB 트랜잭션 안에서 부르지 않는다. 답을 기다리는 동안 커넥션을 잡게 된다.
  */
 @Component
@@ -40,16 +44,19 @@ public class ClaudeClient {
 
     private final String model;
     private final AnthropicClient client;
+    private final Semaphore slots;
 
     @Autowired
     ClaudeClient(@Value("${own.claude.api-key:}") String apiKey,
-                 @Value("${own.claude.model:claude-opus-5-6}") String model) {
-        this(apiKey, model, null);
+                 @Value("${own.claude.model:claude-opus-5-6}") String model,
+                 @Value("${own.claude.max-concurrent:50}") int maxConcurrent) {
+        this(apiKey, model, null, maxConcurrent);
     }
 
     /** @param baseUrl 테스트에서 가짜 서버를 가리킬 때 넣는다. null이면 실제 주소 */
-    public ClaudeClient(String apiKey, String model, String baseUrl) {
+    public ClaudeClient(String apiKey, String model, String baseUrl, int maxConcurrent) {
         this.model = model;
+        this.slots = new Semaphore(maxConcurrent);
         if (apiKey.isBlank()) {
             log.warn("Claude API 키가 비어 있다. 댓글·채팅 검사 같은 AI 기능을 쓸 수 없다 (환경 변수 ANTHROPIC_API_KEY)");
             this.client = null;
@@ -79,6 +86,9 @@ public class ClaudeClient {
         if (client == null) {
             throw new ClaudeUnavailableException("API 키가 없다");
         }
+        if (!slots.tryAcquire()) {
+            throw failed("한꺼번에 부를 수 있는 수를 넘었다");
+        }
         try {
             StructuredMessage<T> message = client.beta().messages().create(MessageCreateParams.builder()
                             .model(model)
@@ -107,6 +117,8 @@ public class ClaudeClient {
         } catch (AnthropicException e) {
             // 형식이 틀린 답. 예외 메시지에 답의 내용이 들어 있을 수 있어 종류만 남긴다
             throw failed("답을 읽을 수 없다 " + e.getClass().getSimpleName());
+        } finally {
+            slots.release();
         }
     }
 

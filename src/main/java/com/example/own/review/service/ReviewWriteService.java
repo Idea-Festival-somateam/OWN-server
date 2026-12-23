@@ -8,6 +8,8 @@ import com.example.own.moderation.service.ContentModerator;
 import com.example.own.moderation.service.StrikeRecorder;
 import com.example.own.review.dto.ReviewRequest;
 import com.example.own.review.dto.ReviewTargetResponse;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -21,8 +23,10 @@ public class ReviewWriteService {
     private final ReviewService reviews;
     private final ContentModerator moderator;
     private final StrikeRecorder strikes;
+    private final Clock clock;
 
-    ReviewWriteService(ReviewService reviews, ContentModerator moderator, StrikeRecorder strikes) {
+    ReviewWriteService(ReviewService reviews, ContentModerator moderator, StrikeRecorder strikes, Clock clock) {
+        this.clock = clock;
         this.reviews = reviews;
         this.moderator = moderator;
         this.strikes = strikes;
@@ -33,17 +37,18 @@ public class ReviewWriteService {
      *                           MODERATION_UNAVAILABLE: AI가 답하지 않음. 저장하지 않고 횟수에도 넣지 않는다
      */
     public ReviewTargetResponse write(long postId, long userId, long targetId, ReviewRequest request) {
+        Instant requestedAt = clock.instant();
         if (reviews.needsInspection(postId, userId, targetId, request)) {
-            inspect(userId, request.comment());
+            inspect(userId, request.comment(), requestedAt);
         }
         // 검사하는 동안 기한이 지나거나 타임아웃을 받았을 수 있어서, 저장할 때 규칙을 다시 본다
         return reviews.write(postId, userId, targetId, request);
     }
 
-    private void inspect(long userId, String comment) {
+    private void inspect(long userId, String comment, Instant requestedAt) {
         List<ModerationCategory> found = moderator.inspect(List.of(comment)).getFirst();
         if (!found.isEmpty()) {
-            strikes.recordComment(userId, comment, found);
+            strikes.recordComment(userId, comment, requestedAt, found);
             throw new BusinessException(ErrorCode.CONTENT_FLAGGED,
                     found.stream().map(category -> new Detail("comment", category.name())).toList());
         }

@@ -10,6 +10,8 @@ import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.support.FakeClaudeServer;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,7 +87,26 @@ class ClaudeContentModeratorTest {
         server.answer("{\"results\": [{\"index\": 0, \"categories\": []}]}");
         server.delay(Duration.ofSeconds(3));
         assertThatThrownBy(() -> new ClaudeContentModerator(client("test-key"), Duration.ofMillis(300))
-                .inspect(List.of("글"))).isInstanceOf(BusinessException.class);
+                .inspect(List.of("글")))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(ErrorCode.MODERATION_UNAVAILABLE);
+    }
+
+    @Test
+    void 한꺼번에_부를_수_있는_수를_넘으면_기다리지_않고_실패하고_끝나면_다시_된다() throws Exception {
+        server.answer("{\"results\": [{\"index\": 0, \"categories\": []}]}");
+        server.delay(Duration.ofSeconds(1));
+        ClaudeContentModerator moderator = moderator();
+        CompletableFuture<?> first = CompletableFuture.supplyAsync(() -> moderator.inspect(List.of("먼저")));
+        while (server.calls() == 0 && !first.isDone()) {
+            Thread.sleep(5);
+        }
+
+        assertThatThrownBy(() -> moderator.inspect(List.of("나중")))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(ErrorCode.MODERATION_UNAVAILABLE);
+        first.get(20, TimeUnit.SECONDS);
+
+        assertThat(server.calls()).isEqualTo(1);
+        assertThat(moderator.inspect(List.of("다음"))).hasSize(1);
     }
 
     @Test
@@ -105,6 +126,6 @@ class ClaudeContentModeratorTest {
     }
 
     private ClaudeClient client(String key) {
-        return new ClaudeClient(key, "claude-opus-5-6", server.url());
+        return new ClaudeClient(key, "claude-opus-5-6", server.url(), 1);
     }
 }

@@ -462,7 +462,7 @@ class ModerationControllerTest {
     }
 
     private void flag() {
-        recorder.recordComment(user, SECRET, List.of(ModerationCategory.INSULT, ModerationCategory.HATE));
+        recorder.recordComment(user, SECRET, Instant.now(), List.of(ModerationCategory.INSULT, ModerationCategory.HATE));
     }
 
     /** 2번째로 걸려 24시간 타임아웃 */
