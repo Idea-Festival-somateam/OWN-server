@@ -71,7 +71,7 @@ class ClubCreateControllerTest {
                   "name": "북구 셔틀콕",
                   "sport": "BADMINTON",
                   "sportOther": null,
-                  "region": "BUK_GU",
+                  "region": "12300",
                   "description": "주말마다 칩니다.",
                   "imageUrl": null,
                   "capacity": 30,
@@ -118,7 +118,7 @@ class ClubCreateControllerTest {
                 .andExpect(jsonPath("$.name").value("북구 셔틀콕"))
                 .andExpect(jsonPath("$.sport").value("BADMINTON"))
                 .andExpect(jsonPath("$.sportOther").value(nullValue()))
-                .andExpect(jsonPath("$.region").value("BUK_GU"))
+                .andExpect(jsonPath("$.region").value("12300"))
                 .andExpect(jsonPath("$.imageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.memberCount").value(1))
                 .andExpect(jsonPath("$.capacity").value(30))
@@ -182,14 +182,14 @@ class ClubCreateControllerTest {
     @ParameterizedTest
     @ValueSource(ints = {2, 100})
     void 정원은_2명부터_100명까지_된다(int capacity) throws Exception {
-        create(body().replace("30", String.valueOf(capacity))).andExpect(status().isCreated())
+        create(body().replace("\"capacity\": 30", "\"capacity\": " + capacity)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.capacity").value(capacity));
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 1, 101})
     void 정원이_2명부터_100명을_벗어나면_400_INVALID_CLUB_CAPACITY(int capacity) throws Exception {
-        assertRejected(create(body().replace("30", String.valueOf(capacity))), 400, "INVALID_CLUB_CAPACITY");
+        assertRejected(create(body().replace("\"capacity\": 30", "\"capacity\": " + capacity)), 400, "INVALID_CLUB_CAPACITY");
     }
 
     @Test
@@ -208,7 +208,7 @@ class ClubCreateControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"name, 북구 셔틀콕", "sport, BADMINTON", "region, BUK_GU", "joinType, APPROVAL"})
+    @CsvSource({"name, 북구 셔틀콕", "sport, BADMINTON", "region, 12300", "joinType, APPROVAL"})
     void 필수_값이_없으면_400_INVALID_REQUEST(String field, String value) throws Exception {
         assertRejected(create(body().replace("\"" + value + "\"", "null"))
                 .andExpect(jsonPath("$.details[0].field").value(field)), 400, "INVALID_REQUEST");
@@ -216,11 +216,11 @@ class ClubCreateControllerTest {
 
     @Test
     void 정원이_없으면_400_INVALID_REQUEST() throws Exception {
-        assertRejected(create(body().replace("30", "null")), 400, "INVALID_REQUEST");
+        assertRejected(create(body().replace("\"capacity\": 30", "\"capacity\": null")), 400, "INVALID_REQUEST");
     }
 
     @ParameterizedTest
-    @CsvSource({"BADMINTON, CHESS", "BUK_GU, SEOUL", "APPROVAL, INVITE"})
+    @CsvSource({"BADMINTON, CHESS", "12300, SEOUL", "12300, BUK_GU", "12300, 99999", "APPROVAL, INVITE"})
     void 목록에_없는_종목_지역_가입_방식이면_400_INVALID_REQUEST(String valid, String unknown) throws Exception {
         assertRejected(create(body().replace(valid, unknown)), 400, "INVALID_REQUEST");
     }

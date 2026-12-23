@@ -3,9 +3,9 @@ package com.example.own.post.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.own.global.error.ErrorCode;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,7 +24,7 @@ class JoinCheckTest {
     static final long AUTHOR = 7;
 
     private Post post(PostConditions conditions) {
-        return Post.create(AUTHOR, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", START, START.plusSeconds(7200),
+        return Post.create(AUTHOR, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", START, START.plusSeconds(7200),
                 null, 6, conditions, List.of(), "설명", NOW);
     }
 
@@ -258,7 +258,7 @@ class JoinCheckTest {
     void 정한_시간_차이가_있어도_글_조건은_그대로다() {
         // 서울 날짜 경계: 2026-12-10 23:00 UTC는 서울 12-11 08:00
         Instant start = Instant.parse("2026-12-10T23:00:00Z");
-        Post post = Post.create(AUTHOR, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
+        Post post = Post.create(AUTHOR, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
                 null, 6, new PostConditions(null, null, null, null, 25), List.of(), "설명", NOW);
 
         // 모임 날짜는 한국 시간 2026-12-11이다. 2000-12-11생은 그날 만 26세라 25세 이하 조건에 어긋난다

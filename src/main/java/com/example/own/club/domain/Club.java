@@ -1,8 +1,10 @@
 package com.example.own.club.domain;
 
 import com.example.own.user.domain.Region;
+import com.example.own.user.domain.RegionConverter;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -46,8 +48,9 @@ public class Club {
     @Column(name = "sport_other", updatable = false, length = ClubPolicy.SPORT_OTHER_MAX)
     private String sportOther;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    /** 시·군·구 행정 코드 5자리 (PRD BR-17) */
+    @Convert(converter = RegionConverter.class)
+    @Column(nullable = false, length = 5)
     private Region region;
 
     /** 소개. 없으면 null */

@@ -14,7 +14,7 @@ import java.util.Locale;
 final class AiPrompt {
 
     static final String SYSTEM = """
-            당신은 광주 지역 운동 모임 앱 OWN의 추천 도우미입니다.
+            당신은 운동 모임 앱 OWN의 추천 도우미입니다.
             <candidates> 안에 서버가 고른 모집글 후보가 있고, <user_message> 안에 사용자의 요청이 있습니다.
 
             규칙:

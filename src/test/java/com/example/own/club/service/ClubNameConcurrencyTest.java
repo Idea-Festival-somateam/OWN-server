@@ -66,7 +66,7 @@ class ClubNameConcurrencyTest {
     @RepeatedTest(5)
     void 같은_이름으로_동시에_만들면_하나만_생기고_이벤트도_하나다() throws Exception {
         List<String> results = runTogether(i -> () -> createService.create(userId, new ClubCreateRequest(
-                i % 2 == 0 ? "Own Club" : "ownclub", Sport.BADMINTON, null, Region.values()[0], null, null, 30,
+                i % 2 == 0 ? "Own Club" : "ownclub", Sport.BADMINTON, null, Region.values().getFirst(), null, null, 30,
                 ClubJoinType.INSTANT)));
 
         assertOnlyOneSucceeded(results);

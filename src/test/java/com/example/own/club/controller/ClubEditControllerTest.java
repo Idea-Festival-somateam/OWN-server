@@ -97,11 +97,11 @@ class ClubEditControllerTest {
     @Test
     void 클럽장은_모든_정보를_바꿀_수_있고_바뀐_ClubDetail을_받는다() throws Exception {
         edit(leaderId, """
-                { "name": " 새 이름 ", "region": "DONG_GU", "description": "새 소개", "capacity": 40, "joinType": "INSTANT" }
+                { "name": " 새 이름 ", "region": "12210", "description": "새 소개", "capacity": 40, "joinType": "INSTANT" }
                 """)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("새 이름"))
-                .andExpect(jsonPath("$.region").value("DONG_GU"))
+                .andExpect(jsonPath("$.region").value("12210"))
                 .andExpect(jsonPath("$.description").value("새 소개"))
                 .andExpect(jsonPath("$.capacity").value(40))
                 .andExpect(jsonPath("$.joinType").value("INSTANT"))
@@ -212,7 +212,7 @@ class ClubEditControllerTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "{ \"name\": \"\" }", "{ \"name\": \"북\" }", "{ \"region\": \"SEOUL\" }", "{ \"joinType\": \"INVITE\" }"})
+            "{ \"name\": \"\" }", "{ \"name\": \"북\" }", "{ \"region\": \"SEOUL\" }", "{ \"region\": \"DONG_GU\" }", "{ \"region\": \"99999\" }", "{ \"joinType\": \"INVITE\" }"})
     void 틀린_값이면_400_INVALID_REQUEST(String json) throws Exception {
         assertRejected(leaderId, json, 400, "INVALID_REQUEST");
     }

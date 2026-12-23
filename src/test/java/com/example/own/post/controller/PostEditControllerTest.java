@@ -13,10 +13,10 @@ import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.domain.PostStatus;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -74,7 +74,7 @@ class PostEditControllerTest {
     /** 정원 6, 확정 1, 조건(초급~중급, 여성, 20~29세), 사진 2장. 마감은 내일, 시작은 이틀 뒤. */
     private long savePost() {
         Instant start = Instant.now().plus(Duration.ofDays(2));
-        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, Region.BUK_GU, "운암동 국민체육센터",
+        Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), Instant.now().plus(Duration.ofDays(1)), 6,
                 new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, Gender.FEMALE, 20, 29),
                 List.of(img(1), img(2)), "라켓 빌려드려요.", Instant.now());

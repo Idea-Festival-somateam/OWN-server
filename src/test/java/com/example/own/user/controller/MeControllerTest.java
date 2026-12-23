@@ -9,10 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.own.global.security.jwt.JwtKeys;
 import com.example.own.global.security.jwt.JwtTestSupport;
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.PreferredTime;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import java.time.Duration;
@@ -81,7 +81,7 @@ class MeControllerTest {
     @Test
     void 선호_조건을_고른_순서대로_돌려주고_onboardingCompleted는_true다() throws Exception {
         jdbc.update("update users set bio = ? where id = ?", "주말마다 칩니다", userId);
-        UserRows.insertRegions(jdbc, userId, Region.BUK_GU, Region.GWANGSAN_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.BUK_GU, GwangjuRegions.GWANGSAN_GU);
         UserRows.insertSports(jdbc, userId,
                 new SportPreference(Sport.BADMINTON, null, Level.BEGINNER),
                 new SportPreference(Sport.OTHER, "스쿼시", Level.ENTRY));
@@ -98,7 +98,7 @@ class MeControllerTest {
                           "birthDate": "2000-01-01",
                           "gender": "FEMALE",
                           "visibility": { "genderPublic": true, "agePublic": true, "regionPublic": true },
-                          "regions": ["BUK_GU", "GWANGSAN_GU"],
+                          "regions": ["12300", "12330"],
                           "sports": [
                             { "sport": "BADMINTON", "sportOther": null, "level": "BEGINNER" },
                             { "sport": "OTHER", "sportOther": "스쿼시", "level": "ENTRY" }
@@ -113,7 +113,7 @@ class MeControllerTest {
 
     @Test
     void 활동_지역만_정했으면_onboardingCompleted는_false다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.SEO_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.SEO_GU);
         UserRows.insertPreferredTimes(jdbc, userId, PreferredTime.WEEKDAY_NIGHT);
 
         me(userId).andExpect(jsonPath("$.onboardingCompleted").value(false));
@@ -130,13 +130,13 @@ class MeControllerTest {
     void 공개_설정을_모두_꺼도_본인에게는_이메일_생년월일_성별_활동_지역을_보여준다() throws Exception {
         jdbc.update("update users set gender_public = false, age_public = false, region_public = false where id = ?",
                 userId);
-        UserRows.insertRegions(jdbc, userId, Region.NAM_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.NAM_GU);
 
         me(userId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.birthDate").value("2000-01-01"))
                 .andExpect(jsonPath("$.gender").value("FEMALE"))
-                .andExpect(jsonPath("$.regions[0]").value("NAM_GU"))
+                .andExpect(jsonPath("$.regions[0]").value("12270"))
                 .andExpect(jsonPath("$.visibility.genderPublic").value(false))
                 .andExpect(jsonPath("$.visibility.agePublic").value(false))
                 .andExpect(jsonPath("$.visibility.regionPublic").value(false));

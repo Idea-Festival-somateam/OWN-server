@@ -20,9 +20,9 @@ import com.example.own.auth.repository.LoginRateLimiter;
 import com.example.own.auth.repository.RefreshTokenStore;
 import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.global.security.jwt.JwtTokenProvider.RefreshTokenClaims;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import com.example.own.user.domain.User;
@@ -106,7 +106,7 @@ class LoginControllerTest {
 
     @Test
     void 관심_종목과_활동_지역을_정한_회원은_onboardingCompleted가_true다() throws Exception {
-        UserRows.insertRegions(jdbc, userId, Region.BUK_GU);
+        UserRows.insertRegions(jdbc, userId, GwangjuRegions.BUK_GU);
         UserRows.insertSports(jdbc, userId, new SportPreference(Sport.BADMINTON, null, Level.BEGINNER));
 
         login(VALID)

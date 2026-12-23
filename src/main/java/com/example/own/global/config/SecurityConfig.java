@@ -44,6 +44,7 @@ public class SecurityConfig {
                         // 02-profile: 공개
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/sports", "/v1/regions",
+                                "/v1/regions/sido", "/v1/regions/sigungu", "/v1/regions/dong",
                                 "/v1/users/{userId}", "/v1/users/{userId}/hosted-posts").permitAll()
                         // 03-posts: 팔로잉 모집글은 회원만이라 공개 규칙보다 먼저 둔다
                         .requestMatchers(HttpMethod.GET, "/v1/posts/following").authenticated()

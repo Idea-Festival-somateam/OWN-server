@@ -3,9 +3,11 @@ package com.example.own.post.domain;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
+import com.example.own.user.domain.RegionConverter;
 import com.example.own.user.domain.Sport;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -56,8 +58,9 @@ public class Post {
     @Column(name = "sport_other", length = 20)
     private String sportOther;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    /** 시·군·구 코드 5자리로 저장한다 (BR-17) */
+    @Convert(converter = RegionConverter.class)
+    @Column(nullable = false, length = 5)
     private Region region;
 
     @Column(nullable = false, length = 100)
