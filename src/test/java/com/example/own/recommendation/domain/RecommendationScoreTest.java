@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.PreferredTime;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -23,7 +23,7 @@ class RecommendationScoreTest {
     private static Post post(DayOfWeek day, int hour, PostConditions conditions) {
         Instant start = ZonedDateTime.now(ClockConfig.SEOUL).plusDays(10).with(TemporalAdjusters.nextOrSame(day))
                 .withHour(hour).withMinute(0).withSecond(0).withNano(0).toInstant();
-        return Post.create(1L, "제목", Sport.BADMINTON, null, Region.BUK_GU, "장소", start,
+        return Post.create(1L, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, conditions, List.of(), "설명", Instant.now());
     }
 

@@ -4,14 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.global.config.ClockConfig;
+import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
@@ -48,6 +51,9 @@ class PostListControllerTest {
     JdbcTemplate jdbc;
 
     @Autowired
+    JwtTokenProvider tokenProvider;
+
+    @Autowired
     PostRepository posts;
 
     @Autowired
@@ -78,7 +84,7 @@ class PostListControllerTest {
         String title;
         Sport sport = Sport.BADMINTON;
         String sportOther;
-        Region region = Region.BUK_GU;
+        Region region = GwangjuRegions.BUK_GU;
         Instant start = kst(3, 14, 0);
         Instant deadline;
         int capacity = 6;
@@ -190,7 +196,7 @@ class PostListControllerTest {
                 .andExpect(jsonPath("$.content[0].title").value("주말 배드민턴 초보 모임"))
                 .andExpect(jsonPath("$.content[0].sport").value("BADMINTON"))
                 .andExpect(jsonPath("$.content[0].sportOther").doesNotExist())
-                .andExpect(jsonPath("$.content[0].region").value("BUK_GU"))
+                .andExpect(jsonPath("$.content[0].region").value("12300"))
                 .andExpect(jsonPath("$.content[0].place").value("장소"))
                 .andExpect(jsonPath("$.content[0].startAt", matchesPattern(".*\\+09:00")))
                 .andExpect(jsonPath("$.content[0].endAt", matchesPattern(".*\\+09:00")))
@@ -375,12 +381,23 @@ class PostListControllerTest {
 
     @Test
     void 지역은_여러_개를_쉼표로_보내면_그중_하나에_맞는_글을_준다() throws Exception {
-        long buk = post("북구").region(Region.BUK_GU).save();
-        long gwangsan = post("광산구").region(Region.GWANGSAN_GU).save();
-        post("동구").region(Region.DONG_GU).save();
+        long buk = post("북구").region(GwangjuRegions.BUK_GU).save();
+        long gwangsan = post("광산구").region(GwangjuRegions.GWANGSAN_GU).save();
+        post("동구").region(GwangjuRegions.DONG_GU).save();
 
-        assertThat(idsOf("region=BUK_GU")).containsExactly(buk);
-        assertThat(idsOf("region=BUK_GU,GWANGSAN_GU")).containsExactlyInAnyOrder(buk, gwangsan);
+        assertThat(idsOf("region=12300")).containsExactly(buk);
+        assertThat(idsOf("region=12300,12330")).containsExactlyInAnyOrder(buk, gwangsan);
+    }
+
+    @Test
+    void 전국_시군구_코드로_찾고_이름이_같은_다른_시도의_구는_섞이지_않는다() throws Exception {
+        long gangnam = post("강남").region(Region.of("11680")).save();
+        long busanBuk = post("부산 북구").region(Region.of("26320")).save();
+        long gwangjuBuk = post("광주 북구").region(GwangjuRegions.BUK_GU).save();
+
+        assertThat(idsOf("region=11680")).containsExactly(gangnam);
+        assertThat(idsOf("region=26320")).containsExactly(busanBuk);
+        assertThat(idsOf("region=11680,12300")).containsExactlyInAnyOrder(gangnam, gwangjuBuk);
     }
 
     @Test
@@ -395,8 +412,8 @@ class PostListControllerTest {
 
     @Test
     void 알_수_없는_지역_종목_시간대_수준_상태_정렬_값은_400이다() throws Exception {
-        for (String query : new String[] {"region=SEOUL", "sport=CHESS", "timeSlot=NOON", "level=GOD", "status=DONE", "sort=RANDOM",
-                "region=BUK_GU,SEOUL"}) {
+        for (String query : new String[] {"region=SEOUL", "region=BUK_GU", "region=99999", "sport=CHESS", "timeSlot=NOON", "level=GOD", "status=DONE", "sort=RANDOM",
+                "region=12300,SEOUL"}) {
             list(query).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         }
     }
@@ -463,7 +480,7 @@ class PostListControllerTest {
 
         Post post = posts.findById(id).orElseThrow();
         Instant newStart = kst(4, 20, 0);
-        post.changeSchedule(newStart, newStart.plusSeconds(7200), null, Region.BUK_GU, "장소", null, Instant.now());
+        post.changeSchedule(newStart, newStart.plusSeconds(7200), null, GwangjuRegions.BUK_GU, "장소", null, Instant.now());
         posts.saveAndFlush(post);
         em.clear();
 
@@ -615,27 +632,128 @@ class PostListControllerTest {
 
     @Test
     void 필터를_여러_개_같이_쓰면_모두_만족하는_글만_준다() throws Exception {
-        long hit = post("저녁 북구 배드민턴").region(Region.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0)).save();
-        post("아침 북구 배드민턴").region(Region.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 8, 0)).save();
-        post("저녁 동구 배드민턴").region(Region.DONG_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0)).save();
-        post("저녁 북구 축구").region(Region.BUK_GU).sport(Sport.SOCCER).start(kst(3, 19, 0)).save();
-        post("저녁 북구 배드민턴 고급").region(Region.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0))
+        long hit = post("저녁 북구 배드민턴").region(GwangjuRegions.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0)).save();
+        post("아침 북구 배드민턴").region(GwangjuRegions.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 8, 0)).save();
+        post("저녁 동구 배드민턴").region(GwangjuRegions.DONG_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0)).save();
+        post("저녁 북구 축구").region(GwangjuRegions.BUK_GU).sport(Sport.SOCCER).start(kst(3, 19, 0)).save();
+        post("저녁 북구 배드민턴 고급").region(GwangjuRegions.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0))
                 .conditions(new PostConditions(Level.ADVANCED, null, null, null, null)).save();
 
         String day = LocalDate.now(ClockConfig.SEOUL).plusDays(3).toString();
-        assertThat(idsOf("region=BUK_GU&sport=BADMINTON&timeSlot=EVENING&level=BEGINNER&dateFrom=" + day + "&dateTo=" + day
+        assertThat(idsOf("region=12300&sport=BADMINTON&timeSlot=EVENING&level=BEGINNER&dateFrom=" + day + "&dateTo=" + day
                 + "&q=저녁&status=OPEN&sort=START_SOON")).containsExactly(hit);
     }
 
     @Test
     void 필터와_페이지네이션을_함께_써도_전체_개수가_필터_기준이다() throws Exception {
         for (int i = 0; i < 5; i++) {
-            post("북구" + i).region(Region.BUK_GU).createdAt(Instant.now().minusSeconds(10 - i)).save();
+            post("북구" + i).region(GwangjuRegions.BUK_GU).createdAt(Instant.now().minusSeconds(10 - i)).save();
         }
-        post("동구").region(Region.DONG_GU).save();
+        post("동구").region(GwangjuRegions.DONG_GU).save();
 
-        list("region=BUK_GU&size=2&page=1").andExpect(jsonPath("$.content", hasSize(2)))
+        list("region=12300&size=2&page=1").andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.totalElements").value(5)).andExpect(jsonPath("$.totalPages").value(3))
                 .andExpect(jsonPath("$.hasNext").value(true));
+    }
+
+    // --- 차단 (BR-25) ---
+
+    private void block(long blocker, long blocked) {
+        sql("insert into blocks (blocker_id, blocked_id, blocked_at) values (?, ?, '2026-12-21 00:00:00')", blocker, blocked);
+    }
+
+    private ResultActions listAs(long viewerId, String query) throws Exception {
+        return mvc.perform(get("/v1/posts" + (query.isEmpty() ? "" : "?" + query))
+                .header("Authorization", "Bearer " + tokenProvider.issueAccess(viewerId).value()));
+    }
+
+    @Test
+    void 차단_관계인_사람의_글은_어느_쪽이_차단했든_목록과_전체_개수에서_뺀다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blockedByMe = UserRows.insert(jdbc, "차단한사람");
+        long blockedMe = UserRows.insert(jdbc, "나를차단");
+        long visible = post("상관없는 사람 글").save();
+        long mine = post("내 글").author(me).save();
+        post("내가 차단한 사람 글").author(blockedByMe).save();
+        post("나를 차단한 사람 글").author(blockedMe).save();
+        block(me, blockedByMe);
+        block(blockedMe, me);
+
+        listAs(me, "").andExpect(jsonPath("$.totalElements").value(2));
+        assertThat(ids(listAs(me, ""))).containsExactlyInAnyOrder(visible, mine);
+    }
+
+    @Test
+    void 차단은_두_사람_사이에만_적용돼서_비로그인과_다른_회원에게는_모두_보인다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long stranger = UserRows.insert(jdbc, "상관없는사람");
+        long id = post("차단당한 사람 글").save();
+        block(me, authorId);
+
+        assertThat(ids(listAs(me, ""))).isEmpty();
+        assertThat(idsOf("")).containsExactly(id);
+        assertThat(ids(listAs(stranger, ""))).containsExactly(id);
+    }
+
+    @Test
+    void 차단한_사람의_글은_검색_필터_상태를_바꿔도_나오지_않는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long open = post("저녁 배드민턴").save();
+        long cancelled = post("취소된 배드민턴").save();
+        sql("update posts set status = 'CANCELLED' where id = ?", cancelled);
+        block(authorId, me);
+
+        assertThat(idsOf("status=ALL&sport=BADMINTON")).containsExactly(open);
+        assertThat(ids(listAs(me, "status=ALL&sport=BADMINTON"))).isEmpty();
+        assertThat(ids(listAs(me, "status=CANCELLED"))).isEmpty();
+        assertThat(ids(listAs(me, "sort=REMAINING&region=12300"))).isEmpty();
+        // 종목 이름 검색은 조건끼리 or로 묶이므로 차단 조건이 그 밖에 걸리는지 본다
+        assertThat(ids(mvc.perform(get("/v1/posts").param("q", "배드민턴")
+                .header("Authorization", "Bearer " + tokenProvider.issueAccess(me).value())))).isEmpty();
+    }
+
+    @Test
+    void 차단한_사람의_글이_섞여_있어도_페이지_크기와_전체_페이지_수가_맞는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long blocked = UserRows.insert(jdbc, "차단한사람");
+        Instant now = Instant.now();
+        long[] visible = new long[5];
+        // 최신순으로 차단한 사람의 글과 번갈아 나오게 넣는다
+        for (int i = 0; i < 5; i++) {
+            visible[i] = post("보이는 글" + i).createdAt(now.minusSeconds(100 - i * 10L)).save();
+            post("숨길 글" + i).author(blocked).createdAt(now.minusSeconds(95 - i * 10L)).save();
+        }
+        block(me, blocked);
+
+        listAs(me, "size=2&page=0").andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3)).andExpect(jsonPath("$.hasNext").value(true));
+        assertThat(ids(listAs(me, "size=2&page=0"))).containsExactly(visible[4], visible[3]);
+        assertThat(ids(listAs(me, "size=2&page=1"))).containsExactly(visible[2], visible[1]);
+        assertThat(ids(listAs(me, "size=2&page=2"))).containsExactly(visible[0]);
+        listAs(me, "size=2&page=2").andExpect(jsonPath("$.hasNext").value(false));
+        list("size=2&page=0").andExpect(jsonPath("$.totalElements").value(10));
+    }
+
+    @Test
+    void 차단을_해제하면_다시_목록에_나온다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long id = post("글").save();
+        block(me, authorId);
+        assertThat(ids(listAs(me, ""))).isEmpty();
+
+        mvc.perform(delete("/v1/blocks/" + authorId)
+                        .header("Authorization", "Bearer " + tokenProvider.issueAccess(me).value()))
+                .andExpect(status().isNoContent());
+
+        assertThat(ids(listAs(me, ""))).containsExactly(id);
+    }
+
+    @Test
+    void 쿼리로_보낸_userId는_믿지_않는다() throws Exception {
+        long me = UserRows.insert(jdbc, "나");
+        long id = post("글").save();
+        block(me, authorId);
+
+        assertThat(idsOf("userId=" + me)).containsExactly(id);
     }
 }

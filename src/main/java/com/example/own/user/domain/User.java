@@ -2,6 +2,7 @@ package com.example.own.user.domain;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -71,12 +72,12 @@ public class User {
     @Column(length = BIO_MAX_LENGTH)
     private String bio;
 
-    /** 활동 지역 (BR-17) */
+    /** 활동 지역 (BR-17). 시·군·구 코드 5자리로 저장한다 */
     @ElementCollection
     @CollectionTable(name = "user_regions", joinColumns = @JoinColumn(name = "user_id"))
     @OrderColumn(name = "display_order")
-    @Enumerated(EnumType.STRING)
-    @Column(name = "region", nullable = false, length = 20)
+    @Convert(converter = RegionConverter.class)
+    @Column(name = "region", nullable = false, length = 5)
     private List<Region> regions = new ArrayList<>();
 
     /** 관심 종목과 종목별 운동 수준 (BR-18, BR-19) */

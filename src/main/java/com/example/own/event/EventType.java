@@ -11,6 +11,9 @@ public enum EventType {
     POST_ENDED("post.ended"),
     PARTICIPATION_CONFIRMED("participation.confirmed"),
     PARTICIPATION_CANCELLED("participation.cancelled"),
+    CLUB_CREATED("club.created"),
+    CLUB_JOINED("club.joined"),
+    CLUB_LEFT("club.left"),
     USER_BLOCKED("user.blocked"),
     USER_UNBLOCKED("user.unblocked"),
     /** MVP 이후 */

@@ -51,6 +51,28 @@ public sealed interface EventPayload {
         }
     }
 
+    record ClubCreated(long clubId, long leaderId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.CLUB_CREATED;
+        }
+    }
+
+    record ClubJoined(long clubId, long userId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.CLUB_JOINED;
+        }
+    }
+
+    /** reason은 LEFT(스스로 나감) 또는 KICKED(강퇴) */
+    record ClubLeft(long clubId, long userId, LeaveReason reason) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.CLUB_LEFT;
+        }
+    }
+
     record UserBlocked(long blockerId, long blockedId) implements EventPayload {
         @Override
         public EventType type() {
@@ -76,5 +98,10 @@ public sealed interface EventPayload {
     enum CancelReason {
         USER_CANCELLED,
         WITHDRAWN
+    }
+
+    enum LeaveReason {
+        LEFT,
+        KICKED
     }
 }

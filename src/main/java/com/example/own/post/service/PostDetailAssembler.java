@@ -1,5 +1,6 @@
 package com.example.own.post.service;
 
+import com.example.own.block.service.BlockQuery;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.participation.domain.Participation;
@@ -31,11 +32,14 @@ public class PostDetailAssembler {
     private final UserRepository users;
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
+    private final BlockQuery blockQuery;
 
-    PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels) {
+    PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels,
+                        BlockQuery blockQuery) {
         this.users = users;
         this.participations = participations;
         this.sportLevels = sportLevels;
+        this.blockQuery = blockQuery;
     }
 
     /** @param viewerId 보는 사람. 로그인하지 않았으면 null */
@@ -55,7 +59,8 @@ public class PostDetailAssembler {
             boolean isConfirmed = confirmed.stream().anyMatch(p -> p.getUserId().equals(viewer.getId()));
             myParticipation = myParticipation(post, viewer, isConfirmed);
             JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
-                    sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null));
+                    sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null),
+                    blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()));
             joinable = joinable(post, applicant, isConfirmed, now);
         }
         return PostDetailResponse.of(post, author, participants, myParticipation, joinable, now);

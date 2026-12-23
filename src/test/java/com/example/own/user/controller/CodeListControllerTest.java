@@ -1,5 +1,6 @@
 package com.example.own.user.controller;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.own.global.security.jwt.JwtKeys;
 import com.example.own.global.security.jwt.JwtTestSupport;
 import com.example.own.global.security.jwt.JwtTokenProvider;
+import com.example.own.user.domain.Region;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,18 +72,18 @@ class CodeListControllerTest {
     }
 
     @Test
-    void 로그인_없이_지역_목록을_광주_5개_구_순서로_받는다() throws Exception {
+    void 로그인_없이_전국_256개_시군구를_시도를_붙인_이름으로_받는다() throws Exception {
         mockMvc.perform(get("/v1/regions"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("""
-                        [
-                          { "code": "DONG_GU", "name": "동구" },
-                          { "code": "SEO_GU", "name": "서구" },
-                          { "code": "NAM_GU", "name": "남구" },
-                          { "code": "BUK_GU", "name": "북구" },
-                          { "code": "GWANGSAN_GU", "name": "광산구" }
-                        ]
-                        """, JsonCompareMode.STRICT));
+                .andExpect(jsonPath("$.length()").value(256))
+                .andExpect(jsonPath("$[0].code").value("11110"))
+                .andExpect(jsonPath("$[0].name").value("서울 종로구"))
+                .andExpect(jsonPath("$[?(@.code == '12300')].name").value("광주 북구"))
+                .andExpect(jsonPath("$[?(@.code == '12110')].name").value("전남 목포시"))
+                .andExpect(jsonPath("$[?(@.code == '26350')].name").value("부산 해운대구"))
+                .andExpect(jsonPath("$[?(@.code == '36110')].name").value("세종"))
+                .andExpect(jsonPath("$[?(@.code == '41281')].name").value("경기 고양시 덕양구"))
+                .andExpect(jsonPath("$[*].code", contains(Region.values().stream().map(Region::code).toArray())));
     }
 
     @ParameterizedTest
