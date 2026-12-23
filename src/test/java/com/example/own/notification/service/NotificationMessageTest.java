@@ -125,6 +125,13 @@ class NotificationMessageTest {
     }
 
     @Test
+    void 강퇴_알림은_같이_취소된_모임이_있을_때만_그_수를_적는다() {
+        assertThat(NotificationMessage.clubKicked(12, 7, "북구셔틀콕", 0).body()).isEqualTo("북구셔틀콕에서 강퇴됐어요.");
+        assertThat(NotificationMessage.clubKicked(12, 7, "북구셔틀콕", 2).body())
+                .isEqualTo("북구셔틀콕에서 강퇴됐어요. 참가하기로 한 클럽 모임 2개도 취소됐어요.");
+    }
+
+    @Test
     void postId와_requestId와_clubId는_하나만_있어야_한다() {
         assertThatThrownBy(() -> new NotificationMessage(1, NotificationType.POST_CLOSED, "t", "b", 1L, 2L))
                 .isInstanceOf(IllegalArgumentException.class);

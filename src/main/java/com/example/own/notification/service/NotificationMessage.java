@@ -1,6 +1,7 @@
 package com.example.own.notification.service;
 
 import com.example.own.global.config.ClockConfig;
+import com.example.own.club.domain.ClubRole;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.domain.NotificationType;
 import com.example.own.post.domain.ClosedReason;
@@ -106,6 +107,48 @@ public record NotificationMessage(long userId, NotificationType type, String tit
     public static NotificationMessage allianceEnded(long leaderId, long clubId, String partnerClubName) {
         return club(leaderId, NotificationType.ALLIANCE_ENDED, "연합이 풀렸어요",
                 "우리 클럽과 " + partnerClubName + "의 연합이 풀렸어요.", clubId);
+    }
+
+    /** 가입 신청이 옴 → 클럽장과 운영진 (PRD v2 BR-33, BR-108). */
+    public static NotificationMessage clubJoinRequested(long staffId, long clubId, String clubName,
+                                                        String applicantNickname) {
+        return club(staffId, NotificationType.CLUB_JOIN_REQUESTED, "가입 신청이 왔어요",
+                applicantNickname + "님이 " + clubName + " 가입을 신청했어요.", clubId);
+    }
+
+    /** 가입 신청이 승인됨 → 신청한 사람 (PRD v2 BR-108). */
+    public static NotificationMessage clubJoinApproved(long applicantId, long clubId, String clubName) {
+        return club(applicantId, NotificationType.CLUB_JOIN_APPROVED, "가입이 승인됐어요",
+                clubName + " 멤버가 됐어요.", clubId);
+    }
+
+    /** 가입 신청이 거절됨 → 신청한 사람. 다시 신청할 수 있다 (PRD v2 BR-38, BR-108). */
+    public static NotificationMessage clubJoinRejected(long applicantId, long clubId, String clubName) {
+        return club(applicantId, NotificationType.CLUB_JOIN_REJECTED, "가입이 거절됐어요",
+                clubName + " 가입 신청이 거절됐어요. 다시 신청할 수 있어요.", clubId);
+    }
+
+    /**
+     * 강퇴됨 → 강퇴된 사람 (PRD v2 BR-46, BR-108).
+     *
+     * @param cancelledPosts 같이 취소된 시작 전 모임 참가의 수
+     */
+    public static NotificationMessage clubKicked(long userId, long clubId, String clubName, int cancelledPosts) {
+        String body = clubName + "에서 강퇴됐어요.";
+        if (cancelledPosts > 0) {
+            body += " 참가하기로 한 클럽 모임 " + cancelledPosts + "개도 취소됐어요.";
+        }
+        return club(userId, NotificationType.CLUB_KICKED, "클럽에서 강퇴됐어요", body, clubId);
+    }
+
+    /** 클럽장을 넘겨받거나 운영진으로 지정·해제됨 → 본인 (PRD v2 BR-43, BR-45, BR-108). role은 바뀐 뒤의 역할이다. */
+    public static NotificationMessage clubRoleChanged(long userId, long clubId, String clubName, ClubRole role) {
+        String body = switch (role) {
+            case LEADER -> clubName + "의 클럽장이 됐어요.";
+            case STAFF -> clubName + "의 운영진이 됐어요.";
+            case MEMBER -> clubName + "의 운영진에서 해제됐어요.";
+        };
+        return club(userId, NotificationType.CLUB_ROLE_CHANGED, "클럽 역할이 바뀌었어요", body, clubId);
     }
 
     private static NotificationMessage club(long userId, NotificationType type, String title, String body,

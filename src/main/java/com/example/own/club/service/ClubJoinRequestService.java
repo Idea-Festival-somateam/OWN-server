@@ -10,6 +10,8 @@ import com.example.own.club.repository.ClubRepository;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.global.page.PageResponse;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
@@ -32,15 +34,18 @@ public class ClubJoinRequestService {
     private final UserRepository users;
     private final ClubStaffCheck staffCheck;
     private final ClubMemberAdder memberAdder;
+    private final NotificationSender notifications;
     private final Clock clock;
 
     ClubJoinRequestService(ClubRepository clubs, ClubJoinRequestRepository joinRequests, UserRepository users,
-                           ClubStaffCheck staffCheck, ClubMemberAdder memberAdder, Clock clock) {
+                           ClubStaffCheck staffCheck, ClubMemberAdder memberAdder, NotificationSender notifications,
+                           Clock clock) {
         this.clubs = clubs;
         this.joinRequests = joinRequests;
         this.users = users;
         this.staffCheck = staffCheck;
         this.memberAdder = memberAdder;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -76,18 +81,18 @@ public class ClubJoinRequestService {
         request.approve();
         // 멤버가 될 때 대기 신청도 함께 끝내므로(ClubJoinService), 대기 중인 사람은 아직 멤버가 아니다
         memberAdder.add(club, request.getUserId(), now);
-        // 신청한 사람에게 보내는 CLUB_JOIN_APPROVED 알림은 #135에서 더한다
+        notifications.send(NotificationMessage.clubJoinApproved(request.getUserId(), clubId, club.getName()));
         return new ClubJoinApproveResponse(requestId, request.getStatus(), club.getMemberCount());
     }
 
     /** 거절. 거절된 사람도 다시 신청할 수 있다 (BR-38). */
     @Transactional
     public ClubJoinRejectResponse reject(long clubId, long requestId, long userId) {
-        lock(clubId);
+        Club club = lock(clubId);
         staffCheck.require(clubId, userId);
         ClubJoinRequest request = findProcessable(clubId, requestId, clock.instant());
         request.reject();
-        // 신청한 사람에게 보내는 CLUB_JOIN_REJECTED 알림은 #135에서 더한다
+        notifications.send(NotificationMessage.clubJoinRejected(request.getUserId(), clubId, club.getName()));
         return new ClubJoinRejectResponse(requestId, request.getStatus());
     }
 

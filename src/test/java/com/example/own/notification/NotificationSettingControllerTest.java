@@ -32,7 +32,8 @@ class NotificationSettingControllerTest {
 
     static final String ALL_ON = """
             {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":true,
-             "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true}""";
+             "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true,
+             "clubJoinRequest":true,"clubJoinResult":true,"clubKicked":true,"clubRoleChanged":true}""";
 
     @Autowired
     WebApplicationContext context;
@@ -65,7 +66,8 @@ class NotificationSettingControllerTest {
     void 끌_수_있는_알림을_끄고_바뀐_설정을_준다() throws Exception {
         String body = """
                 {"participationConfirmed":true,"scheduleChanged":true,"postCancelled":false,
-                 "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false}""";
+                 "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false,
+                 "clubJoinRequest":false,"clubJoinResult":false,"clubKicked":true,"clubRoleChanged":true}""";
 
         put(meId, body).andExpect(status().isOk()).andExpect(content().json(body, true));
         get(meId).andExpect(content().json(body, true));
@@ -78,14 +80,18 @@ class NotificationSettingControllerTest {
         assertThat(row.get("message_request")).isEqualTo(false);
         assertThat(row.get("chat_banner")).isEqualTo(false);
         assertThat(row.get("alliance")).isEqualTo(false);
+        assertThat(row.get("club_join_request")).isEqualTo(false);
+        assertThat(row.get("club_join_result")).isEqualTo(false);
     }
 
     @Test
-    void 연합_칸을_모르는_앱이_빼고_보내면_저장된_값을_지킨다() throws Exception {
-        String old = ALL_ON.replace(",\"alliance\":true", "");
+    void 새_칸을_모르는_앱이_빼고_보내면_저장된_값을_지킨다() throws Exception {
+        String old = ALL_ON.substring(0, ALL_ON.indexOf(",\"alliance\"")) + "}";
         put(meId, old).andExpect(status().isOk()).andExpect(content().json(ALL_ON, true));
 
-        String off = ALL_ON.replace("\"alliance\":true", "\"alliance\":false");
+        String off = ALL_ON.replace("\"alliance\":true", "\"alliance\":false")
+                .replace("\"clubJoinRequest\":true", "\"clubJoinRequest\":false")
+                .replace("\"clubJoinResult\":true", "\"clubJoinResult\":false");
         put(meId, off).andExpect(status().isOk());
         put(meId, old).andExpect(status().isOk()).andExpect(content().json(off, true));
     }
@@ -104,9 +110,11 @@ class NotificationSettingControllerTest {
                 .replace("\"chatBanner\":true", "\"chatBanner\":false"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("REQUIRED_NOTIFICATION"));
-        put(meId, ALL_ON.replace("\"scheduleChanged\":true", "\"scheduleChanged\":false"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("REQUIRED_NOTIFICATION"));
+        for (String required : new String[] {"scheduleChanged", "clubKicked", "clubRoleChanged"}) {
+            put(meId, ALL_ON.replace("\"" + required + "\":true", "\"" + required + "\":false"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("REQUIRED_NOTIFICATION"));
+        }
 
         assertThat(rows()).isZero();
         get(meId).andExpect(content().json(ALL_ON, true));

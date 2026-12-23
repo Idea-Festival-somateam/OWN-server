@@ -24,10 +24,23 @@ public enum NotificationType {
     /** 보낸 연합 요청이 수락됨 → 요청한 클럽의 클럽장 */
     ALLIANCE_ACCEPTED,
     /** 연합이 풀리거나 상대 클럽이 해체됨 → 상대 클럽장 */
-    ALLIANCE_ENDED;
+    ALLIANCE_ENDED,
+    /** '승인 후 가입' 클럽에 가입 신청이 옴 → 클럽장과 운영진 (PRD v2 BR-108) */
+    CLUB_JOIN_REQUESTED,
+    /** 가입 신청이 승인됨 → 신청한 사람 */
+    CLUB_JOIN_APPROVED,
+    /** 가입 신청이 거절됨 → 신청한 사람 */
+    CLUB_JOIN_REJECTED,
+    /** 클럽에서 강퇴됨 → 강퇴된 사람. 필수 알림 */
+    CLUB_KICKED,
+    /** 클럽장을 넘겨받거나 운영진으로 지정·해제됨 → 본인. 필수 알림 */
+    CLUB_ROLE_CHANGED;
 
-    /** 끌 수 없는 필수 알림인지 (BR-26: 참가 확정, 일정 변경) */
+    /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {
-        return this == PARTICIPATION_CONFIRMED || this == SCHEDULE_CHANGED;
+        return switch (this) {
+            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED -> true;
+            default -> false;
+        };
     }
 }

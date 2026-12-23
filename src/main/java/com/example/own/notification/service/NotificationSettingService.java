@@ -44,7 +44,7 @@ public class NotificationSettingService {
      */
     @Transactional
     public NotificationSettingsResponse update(long userId, NotificationSettingsRequest request) {
-        if (!request.participationConfirmed() || !request.scheduleChanged()) {
+        if (request.turnsOffRequired()) {
             throw new BusinessException(ErrorCode.REQUIRED_NOTIFICATION);
         }
         // 락이 이 트랜잭션의 첫 읽기여야 MySQL(REPEATABLE READ)에서 앞 요청이 넣은 줄을 본다.
@@ -52,9 +52,7 @@ public class NotificationSettingService {
         userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         NotificationSetting setting = settingRepository.findById(userId)
                 .orElseGet(() -> settingRepository.save(NotificationSetting.defaults(userId)));
-        setting.change(request.postCancelled(), request.participationCancelled(), request.postClosed(),
-                request.messageRequest(), request.chatBanner(),
-                request.alliance() == null ? setting.isAlliance() : request.alliance());
+        setting.change(request);
         return NotificationSettingsResponse.from(setting);
     }
 

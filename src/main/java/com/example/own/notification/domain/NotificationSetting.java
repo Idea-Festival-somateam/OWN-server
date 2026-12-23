@@ -1,5 +1,6 @@
 package com.example.own.notification.domain;
 
+import com.example.own.notification.dto.NotificationSettingsRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -7,7 +8,7 @@ import jakarta.persistence.Table;
 
 /**
  * 회원의 알림 설정 (contracts/api/05-mypage-notification.md, PRD BR-26, FR-NOTI-06).
- * 끌 수 있는 종류만 저장한다. 필수 알림(참가 확정, 일정 변경)은 늘 켜져 있어서 칸이 없다.
+ * 끌 수 있는 종류만 저장한다. 필수 알림({@link NotificationType#isRequired})은 늘 켜져 있어서 칸이 없다.
  * 행이 없는 회원은 모두 켜져 있다고 본다.
  */
 @Entity
@@ -39,6 +40,14 @@ public class NotificationSetting {
     @Column(nullable = false)
     private boolean alliance;
 
+    /** 가입 신청이 옴 (클럽장과 운영진이 받는다) */
+    @Column(name = "club_join_request", nullable = false)
+    private boolean clubJoinRequest;
+
+    /** 내 가입 신청의 승인·거절 */
+    @Column(name = "club_join_result", nullable = false)
+    private boolean clubJoinResult;
+
     protected NotificationSetting() {
     }
 
@@ -46,32 +55,44 @@ public class NotificationSetting {
     public static NotificationSetting defaults(long userId) {
         NotificationSetting setting = new NotificationSetting();
         setting.userId = userId;
-        setting.change(true, true, true, true, true, true);
+        setting.postCancelled = true;
+        setting.participationCancelled = true;
+        setting.postClosed = true;
+        setting.messageRequest = true;
+        setting.chatBanner = true;
+        setting.alliance = true;
+        setting.clubJoinRequest = true;
+        setting.clubJoinResult = true;
         return setting;
     }
 
-    public void change(boolean postCancelled, boolean participationCancelled, boolean postClosed,
-                       boolean messageRequest, boolean chatBanner, boolean alliance) {
-        this.postCancelled = postCancelled;
-        this.participationCancelled = participationCancelled;
-        this.postClosed = postClosed;
-        this.messageRequest = messageRequest;
-        this.chatBanner = chatBanner;
-        this.alliance = alliance;
+    /** 요청에 없는(null) 칸은 저장된 값을 그대로 둔다. 필수 알림 칸은 보지 않는다. */
+    public void change(NotificationSettingsRequest request) {
+        this.postCancelled = request.postCancelled();
+        this.participationCancelled = request.participationCancelled();
+        this.postClosed = request.postClosed();
+        this.messageRequest = request.messageRequest();
+        this.chatBanner = request.chatBanner();
+        this.alliance = orKeep(request.alliance(), alliance);
+        this.clubJoinRequest = orKeep(request.clubJoinRequest(), clubJoinRequest);
+        this.clubJoinResult = orKeep(request.clubJoinResult(), clubJoinResult);
+    }
+
+    private static boolean orKeep(Boolean requested, boolean saved) {
+        return requested == null ? saved : requested;
     }
 
     /** 이 종류의 알림을 만들어도 되는지. 필수 알림은 늘 true */
     public boolean allows(NotificationType type) {
-        if (type.isRequired()) {
-            return true;
-        }
         return switch (type) {
-            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED -> true;
+            case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED -> true;
             case POST_CANCELLED -> postCancelled;
             case PARTICIPATION_CANCELLED -> participationCancelled;
             case POST_CLOSED -> postClosed;
             case MESSAGE_REQUEST_RECEIVED, MESSAGE_REQUEST_ACCEPTED -> messageRequest;
             case ALLIANCE_REQUESTED, ALLIANCE_ACCEPTED, ALLIANCE_ENDED -> alliance;
+            case CLUB_JOIN_REQUESTED -> clubJoinRequest;
+            case CLUB_JOIN_APPROVED, CLUB_JOIN_REJECTED -> clubJoinResult;
         };
     }
 
@@ -101,5 +122,13 @@ public class NotificationSetting {
 
     public boolean isAlliance() {
         return alliance;
+    }
+
+    public boolean isClubJoinRequest() {
+        return clubJoinRequest;
+    }
+
+    public boolean isClubJoinResult() {
+        return clubJoinResult;
     }
 }

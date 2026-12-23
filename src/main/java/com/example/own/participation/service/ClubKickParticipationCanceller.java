@@ -48,9 +48,12 @@ public class ClubKickParticipationCanceller {
     /**
      * 강퇴 트랜잭션 안에서, 클럽 행을 잠근 뒤에 부른다. 그 트랜잭션은 READ COMMITTED여야 한다.
      * 글을 잠그는 사이에 본인이 취소했을 수 있어서, 잠근 뒤에 참가를 다시 읽는다.
+     *
+     * @return 취소한 참가의 수
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void cancel(long clubId, long userId, Instant now) {
+    public int cancel(long clubId, long userId, Instant now) {
+        int cancelled = 0;
         for (long postId : posts.findIdsToCancelOnKick(clubId, userId, now)) {
             Post post = posts.findByIdForUpdate(postId).orElse(null);
             if (post == null || post.getStatus() == PostStatus.CANCELLED || post.hasStarted(now)) {
@@ -70,6 +73,7 @@ public class ClubKickParticipationCanceller {
             }
             participation.cancel(now);
             post.cancelParticipant(now);
+            cancelled++;
 
             activityRecorder.record(userId, ActivityType.PARTICIPATION_CANCELLED, postId, now);
             events.publish(new EventPayload.ParticipationCancelled(postId, userId, EventPayload.CancelReason.KICKED));
@@ -77,5 +81,6 @@ public class ClubKickParticipationCanceller {
             notificationSender.send(NotificationMessage.participationCancelled(
                     post.getAuthorId(), postId, post.getTitle(), nickname));
         }
+        return cancelled;
     }
 }

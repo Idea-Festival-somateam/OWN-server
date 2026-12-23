@@ -11,9 +11,13 @@ import com.example.own.club.repository.ClubMemberRepository;
 import com.example.own.club.repository.ClubRepository;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
+import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,17 +35,19 @@ public class ClubJoinService {
     private final ClubKickedMemberRepository kickedMembers;
     private final UserRepository users;
     private final ClubMemberAdder memberAdder;
+    private final NotificationSender notifications;
     private final Clock clock;
 
     ClubJoinService(ClubRepository clubs, ClubMemberRepository members, ClubJoinRequestRepository joinRequests,
                     ClubKickedMemberRepository kickedMembers,
-                    UserRepository users, ClubMemberAdder memberAdder, Clock clock) {
+                    UserRepository users, ClubMemberAdder memberAdder, NotificationSender notifications, Clock clock) {
         this.clubs = clubs;
         this.members = members;
         this.joinRequests = joinRequests;
         this.kickedMembers = kickedMembers;
         this.users = users;
         this.memberAdder = memberAdder;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -51,9 +57,8 @@ public class ClubJoinService {
         // 동시에 가입해도 정원을 넘지 않고 신청이 둘 생기지 않게 클럽 행을 먼저 잠근다 (BR-33)
         Club club = clubs.findByIdForUpdate(clubId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
-        if (!users.existsById(userId)) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
-        }
+        User applicant = users.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         // 이미 멤버면 재시도로 보고 지금 상태를 준다. 마지막 자리를 채운 가입의 재시도가 CLUB_FULL이 되지 않게 먼저 본다.
         Optional<ClubMember> member = members.findByClubIdAndUserId(clubId, userId);
         if (member.isPresent()) {
@@ -81,7 +86,8 @@ public class ClubJoinService {
             return new ClubJoinResponse.Outcome(ClubJoinResponse.requested(waiting), false);
         }
         ClubJoinRequest created = joinRequests.save(ClubJoinRequest.create(clubId, userId, now));
-        // 클럽장과 운영진에게 보내는 CLUB_JOIN_REQUESTED 알림은 #135에서 더한다
+        members.findStaffIds(List.of(clubId)).forEach(staffId -> notifications.send(
+                NotificationMessage.clubJoinRequested(staffId, clubId, club.getName(), applicant.getNickname())));
         return new ClubJoinResponse.Outcome(ClubJoinResponse.requested(created), true);
     }
 
