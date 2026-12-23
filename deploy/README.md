@@ -44,6 +44,7 @@ nano .env
 - `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `JWT_KEY_ID`: `.env.example`의 방법대로 RSA 키쌍을 만든다. 비어 있으면 서버가 뜨지 않는다.
 - `AWS_S3_BUCKET` 등: 사진 업로드. 비어 있으면 사진만 안 된다.
 - `GEMINI_API_KEY`: AI 챗봇 추천. 비어 있으면 AI 추천만 `AI_UNAVAILABLE`이다.
+- `CORS_ALLOWED_ORIGINS`: 앱을 웹 브라우저로 띄울 때 그 주소를 쉼표로 적는다 (예: `http://localhost:8081`). 비어 있으면 웹에서만 안 된다. 채팅 서버에도 넘기려면 VM의 `docker-compose.override.yml`을 `deploy/gsmsv.override.yml`로 다시 복사한다.
 - `SWAGGER_ENABLED`: API 문서(Swagger UI). 기본은 켜져 있고 `/swagger-ui.html`에서 본다. 끄려면 `false`.
 - 메모리 2GB VM이면 `JAVA_OPTS=-Xms128m -Xmx512m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Seoul`를 더한다 (기본은 컨테이너 메모리의 50%).
 - **`TRUSTED_PROXIES='10\.0\.0\.\d+|127\.\d+\.\d+\.\d+'`**: GSM SV의 HTTPS 게이트웨이(`10.0.0.x`)가 `X-Forwarded-For`에 진짜 사용자 IP를 넣어 주고, 사용자가 보낸 값은 덮어쓴다. 이 값을 넣으면 서버가 사용자별 IP를 알아서

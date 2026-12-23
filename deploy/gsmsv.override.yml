@@ -34,6 +34,7 @@ services:
       REDIS_HOST: redis
       SPRING_INTERNAL_URL: http://app:8080
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       NODE_OPTIONS: --max-old-space-size=192
     ports:
       - "3000:3000"
