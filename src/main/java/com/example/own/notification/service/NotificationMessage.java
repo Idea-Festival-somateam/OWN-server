@@ -9,6 +9,7 @@ import com.example.own.notification.domain.NotificationType;
 import com.example.own.post.domain.ClosedReason;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Sport;
+import com.example.own.video.domain.VideoFailureReason;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.TextStyle;
@@ -25,7 +26,12 @@ import java.util.stream.Collectors;
  * 맞췄고, 나머지 종류의 문구는 제안이다. 팀이 정하면 여기만 바꾼다.
  */
 public record NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
-                                  Long requestId, Long clubId, boolean aiGenerated) {
+                                  Long requestId, Long clubId, boolean aiGenerated, Long analysisId) {
+
+    public NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
+                               Long requestId, Long clubId, boolean aiGenerated) {
+        this(userId, type, title, body, postId, requestId, clubId, aiGenerated, null);
+    }
 
     public NotificationMessage(long userId, NotificationType type, String title, String body, Long postId,
                                Long requestId, Long clubId) {
@@ -43,7 +49,11 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(body, "body");
         boolean noTarget = postId == null && requestId == null && clubId == null;
-        if (noTarget != type.hasNoTarget() || (requestId != null && (postId != null || clubId != null))) {
+        boolean video = type == NotificationType.VIDEO_ANALYSIS_FINISHED;
+        if (video != (analysisId != null)) {
+            throw new IllegalArgumentException("analysisId가 종류에 맞지 않는다: " + type);
+        }
+        if (noTarget != (type.hasNoTarget() || video) || (requestId != null && (postId != null || clubId != null))) {
             throw new IllegalArgumentException("postId, requestId, clubId가 종류에 맞지 않는다: " + type);
         }
         title = cut(title, Notification.TITLE_MAX);
@@ -51,7 +61,8 @@ public record NotificationMessage(long userId, NotificationType type, String tit
     }
 
     Notification toNotification(Instant createdAt) {
-        return new Notification(userId, type, title, body, postId, requestId, clubId, aiGenerated, createdAt);
+        return new Notification(userId, type, title, body, postId, requestId, clubId, aiGenerated, analysisId,
+                createdAt);
     }
 
     /** 추천 모임 → 홍보 대상 개인 (PRD v2 BR-90, BR-108). 본문이 홍보 문구다. */
@@ -77,6 +88,27 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         return new NotificationMessage(userId, NotificationType.PROMOTION_SENT, "자동 홍보를 보냈어요",
                 message + "\n(개인 " + userCount + "명, 클럽 " + clubCount + "곳에 보냈어요)", postId, null, null,
                 aiGenerated);
+    }
+
+    /** 영상 분석이 끝남 → 본인 (PRD v2 BR-108). 등급은 적지 않는다. 앱이 주의 문구와 함께 결과 화면에서 보여 준다 (BR-99) */
+    public static NotificationMessage videoAnalyzed(long userId, long analysisId, Sport sport, String motionName) {
+        return video(userId, analysisId, "영상 분석이 끝났어요",
+                sport.displayName() + " " + motionName + " 분석이 끝났어요. 결과를 확인해 보세요.");
+    }
+
+    /** 영상을 분석하지 못함 → 본인 (PRD v2 BR-100, BR-108). 문구는 contracts/api/13-video-grade.md의 안내 문구다 */
+    public static NotificationMessage videoAnalysisFailed(long userId, long analysisId, VideoFailureReason reason) {
+        return video(userId, analysisId, "영상을 분석하지 못했어요", switch (reason) {
+            case NO_PERSON -> "사람이 잘 보이지 않아요. 머리부터 발끝까지 나오게 다시 찍어 주세요.";
+            case NOT_EXERCISE -> "운동하는 모습을 찾지 못했어요. 동작이 보이게 다시 찍어 주세요.";
+            case TOO_DARK -> "너무 어두워요. 밝은 곳에서 다시 찍어 주세요.";
+            case AI_ERROR -> "지금은 분석할 수 없어요. 잠시 후 다시 시도해 주세요.";
+        });
+    }
+
+    private static NotificationMessage video(long userId, long analysisId, String title, String body) {
+        return new NotificationMessage(userId, NotificationType.VIDEO_ANALYSIS_FINISHED, title, body, null, null, null,
+                false, analysisId);
     }
 
     /** 새 참가자가 확정됨 → 작성자 (BR-26). */

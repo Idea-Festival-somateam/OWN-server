@@ -58,6 +58,10 @@ public class Notification {
     @Column(name = "club_id", updatable = false)
     private Long clubId;
 
+    /** 끝난 영상 분석. 결과를 지워도 알림은 남는다 */
+    @Column(name = "analysis_id", updatable = false)
+    private Long analysisId;
+
     /** 본문에 AI가 쓴 문구가 들어 있는지 (PRD v2 BR-114) */
     @Column(name = "ai_generated", nullable = false, updatable = false)
     private boolean aiGenerated;
@@ -73,7 +77,8 @@ public class Notification {
     }
 
     public Notification(long userId, NotificationType type, String title, String body, Long postId, Long requestId,
-                        Long clubId, boolean aiGenerated, Instant createdAt) {
+                        Long clubId, boolean aiGenerated, Long analysisId, Instant createdAt) {
+        this.analysisId = analysisId;
         this.userId = userId;
         this.type = type;
         this.title = title;
@@ -121,6 +126,10 @@ public class Notification {
 
     public Long getClubId() {
         return clubId;
+    }
+
+    public Long getAnalysisId() {
+        return analysisId;
     }
 
     public boolean isAiGenerated() {

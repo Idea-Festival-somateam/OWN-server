@@ -54,6 +54,29 @@ class ProfileImageSizeLimitTest {
         verifyNoInteractions(imageStorage);
     }
 
+    /** 영상 분석은 사진 여러 장을 한 번에 받는다. 13장은 Tomcat이 아니라 서버 규칙으로 거절돼야 한다 */
+    @Test
+    void 사진_열세_장을_한_번에_보내면_INVALID_FRAME_COUNT() throws Exception {
+        String boundary = "own-boundary";
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (String field : new String[] {"sport=BADMINTON", "motion=BADMINTON_SMASH", "consent=true"}) {
+            body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.split("=")[0]
+                    + "\"\r\n\r\n" + field.split("=")[1] + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        for (int i = 0; i < 13; i++) {
+            body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"frames\"; filename=\"" + i
+                    + ".png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            body.write(TestImages.png(MB));
+            body.write("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+
+        HttpResponse<String> response = post("/v1/ai/video-analyses", boundary, body);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("\"code\":\"INVALID_FRAME_COUNT\"");
+    }
+
     private HttpResponse<String> upload(int fileSize) throws Exception {
         String boundary = "own-boundary";
         ByteArrayOutputStream body = new ByteArrayOutputStream();
@@ -63,7 +86,11 @@ class ProfileImageSizeLimitTest {
         body.write(TestImages.jpeg(fileSize));
         body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
 
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/v1/me/profile-image"))
+        return post("/v1/me/profile-image", boundary, body);
+    }
+
+    private HttpResponse<String> post(String path, String boundary, ByteArrayOutputStream body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Authorization", "Bearer " + tokenProvider.issueAccess(7).value())
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))

@@ -174,6 +174,7 @@
         post_closed bit not null,
         promoted_post bit not null,
         timeout_release bit not null,
+        video_analysis bit not null,
         user_id bigint not null,
         primary key (user_id)
     ) engine=InnoDB;
@@ -181,6 +182,7 @@
     create table notifications (
         ai_generated bit not null,
         is_read bit not null,
+        analysis_id bigint,
         club_id bigint,
         created_at datetime(6) not null,
         id bigint not null auto_increment,
@@ -189,7 +191,7 @@
         user_id bigint not null,
         title varchar(50) not null,
         body varchar(255) not null,
-        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','PROMOTION_SENT','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT') not null,
+        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','PROMOTION_SENT','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT','VIDEO_ANALYSIS_FINISHED') not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -345,6 +347,30 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table video_analyses (
+        balance_score integer,
+        finish_score integer,
+        motion_score integer,
+        ready_score integer,
+        created_at datetime(6) not null,
+        finished_at datetime(6),
+        id bigint not null auto_increment,
+        user_id bigint not null,
+        improvements varchar(1000),
+        strengths varchar(1000),
+        confidence enum ('HIGH','LOW','MEDIUM'),
+        failure_reason enum ('AI_ERROR','NOT_EXERCISE','NO_PERSON','TOO_DARK'),
+        motion varchar(40) not null,
+        status enum ('ANALYZING','DONE','FAILED') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table video_consents (
+        consented_at datetime(6) not null,
+        user_id bigint not null,
+        primary key (user_id)
+    ) engine=InnoDB;
+
     create index idx_activities_user_id_id 
        on activities (user_id, id);
 
@@ -491,6 +517,12 @@
 
     alter table users 
        add constraint uk_users_nickname_key unique (nickname_key);
+
+    create index idx_video_analyses_user_motion 
+       on video_analyses (user_id, motion, status, id);
+
+    create index idx_video_analyses_status_created 
+       on video_analyses (status, created_at);
 
     alter table blocks 
        add constraint FKjcracc6rem4ddb6gtkaxhfsvu 

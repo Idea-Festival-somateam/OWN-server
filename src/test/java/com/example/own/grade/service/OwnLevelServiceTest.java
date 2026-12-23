@@ -77,6 +77,7 @@ class OwnLevelServiceTest {
             jdbc.update("delete from posts where id = ?", postId);
         }
         jdbc.update("delete from own_levels where user_id in (?, ?, ?)", author, mate, absent);
+        jdbc.update("delete from video_analyses where user_id = ?", mate);
         jdbc.update("delete from club_members where club_id = ?", clubId);
         jdbc.update("delete from clubs where id = ?", clubId);
         jdbc.update("delete from user_sports where user_id = ?", mate);
@@ -134,6 +135,22 @@ class OwnLevelServiceTest {
         jdbc.update("update user_sports set sport_level = 'ADVANCED' where user_id = ?", mate);
 
         assertThat(ownLevels.of(mate, Sport.BADMINTON, Level.ADVANCED)).isEqualTo(Level.BEGINNER);
+    }
+
+    @Test
+    void 영상_등급이_있으면_본인_수준이_아니라_영상_등급에서_시작한다() {
+        jdbc.update("""
+                insert into video_analyses (user_id, motion, status, ready_score, motion_score, balance_score,
+                                            finish_score, confidence, strengths, improvements, created_at, finished_at)
+                values (?, 'BADMINTON_SMASH', 'DONE', 4, 4, 4, 4, 'HIGH', '', '', '2026-12-01 00:00:00',
+                        '2026-12-01 00:00:10')
+                """, mate);
+        game(Duration.ofHours(49), "SAME");
+        service.process(Instant.now());
+
+        jdbc.update("delete from video_analyses where user_id = ?", mate);
+
+        assertThat(level()).as("반영을 시작한 뒤에는 결과를 지워도 그대로다").isEqualTo(Level.ADVANCED);
     }
 
     @Tag("concurrency")

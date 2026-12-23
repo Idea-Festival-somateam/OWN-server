@@ -112,6 +112,11 @@ public enum ErrorCode {
     PROMOTION_AUDIENCE_NOT_ALLOWED(400, "이 모집글은 고른 대상에게 홍보할 수 없어요."), // 예: '멤버만' 글을 클럽 밖으로, 기타 종목
     PROMOTION_NO_TARGET(409, "지금은 홍보를 받을 사람이 없어요."), // 보낸 것으로 치지 않는다
 
+    // AI 영상 등급
+    VIDEO_CONSENT_REQUIRED(409, "AI 영상 분석에 먼저 동의해 주세요."), // 동의 없이 처음 분석 요청
+    INVALID_FRAME_COUNT(400, "사진 수가 맞지 않아요. 영상을 다시 골라 주세요."), // 사진 수가 정한 범위 밖
+    VIDEO_ANALYSIS_NOT_FOUND(404, "분석 결과를 찾을 수 없어요."), // 없거나 지웠거나 남의 분석
+
     // 추천·AI
     MESSAGE_TOO_LONG(400, "글자 수를 줄여 주세요."), // AI 500자, 채팅·메시지 요청 1000자 초과
     AI_TIMEOUT(504, "AI 추천이 늦어지고 있어요. 잠시 후 다시 시도해 주세요."), // Claude 응답 지연

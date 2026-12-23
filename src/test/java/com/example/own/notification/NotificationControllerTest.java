@@ -96,7 +96,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.content[1].read").value(false))
                 .andExpect(jsonPath("$.content[1].createdAt").value("2026-12-02T22:30:00+09:00"))
                 .andExpect(jsonPath("$.content[1].aiGenerated").value(false))
-                .andExpect(jsonPath("$.content[1].length()").value(10))
+                .andExpect(jsonPath("$.content[1].length()").value(11))
                 .andExpect(jsonPath("$.nextCursor").value((Object) null))
                 .andExpect(jsonPath("$.hasNext").value(false));
     }

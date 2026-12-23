@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 한 사람의 한 종목 OWN 등급 (PRD v2 BR-102~105). 경기 결과가 처음 반영될 때 그때의 본인 수준에서 시작해 만든다.
- * 그 전에는 줄이 없고 본인 수준이 곧 OWN 등급이다.
+ * 한 사람의 한 종목 OWN 등급 (PRD v2 BR-102~105). 경기 결과가 처음 반영될 때 그때의 AI 영상 등급, 없으면 본인 수준에서
+ * 시작해 만든다. 그 전에는 줄이 없고 영상 등급이나 본인 수준이 곧 OWN 등급이다.
  */
 @Entity
 @Table(name = "own_levels",
