@@ -51,6 +51,13 @@ public sealed interface EventPayload {
         }
     }
 
+    record ClubCreated(long clubId, long leaderId) implements EventPayload {
+        @Override
+        public EventType type() {
+            return EventType.CLUB_CREATED;
+        }
+    }
+
     record UserBlocked(long blockerId, long blockedId) implements EventPayload {
         @Override
         public EventType type() {

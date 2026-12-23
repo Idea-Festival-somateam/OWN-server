@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/v1/posts", "/v1/posts/popular",
                                 "/v1/posts/{postId}", "/v1/posts/{postId}/participants").permitAll()
+                        // 09-club: 공개. 숫자만 받아서 /v1/clubs/recommended 같은 회원용 주소가 섞이지 않게 한다
+                        .requestMatchers(HttpMethod.GET, "/v1/clubs/{clubId:\\d+}").permitAll()
                         // 07-server-to-server: InternalSecurityConfig 체인이 먼저 맡는다. 혹시 여기까지 오면 막는다
                         .requestMatchers("/internal/**").denyAll()
                         // API 문서(Swagger). 문서만 보이고, 요청을 보내는 API는 각각 자기 권한을 따른다
