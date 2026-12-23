@@ -15,6 +15,8 @@ import com.example.own.notification.repository.NotificationRepository;
 import com.example.own.post.domain.ClosedReason;
 import com.example.own.support.NotificationSettingRows;
 import com.example.own.support.UserRows;
+import com.example.own.user.domain.Level;
+import com.example.own.user.domain.Sport;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Clock;
 import java.time.Instant;
@@ -320,6 +322,9 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.clubJoinRequested(receiverId, 7, "북구셔틀콕", "스매시"));
         sender.send(NotificationMessage.clubJoinApproved(receiverId, 7, "북구셔틀콕"));
         sender.send(NotificationMessage.clubJoinRejected(receiverId, 7, "북구셔틀콕"));
+        sender.send(NotificationMessage.reviewOpened(receiverId, 7, 42, "배드민턴", Instant.now()));
+        sender.send(NotificationMessage.mvpSelected(receiverId, 7, 42, "배드민턴"));
+        sender.send(NotificationMessage.ownLevelChanged(receiverId, Sport.BADMINTON, Level.ENTRY, Level.BEGINNER));
 
         assertThat(notifications()).isEmpty();
     }
@@ -332,9 +337,12 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.scheduleChanged(receiverId, 42, "배드민턴", Instant.now()));
         sender.send(NotificationMessage.clubKicked(receiverId, 7, "북구셔틀콕", 0));
         sender.send(NotificationMessage.clubRoleChanged(receiverId, 7, "북구셔틀콕", ClubRole.STAFF));
+        sender.send(NotificationMessage.attendanceRequested(receiverId, 7, 42, "배드민턴", Instant.now(), false, false));
+        sender.send(NotificationMessage.noShow(receiverId, 7, 42, "배드민턴", Instant.now()));
 
         assertThat(notifications()).extracting(row -> row.get("type")).containsExactlyInAnyOrder(
-                "PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED", "CLUB_KICKED", "CLUB_ROLE_CHANGED");
+                "PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED", "CLUB_KICKED", "CLUB_ROLE_CHANGED",
+                "ATTENDANCE_REQUESTED", "ATTENDANCE_NO_SHOW");
     }
 
     @Test

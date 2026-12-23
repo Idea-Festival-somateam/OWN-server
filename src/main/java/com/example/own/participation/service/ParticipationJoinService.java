@@ -148,7 +148,7 @@ public class ParticipationJoinService {
         // 클럽장이 참가하면 출석은 클럽장이 기록한다
         if (post.getClubId() != null
                 && clubAccess.roleOf(post.getClubId(), userId).filter(role -> role == ClubRole.LEADER).isPresent()) {
-            attendanceRecords.leaderJoined(postId);
+            attendanceRecords.leaderJoined(post);
         }
 
         // 마이페이지 활동 내역 기록 (FR-MY-03)

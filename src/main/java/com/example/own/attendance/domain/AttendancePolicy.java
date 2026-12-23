@@ -12,6 +12,9 @@ public final class AttendancePolicy {
     /** 모임이 끝난 뒤 출석을 기록하고 고칠 수 있는 시간 */
     public static final Duration RECORD_PERIOD = Duration.ofHours(48);
 
+    /** 기한이 이만큼 남았는데 기록이 없으면 한 번 더 알린다 (BR-108) */
+    public static final Duration REMIND_BEFORE_DEADLINE = Duration.ofHours(12);
+
     /** 출석이 처음 기록된 뒤 평가할 수 있는 시간 */
     public static final Duration REVIEW_PERIOD = Duration.ofHours(48);
 

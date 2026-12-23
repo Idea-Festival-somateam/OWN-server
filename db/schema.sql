@@ -19,8 +19,11 @@
         deputy_participation_id bigint,
         deputy_user_id bigint,
         id bigint not null auto_increment,
+        mvp_notified_at datetime(6),
         post_id bigint not null,
         recorded_at datetime(6),
+        reminded_at datetime(6),
+        requested_at datetime(6),
         primary key (id)
     ) engine=InnoDB;
 
@@ -161,7 +164,9 @@
         chat_banner bit not null,
         club_join_request bit not null,
         club_join_result bit not null,
+        game_review bit not null,
         message_request bit not null,
+        own_level_changed bit not null,
         participation_cancelled bit not null,
         post_cancelled bit not null,
         post_closed bit not null,
@@ -179,7 +184,7 @@
         user_id bigint not null,
         title varchar(50) not null,
         body varchar(255) not null,
-        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','SCHEDULE_CHANGED') not null,
+        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','REVIEW_OPENED','SCHEDULE_CHANGED') not null,
         primary key (id)
     ) engine=InnoDB;
 
