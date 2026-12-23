@@ -13,6 +13,25 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table attendance_sheets (
+        auto_recorded bit not null,
+        deputy_member_id bigint,
+        deputy_participation_id bigint,
+        deputy_user_id bigint,
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        recorded_at datetime(6),
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table attendances (
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        user_id bigint not null,
+        status enum ('EXCUSED','LATE','NO_SHOW','PRESENT') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table blocks (
         blocked_at datetime(6) not null,
         blocked_id bigint not null,
@@ -204,6 +223,15 @@
 
     create index idx_activities_post_id 
        on activities (post_id);
+
+    alter table attendance_sheets 
+       add constraint uk_attendance_sheets_post unique (post_id);
+
+    create index idx_attendances_user 
+       on attendances (user_id);
+
+    alter table attendances 
+       add constraint uk_attendances_post_user unique (post_id, user_id);
 
     create index idx_blocks_blocker_id_id 
        on blocks (blocker_id, id);

@@ -1,5 +1,6 @@
 package com.example.own.club.service;
 
+import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.club.domain.Club;
 import com.example.own.club.domain.ClubKickedMember;
 import com.example.own.club.domain.ClubMember;
@@ -41,11 +42,14 @@ public class ClubManageService {
     private final Clock clock;
     private final PostRepository posts;
     private final ClubKickParticipationCanceller participationCanceller;
+    private final AttendanceRecords attendanceRecords;
 
     ClubManageService(ClubRepository clubs, ClubMemberRepository members, ClubKickedMemberRepository kickedMembers,
                       ClubJoinRequestRepository joinRequests, ClubStaffCheck staffCheck,
                       ClubDetailAssembler assembler, EventPublisher events, Clock clock,
-                      PostRepository posts, ClubKickParticipationCanceller participationCanceller) {
+                      PostRepository posts, ClubKickParticipationCanceller participationCanceller,
+                      AttendanceRecords attendanceRecords) {
+        this.attendanceRecords = attendanceRecords;
         this.posts = posts;
         this.participationCanceller = participationCanceller;
         this.clubs = clubs;
@@ -105,14 +109,18 @@ public class ClubManageService {
 
     /**
      * 해체. 멤버, 가입 신청, 강퇴 목록까지 지워서 같은 이름을 다시 쓸 수 있다.
-     * 끝나지 않은 클럽 모집글이 있으면 막는다 (BR-47). 출석·평가 기한이 남았을 때 막는 것은 그 기능에서 더한다.
+     * 끝나지 않은 클럽 모집글이 있거나, 끝난 모임의 출석 기록·평가 기한이 남았으면 막는다 (BR-47).
      */
     @Transactional
     public void disband(long clubId, long actorId) {
         Club club = lock(clubId);
         requireLeader(clubId, actorId);
-        if (posts.existsActiveOfClub(clubId, clock.instant())) {
+        Instant now = clock.instant();
+        if (posts.existsActiveOfClub(clubId, now)) {
             throw new BusinessException(ErrorCode.CLUB_HAS_ACTIVE_POSTS);
+        }
+        if (attendanceRecords.existOpenOfClub(clubId, now)) {
+            throw new BusinessException(ErrorCode.CLUB_HAS_OPEN_RECORDS);
         }
         joinRequests.deleteAllOfClub(clubId);
         kickedMembers.deleteAllOfClub(clubId);
