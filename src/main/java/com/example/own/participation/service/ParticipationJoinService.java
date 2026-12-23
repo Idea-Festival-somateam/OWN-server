@@ -1,5 +1,6 @@
 package com.example.own.participation.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.club.domain.ClubRole;
@@ -54,6 +55,7 @@ public class ParticipationJoinService {
     private final Clock clock;
     private final ClubPostAccess clubAccess;
     private final AttendanceRecords attendanceRecords;
+    private final AttendanceRates attendanceRates;
 
     ParticipationJoinService(
             PostRepository posts,
@@ -66,8 +68,10 @@ public class ParticipationJoinService {
             NotificationSender notificationSender,
             Clock clock,
             ClubPostAccess clubAccess,
-            AttendanceRecords attendanceRecords) {
+            AttendanceRecords attendanceRecords,
+            AttendanceRates attendanceRates) {
         this.attendanceRecords = attendanceRecords;
+        this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
         this.posts = posts;
         this.users = users;
@@ -119,6 +123,7 @@ public class ParticipationJoinService {
                 user.getBirthDate(),
                 sportLevels.levelOf(userId, post.getSport(), post.getSportOther())
                         .orElse(null),
+                attendanceRates.of(userId).rate(),
                 blockQuery.isBlockedBetween(userId, post.getAuthorId()),
                 standing.memberClubIds(), standing.kickedClubIds());
 

@@ -1,5 +1,6 @@
 package com.example.own.post.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -38,9 +39,12 @@ public class PostDetailAssembler {
     private final BlockQuery blockQuery;
     private final ClubRepository clubs;
     private final ClubPostAccess clubAccess;
+    private final AttendanceRates attendanceRates;
 
     PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels,
-                        BlockQuery blockQuery, ClubRepository clubs, ClubPostAccess clubAccess) {
+                        BlockQuery blockQuery, ClubRepository clubs, ClubPostAccess clubAccess,
+                        AttendanceRates attendanceRates) {
+        this.attendanceRates = attendanceRates;
         this.clubs = clubs;
         this.clubAccess = clubAccess;
         this.users = users;
@@ -68,6 +72,7 @@ public class PostDetailAssembler {
             ClubPostAccess.Standing standing = clubAccess.standingOf(viewer.getId());
             JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
                     sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null),
+                    attendanceRates.of(viewer.getId()).rate(),
                     blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()),
                     standing.memberClubIds(), standing.kickedClubIds());
             joinable = joinable(post, applicant, isConfirmed, now);

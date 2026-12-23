@@ -61,7 +61,7 @@ class RecommendationScoreTest {
 
     @Test
     void 수준_조건이_있으면_범위_안일_때만_맞는다() {
-        PostConditions conditions = new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null);
+        PostConditions conditions = new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null);
 
         assertThat(RecommendationScore.levelMatches(conditions, Level.ENTRY)).isFalse();
         assertThat(RecommendationScore.levelMatches(conditions, Level.BEGINNER)).isTrue();
@@ -73,11 +73,11 @@ class RecommendationScoreTest {
     @Test
     void 최소만_있거나_최대만_있는_조건도_본다() {
         assertThat(RecommendationScore.levelMatches(
-                new PostConditions(Level.INTERMEDIATE, null, null, null, null), Level.BEGINNER)).isFalse();
+                new PostConditions(Level.INTERMEDIATE, null, null, null, null, null), Level.BEGINNER)).isFalse();
         assertThat(RecommendationScore.levelMatches(
-                new PostConditions(null, Level.BEGINNER, null, null, null), Level.ADVANCED)).isFalse();
+                new PostConditions(null, Level.BEGINNER, null, null, null, null), Level.ADVANCED)).isFalse();
         assertThat(RecommendationScore.levelMatches(
-                new PostConditions(null, Level.BEGINNER, null, null, null), Level.ENTRY)).isTrue();
+                new PostConditions(null, Level.BEGINNER, null, null, null, null), Level.ENTRY)).isTrue();
     }
 
     @Test

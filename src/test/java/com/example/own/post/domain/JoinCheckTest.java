@@ -3,6 +3,7 @@ package com.example.own.post.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.own.global.error.ErrorCode;
+import com.example.own.global.error.ErrorResponse.Detail;
 import com.example.own.support.GwangjuRegions;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
@@ -34,16 +35,16 @@ class JoinCheckTest {
     }
 
     private static JoinApplicant applicant(long userId) {
-        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, false, Set.of(), Set.of());
+        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, false, Set.of(), Set.of());
     }
 
     /** 작성자와 차단 관계인 회원 */
     private static JoinApplicant blockedApplicant() {
-        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, true, Set.of(), Set.of());
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, true, Set.of(), Set.of());
     }
 
     private static JoinApplicant applicant(Gender gender, LocalDate birthDate, Level level) {
-        return new JoinApplicant(12, gender, birthDate, level, false, Set.of(), Set.of());
+        return new JoinApplicant(12, gender, birthDate, level, null, false, Set.of(), Set.of());
     }
 
     private static Optional<ErrorCode> code(Optional<JoinBlock> block) {
@@ -98,7 +99,7 @@ class JoinCheckTest {
 
     @Test
     void 이유가_여러_개면_PRD_순서로_모집_상태_마감_내_글_조건_정원_순이다() {
-        Post post = post(new PostConditions(null, null, Gender.MALE, null, null));
+        Post post = post(new PostConditions(null, null, Gender.MALE, null, null, null));
         ReflectionTestUtils.setField(post, "confirmedCount", 6);
 
         // 조건 미충족 + 정원 참 -> 조건이 먼저
@@ -126,12 +127,12 @@ class JoinCheckTest {
         ReflectionTestUtils.setField(full, "confirmedCount", 6);
         assertThat(code(JoinCheck.blockedBy(full, blockedApplicant(), NOW))).contains(ErrorCode.CAPACITY_FULL);
         // 조건 미충족 + 차단 -> 조건이 먼저
-        Post menOnly = post(new PostConditions(null, null, Gender.MALE, null, null));
+        Post menOnly = post(new PostConditions(null, null, Gender.MALE, null, null, null));
         assertThat(code(JoinCheck.blockedBy(menOnly, blockedApplicant(), NOW))).contains(ErrorCode.CONDITION_NOT_MET);
         // 마감 + 차단 -> 마감이 먼저
         assertThat(code(JoinCheck.blockedBy(post(), blockedApplicant(), START))).contains(ErrorCode.DEADLINE_PASSED);
         // 수준을 정하지 않음 + 차단 -> 수준이 먼저
-        Post leveled = post(new PostConditions(Level.BEGINNER, null, null, null, null));
+        Post leveled = post(new PostConditions(Level.BEGINNER, null, null, null, null, null));
         assertThat(code(JoinCheck.blockedBy(leveled, blockedApplicant(), NOW))).contains(ErrorCode.LEVEL_NOT_SET);
         // 모집 중 아님 + 차단 -> 모집 중 아님이 먼저
         Post cancelled = post();
@@ -148,14 +149,14 @@ class JoinCheckTest {
 
     @Test
     void 수준_조건이_있는데_그_종목_수준을_정하지_않았으면_LEVEL_NOT_SET() {
-        Post post = post(new PostConditions(Level.ENTRY, Level.BEGINNER, null, null, null));
+        Post post = post(new PostConditions(Level.ENTRY, Level.BEGINNER, null, null, null, null));
         assertThat(code(JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), null), NOW)))
                 .contains(ErrorCode.LEVEL_NOT_SET);
     }
 
     @Test
     void 수준_조건은_최소와_최대_사이면_통과하고_경계도_포함한다() {
-        Post post = post(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null));
+        Post post = post(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null));
         for (Level level : new Level[] {Level.BEGINNER, Level.INTERMEDIATE}) {
             assertThat(JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), level), NOW))
                     .as(level.name()).isEmpty();
@@ -164,7 +165,7 @@ class JoinCheckTest {
 
     @Test
     void 수준이_범위_밖이면_CONDITION_NOT_MET_level() {
-        Post post = post(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null));
+        Post post = post(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null));
         for (Level level : new Level[] {Level.ENTRY, Level.ADVANCED}) {
             Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), level), NOW);
             assertThat(code(block)).as(level.name()).contains(ErrorCode.CONDITION_NOT_MET);
@@ -177,19 +178,19 @@ class JoinCheckTest {
 
     @Test
     void 수준은_한쪽만_걸려_있어도_검사한다() {
-        Post onlyMin = post(new PostConditions(Level.INTERMEDIATE, null, null, null, null));
+        Post onlyMin = post(new PostConditions(Level.INTERMEDIATE, null, null, null, null, null));
         assertThat(code(JoinCheck.blockedBy(onlyMin, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), Level.BEGINNER), NOW)))
                 .contains(ErrorCode.CONDITION_NOT_MET);
         assertThat(JoinCheck.blockedBy(onlyMin, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), Level.ADVANCED), NOW)).isEmpty();
 
-        Post onlyMax = post(new PostConditions(null, Level.BEGINNER, null, null, null));
+        Post onlyMax = post(new PostConditions(null, Level.BEGINNER, null, null, null, null));
         assertThat(code(JoinCheck.blockedBy(onlyMax, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), Level.INTERMEDIATE), NOW)))
                 .contains(ErrorCode.CONDITION_NOT_MET);
     }
 
     @Test
     void 성별이_다르면_CONDITION_NOT_MET_gender() {
-        Post post = post(new PostConditions(null, null, Gender.FEMALE, null, null));
+        Post post = post(new PostConditions(null, null, Gender.FEMALE, null, null, null));
 
         assertThat(JoinCheck.blockedBy(post, applicant(Gender.FEMALE, LocalDate.of(2000, 1, 1), null), NOW)).isEmpty();
         Optional<JoinBlock> block = JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), null), NOW);
@@ -200,7 +201,7 @@ class JoinCheckTest {
     @Test
     void 나이는_모임_날짜_기준_만_나이로_경계를_포함해_검사한다() {
         // 모임 날짜는 2026-12-11 (한국 시간). 2000-12-11생은 그날 만 26세가 된다
-        Post post = post(new PostConditions(null, null, null, 20, 26));
+        Post post = post(new PostConditions(null, null, null, 20, 26, null));
 
         assertThat(JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 12, 11), null), NOW)).isEmpty();
         // 하루 늦은 2000-12-12생은 모임 날에 아직 만 25세 -> 통과 (20~26)
@@ -219,18 +220,18 @@ class JoinCheckTest {
     void 성별과_생년월일을_모르면_그_조건이_있는_글에는_참가할_수_없고_없는_글에는_참가할_수_있다() {
         JoinApplicant unknown = applicant(null, null, null);
 
-        assertThat(JoinCheck.blockedBy(post(new PostConditions(null, null, null, null, null)), unknown, NOW)).isEmpty();
-        Optional<JoinBlock> byGender = JoinCheck.blockedBy(post(new PostConditions(null, null, Gender.FEMALE, null, null)), unknown, NOW);
+        assertThat(JoinCheck.blockedBy(post(new PostConditions(null, null, null, null, null, null)), unknown, NOW)).isEmpty();
+        Optional<JoinBlock> byGender = JoinCheck.blockedBy(post(new PostConditions(null, null, Gender.FEMALE, null, null, null)), unknown, NOW);
         assertThat(code(byGender)).contains(ErrorCode.CONDITION_NOT_MET);
         assertThat(byGender.get().details()).singleElement().extracting("field").isEqualTo("gender");
-        Optional<JoinBlock> byAge = JoinCheck.blockedBy(post(new PostConditions(null, null, null, 20, 26)), unknown, NOW);
+        Optional<JoinBlock> byAge = JoinCheck.blockedBy(post(new PostConditions(null, null, null, 20, 26, null)), unknown, NOW);
         assertThat(code(byAge)).contains(ErrorCode.CONDITION_NOT_MET);
         assertThat(byAge.get().details()).singleElement().extracting("field").isEqualTo("age");
     }
 
     @Test
     void 나이는_한쪽만_걸려_있어도_검사한다() {
-        Post onlyMin = post(new PostConditions(null, null, null, 30, null));
+        Post onlyMin = post(new PostConditions(null, null, null, 30, null, null));
         assertThat(code(JoinCheck.blockedBy(onlyMin, applicant(Gender.MALE, LocalDate.of(2000, 1, 1), null), NOW)))
                 .contains(ErrorCode.CONDITION_NOT_MET);
         assertThat(JoinCheck.blockedBy(onlyMin, applicant(Gender.MALE, LocalDate.of(1990, 1, 1), null), NOW)).isEmpty();
@@ -238,7 +239,7 @@ class JoinCheckTest {
 
     @Test
     void 조건_검사_순서는_수준_성별_나이다() {
-        Post post = post(new PostConditions(Level.ENTRY, Level.ENTRY, Gender.MALE, 40, null));
+        Post post = post(new PostConditions(Level.ENTRY, Level.ENTRY, Gender.MALE, 40, null, null));
         JoinApplicant youngWoman = applicant(Gender.FEMALE, LocalDate.of(2000, 1, 1), Level.ADVANCED);
 
         // 수준, 성별, 나이가 모두 어긋나면 수준이 먼저
@@ -250,7 +251,7 @@ class JoinCheckTest {
 
     @Test
     void 로그인하지_않은_사람은_조건을_검사하지_않는다() {
-        Post post = post(new PostConditions(Level.ADVANCED, null, Gender.MALE, 40, null));
+        Post post = post(new PostConditions(Level.ADVANCED, null, Gender.MALE, 40, null, null));
 
         assertThat(JoinCheck.blockedBy(post, null, NOW)).isEmpty();
     }
@@ -260,12 +261,36 @@ class JoinCheckTest {
         // 서울 날짜 경계: 2026-12-10 23:00 UTC는 서울 12-11 08:00
         Instant start = Instant.parse("2026-12-10T23:00:00Z");
         Post post = Post.create(AUTHOR, "제목", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
-                null, 6, new PostConditions(null, null, null, null, 25), List.of(), "설명", NOW);
+                null, 6, new PostConditions(null, null, null, null, 25, null), List.of(), "설명", NOW);
 
         // 모임 날짜는 한국 시간 2026-12-11이다. 2000-12-11생은 그날 만 26세라 25세 이하 조건에 어긋난다
         assertThat(code(JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 12, 11), null), NOW)))
                 .contains(ErrorCode.CONDITION_NOT_MET);
         // 2000-12-12생은 모임 날에 만 25세라 통과한다 (UTC 날짜 12-10을 쓰면 틀리게 계산되는 경계)
         assertThat(JoinCheck.blockedBy(post, applicant(Gender.MALE, LocalDate.of(2000, 12, 12), null), NOW)).isEmpty();
+    }
+
+    @Test
+    void 출석률이_조건보다_낮으면_막고_같거나_아직_없으면_통과한다() {
+        Post post = post(new PostConditions(null, null, null, null, null, 70));
+
+        JoinBlock block = JoinCheck.blockedBy(post, withRate(69), NOW).orElseThrow();
+        assertThat(block.code()).isEqualTo(ErrorCode.CONDITION_NOT_MET);
+        assertThat(block.details()).containsExactly(new Detail("attendanceRate", "OUT_OF_RANGE"));
+        assertThat(JoinCheck.blockedBy(post, withRate(70), NOW)).isEmpty();
+        assertThat(JoinCheck.blockedBy(post, withRate(null), NOW)).isEmpty();
+        assertThat(JoinCheck.blockedBy(post(PostConditions.NONE), withRate(0), NOW)).isEmpty();
+    }
+
+    @Test
+    void 나이가_먼저_어긋나면_출석률보다_나이를_알려_준다() {
+        Post post = post(new PostConditions(null, null, null, 40, null, 90));
+
+        assertThat(JoinCheck.blockedBy(post, withRate(0), NOW).orElseThrow().details())
+                .containsExactly(new Detail("age", "OUT_OF_RANGE"));
+    }
+
+    private static JoinApplicant withRate(Integer rate) {
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, rate, false, Set.of(), Set.of());
     }
 }

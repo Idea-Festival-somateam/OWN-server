@@ -76,7 +76,7 @@ class PostEditControllerTest {
         Instant start = Instant.now().plus(Duration.ofDays(2));
         Post post = Post.create(authorId, "주말 배드민턴 초보 모임", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "운암동 국민체육센터",
                 start, start.plus(Duration.ofHours(2)), Instant.now().plus(Duration.ofDays(1)), 6,
-                new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, Gender.FEMALE, 20, 29),
+                new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, Gender.FEMALE, 20, 29, null),
                 List.of(img(1), img(2)), "라켓 빌려드려요.", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
@@ -163,7 +163,7 @@ class PostEditControllerTest {
                 .andExpect(jsonPath("$.conditions.gender").doesNotExist())
                 .andExpect(jsonPath("$.conditions.ageMin").doesNotExist());
 
-        assertThat(reload().getConditions()).isEqualTo(new PostConditions(Level.INTERMEDIATE, null, null, null, null));
+        assertThat(reload().getConditions()).isEqualTo(new PostConditions(Level.INTERMEDIATE, null, null, null, null, null));
     }
 
     @Test

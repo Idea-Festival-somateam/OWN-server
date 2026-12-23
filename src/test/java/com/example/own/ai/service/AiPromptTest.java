@@ -27,10 +27,10 @@ class AiPromptTest {
     @Test
     void 후보의_글_ID와_종목_지역_시간_인원_조건이_들어간다() {
         String text = AiPrompt.user("주말에 할 운동", List.of(candidate("주말 배드민턴", "라켓 빌려드려요",
-                new PostConditions(Level.ENTRY, Level.BEGINNER, Gender.FEMALE, 20, 30))));
+                new PostConditions(Level.ENTRY, Level.BEGINNER, Gender.FEMALE, 20, 30, 70))));
 
         assertThat(text).contains("[postId=42]", "제목: 주말 배드민턴", "종목: 배드민턴", "지역: 광주 북구", "장소: 운암동 국민체육센터",
-                "12월 13일", "14:00", "인원: 3/6", "수준 ENTRY~BEGINNER", "성별 FEMALE", "나이 20~30", "설명: 라켓 빌려드려요");
+                "12월 13일", "14:00", "인원: 3/6", "수준 ENTRY~BEGINNER", "성별 FEMALE", "나이 20~30", "출석률 70% 이상", "설명: 라켓 빌려드려요");
         assertThat(text).contains("<user_message>\n주말에 할 운동\n</user_message>");
     }
 

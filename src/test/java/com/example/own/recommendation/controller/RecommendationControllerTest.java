@@ -174,9 +174,9 @@ class RecommendationControllerTest {
     @Test
     void 수준_조건에_안_맞는_글은_뺀다() throws Exception {
         save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
-                new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null));
+                new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null, null));
         long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
-                new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null));
+                new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null, null));
 
         assertThat(ids("")).containsExactly(ok);
     }
@@ -185,9 +185,9 @@ class RecommendationControllerTest {
     void 성별_조건에_안_맞는_글은_뺀다() throws Exception {
         // 나는 여성이다
         save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
-                new PostConditions(null, null, Gender.MALE, null, null));
+                new PostConditions(null, null, Gender.MALE, null, null, null));
         long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
-                new PostConditions(null, null, Gender.FEMALE, null, null));
+                new PostConditions(null, null, Gender.FEMALE, null, null, null));
 
         assertThat(ids("")).containsExactly(ok);
     }
@@ -196,9 +196,9 @@ class RecommendationControllerTest {
     void 나이_조건에_안_맞는_글은_뺀다() throws Exception {
         // 나는 2000-01-01생이라 20대 중반이다
         save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 19),
-                new PostConditions(null, null, null, 40, 50));
+                new PostConditions(null, null, null, 40, 50, null));
         long ok = save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.SATURDAY, 20),
-                new PostConditions(null, null, null, 20, 39));
+                new PostConditions(null, null, null, 20, 39, null));
 
         assertThat(ids("")).containsExactly(ok);
     }
@@ -238,7 +238,7 @@ class RecommendationControllerTest {
     @Test
     void 수준_조건이_있고_내_수준이_범위_안이면_수준이_맞는다() throws Exception {
         save(host, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, at(DayOfWeek.MONDAY, 9),
-                new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null));
+                new PostConditions(Level.ENTRY, Level.INTERMEDIATE, null, null, null, null));
 
         recommend("").andExpect(jsonPath("$.content[0].matched.level").value(true));
     }

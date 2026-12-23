@@ -1,5 +1,6 @@
 package com.example.own.user.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.follow.service.FollowQuery;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.BusinessException;
@@ -25,11 +26,14 @@ public class UserProfileService {
     private final UserRepository userRepository;
     private final FollowQuery followQuery;
     private final Clock clock;
+    private final AttendanceRates attendanceRates;
 
-    public UserProfileService(UserRepository userRepository, FollowQuery followQuery, Clock clock) {
+    public UserProfileService(UserRepository userRepository, FollowQuery followQuery, Clock clock,
+                              AttendanceRates attendanceRates) {
         this.userRepository = userRepository;
         this.followQuery = followQuery;
         this.clock = clock;
+        this.attendanceRates = attendanceRates;
     }
 
     /**
@@ -54,6 +58,7 @@ public class UserProfileService {
                 sports,
                 user.isGenderPublic() ? user.getGender() : null,
                 user.isAgePublic() && user.getBirthDate() != null ? Ages.ageGroup(user.getBirthDate(), today) : null,
+                attendanceRates.of(userId),
                 followQuery.countFollowers(userId),
                 followQuery.countFollowings(userId),
                 // 로그인하지 않았거나 본인 프로필이면 false

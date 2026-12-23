@@ -7,6 +7,7 @@ import com.example.own.user.domain.Sport;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 모집글 작성 규칙 검증 (PRD BR-01~04, BR-18, contracts/api/03-posts.md POST /v1/posts).
@@ -21,6 +22,7 @@ public final class PostPolicy {
     public static final int MAX_IMAGE_URL_LENGTH = 500;
     public static final int SPORT_OTHER_MIN = 2;
     public static final int SPORT_OTHER_MAX = 20;
+    public static final Set<Integer> ATTENDANCE_RATE_MINS = Set.of(50, 70, 90);
 
     private PostPolicy() {
     }
@@ -83,7 +85,7 @@ public final class PostPolicy {
         }
     }
 
-    /** 수준 범위와 나이 범위는 최소가 최대보다 클 수 없다. 한쪽만 있어도 된다 (BR-02). */
+    /** 수준 범위와 나이 범위는 최소가 최대보다 클 수 없다. 한쪽만 있어도 된다 (BR-02). 출석률은 정한 값만 된다 (PRD v2 BR-69). */
     public static void validateConditions(PostConditions conditions) {
         if (conditions.levelMin() != null && conditions.levelMax() != null
                 && conditions.levelMin().compareTo(conditions.levelMax()) > 0) {
@@ -93,6 +95,10 @@ public final class PostPolicy {
         Integer ageMax = conditions.ageMax();
         if ((ageMin != null && ageMin < 0) || (ageMax != null && ageMax < 0)
                 || (ageMin != null && ageMax != null && ageMin > ageMax)) {
+            throw new BusinessException(ErrorCode.INVALID_CONDITION);
+        }
+        if (conditions.attendanceRateMin() != null
+                && !ATTENDANCE_RATE_MINS.contains(conditions.attendanceRateMin())) {
             throw new BusinessException(ErrorCode.INVALID_CONDITION);
         }
     }
