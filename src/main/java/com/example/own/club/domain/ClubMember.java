@@ -41,10 +41,19 @@ public class ClubMember {
 
     /** 클럽을 만든 사람이 클럽장이 된다 (BR-35). */
     public static ClubMember leader(long clubId, long userId, Instant now) {
+        return create(clubId, userId, ClubRole.LEADER, now);
+    }
+
+    /** 가입한 사람은 일반 멤버로 시작한다. */
+    public static ClubMember member(long clubId, long userId, Instant now) {
+        return create(clubId, userId, ClubRole.MEMBER, now);
+    }
+
+    private static ClubMember create(long clubId, long userId, ClubRole role, Instant now) {
         ClubMember member = new ClubMember();
         member.clubId = clubId;
         member.userId = userId;
-        member.role = ClubRole.LEADER;
+        member.role = role;
         member.joinedAt = now;
         return member;
     }
