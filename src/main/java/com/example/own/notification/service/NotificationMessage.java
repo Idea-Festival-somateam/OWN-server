@@ -101,6 +101,14 @@ public record NotificationMessage(long userId, NotificationType type, String tit
                         + " 바뀌었어요.", postId);
     }
 
+    /** 마감 24시간 전에 확정 인원이 정원의 절반보다 적음 → 작성자 (PRD v2 BR-86, BR-108). 인원에는 작성자도 들어 있다. */
+    public static NotificationMessage postShortage(long authorId, long postId, String postTitle, Instant deadline,
+                                                   int confirmedCount, int capacity) {
+        return post(authorId, NotificationType.POST_SHORTAGE, "아직 인원이 부족해요",
+                postTitle + " 모집이 " + shortDateTime(deadline) + "에 끝나는데 지금 " + capacity + "명 중 "
+                        + confirmedCount + "명이 모였어요.", postId);
+    }
+
     /** 모집 취소 → 확정 참가자 (BR-26). 작성자가 적은 취소 사유가 있으면 붙인다 (FR-NOTI-02, 03-posts.md). */
     public static NotificationMessage postCancelled(long participantId, long postId, String postTitle,
                                                     String reason) {

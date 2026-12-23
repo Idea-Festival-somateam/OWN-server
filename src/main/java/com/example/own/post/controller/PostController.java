@@ -17,11 +17,13 @@ import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.example.own.post.dto.PostDetailResponse;
+import com.example.own.post.dto.PostExtendRequest;
 import com.example.own.post.dto.PostParticipantResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
 import com.example.own.post.dto.PostUpdateRequest;
 import com.example.own.post.service.PostEditService;
+import com.example.own.post.service.PostExtendService;
 import com.example.own.post.service.PostScheduleService;
 import com.example.own.post.service.PostCreateService;
 import com.example.own.post.service.PostQueryService;
@@ -50,18 +52,21 @@ public class PostController {
     private final PostQueryService queryService;
     private final PostEditService editService;
     private final PostScheduleService scheduleService;
+    private final PostExtendService extendService;
     private final PostRemoveService removeService;
     private final PostListService listService;
     private final PostImageService imageService;
 
     public PostController(PostCreateService createService, PostQueryService queryService,
                           PostEditService editService, PostScheduleService scheduleService,
+                          PostExtendService extendService,
                           PostRemoveService removeService, PostListService listService,
                           PostImageService imageService) {
         this.createService = createService;
         this.queryService = queryService;
         this.editService = editService;
         this.scheduleService = scheduleService;
+        this.extendService = extendService;
         this.removeService = removeService;
         this.listService = listService;
         this.imageService = imageService;
@@ -100,6 +105,13 @@ public class PostController {
     public PostScheduleResponse changeSchedule(@PathVariable long postId, @CurrentUser Long userId,
                                                @Valid @RequestBody PostScheduleRequest request) {
         return scheduleService.change(postId, userId, request);
+    }
+
+    /** 모집 연장. 마감만 미룬다. 마감 시간을 따로 정한 글만 되고, 시작 시간까지 미룰 수 있다. */
+    @PostMapping("/v1/posts/{postId}/extend")
+    public PostDetailResponse extend(@PathVariable long postId, @CurrentUser Long userId,
+                                     @Valid @RequestBody PostExtendRequest request) {
+        return extendService.extend(postId, userId, request.deadlineAt().toInstant());
     }
 
     /** 모집글 삭제. 작성자만, 모임 시작 전이고 참가자가 없을 때만 된다. DB에서 실제로 지운다. */
