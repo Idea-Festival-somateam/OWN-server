@@ -127,6 +127,10 @@ public class Post {
     @Column(name = "age_max")
     private Integer ageMax;
 
+    /** 출석률 조건 (PRD v2 BR-69). 50, 70, 90 중 하나이고 없으면 null */
+    @Column(name = "attendance_rate_min")
+    private Integer attendanceRateMin;
+
     @Column(nullable = false, length = 1000)
     private String description;
 
@@ -171,6 +175,7 @@ public class Post {
         post.requiredGender = conditions.gender();
         post.ageMin = conditions.ageMin();
         post.ageMax = conditions.ageMax();
+        post.attendanceRateMin = conditions.attendanceRateMin();
         post.description = description;
         post.imageUrls = new ArrayList<>(imageUrls);
         post.createdAt = now;
@@ -206,6 +211,7 @@ public class Post {
         this.requiredGender = conditions.gender();
         this.ageMin = conditions.ageMin();
         this.ageMax = conditions.ageMax();
+        this.attendanceRateMin = conditions.attendanceRateMin();
     }
 
     public void replaceImages(List<String> imageUrls) {
@@ -477,7 +483,7 @@ public class Post {
     }
 
     public PostConditions getConditions() {
-        return new PostConditions(levelMin, levelMax, requiredGender, ageMin, ageMax);
+        return new PostConditions(levelMin, levelMax, requiredGender, ageMin, ageMax, attendanceRateMin);
     }
 
     public String getDescription() {

@@ -1,5 +1,6 @@
 package com.example.own.ai.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.club.service.ClubPostAccess;
 import com.example.own.global.error.BusinessException;
@@ -50,9 +51,12 @@ public class AiCandidateFinder {
     private final PostSummaryAssembler assembler;
     private final Clock clock;
     private final ClubPostAccess clubAccess;
+    private final AttendanceRates attendanceRates;
 
     AiCandidateFinder(PostSearchRepository search, PostRepository posts, UserRepository users, BlockQuery blocks, SportLevels sportLevels,
-                      PostSummaryAssembler assembler, Clock clock, ClubPostAccess clubAccess) {
+                      PostSummaryAssembler assembler, Clock clock, ClubPostAccess clubAccess,
+                      AttendanceRates attendanceRates) {
+        this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
         this.search = search;
         this.posts = posts;
@@ -82,12 +86,13 @@ public class AiCandidateFinder {
                          Set<Long> excludedAuthors, Instant now) {
         long userId = user.getId();
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
+        Integer attendanceRate = attendanceRates.of(userId).rate();
         for (int offset = 0; offset < MAX_SCAN && found.size() < MAX_CANDIDATES; offset += BATCH) {
             List<Post> batch = search.openPostsByStart(userId, regions, scope, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
                         sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null),
-                        excludedAuthors.contains(post.getAuthorId()),
+                        attendanceRate, excludedAuthors.contains(post.getAuthorId()),
                         standing.memberClubIds(), standing.kickedClubIds());
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {
                     found.add(candidate(post));

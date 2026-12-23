@@ -400,7 +400,7 @@ class ParticipationJoinControllerTest {
 
     @Test
     void 성별이_다르면_403_CONDITION_NOT_MET_gender() throws Exception {
-        postId = savePost(new PostConditions(null, null, Gender.MALE, null, null));
+        postId = savePost(new PostConditions(null, null, Gender.MALE, null, null, null));
 
         assertRejected(join(userId), 403, "CONDITION_NOT_MET");
         join(userId).andExpect(jsonPath("$.details[0].field").value("gender"));
@@ -408,7 +408,7 @@ class ParticipationJoinControllerTest {
 
     @Test
     void 성별이_맞으면_신청할_수_있다() throws Exception {
-        postId = savePost(new PostConditions(null, null, Gender.FEMALE, null, null));
+        postId = savePost(new PostConditions(null, null, Gender.FEMALE, null, null, null));
 
         join(userId).andExpect(status().isCreated());
     }
@@ -416,7 +416,7 @@ class ParticipationJoinControllerTest {
     @Test
     void 나이가_범위_밖이면_403_CONDITION_NOT_MET_age() throws Exception {
         // 신청자는 2000-01-01생이라 모임 날 만 26세
-        postId = savePost(new PostConditions(null, null, null, 30, 39));
+        postId = savePost(new PostConditions(null, null, null, 30, 39, null));
 
         assertRejected(join(userId), 403, "CONDITION_NOT_MET");
         join(userId).andExpect(jsonPath("$.details[0].field").value("age"))
@@ -425,21 +425,21 @@ class ParticipationJoinControllerTest {
 
     @Test
     void 나이가_범위_안이면_신청할_수_있다() throws Exception {
-        postId = savePost(new PostConditions(null, null, null, 20, 29));
+        postId = savePost(new PostConditions(null, null, null, 20, 29, null));
 
         join(userId).andExpect(status().isCreated());
     }
 
     @Test
     void 수준_조건이_있는데_그_종목_수준을_정하지_않았으면_409_LEVEL_NOT_SET() throws Exception {
-        postId = savePost(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null));
+        postId = savePost(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null));
 
         assertRejected(join(userId), 409, "LEVEL_NOT_SET");
     }
 
     @Test
     void 수준이_범위_안이면_신청할_수_있고_밖이면_403이다() throws Exception {
-        postId = savePost(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null));
+        postId = savePost(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null));
 
         when(sportLevels.levelOf(userId, Sport.BADMINTON, null)).thenReturn(Optional.of(Level.ADVANCED));
         assertRejected(join(userId), 403, "CONDITION_NOT_MET");

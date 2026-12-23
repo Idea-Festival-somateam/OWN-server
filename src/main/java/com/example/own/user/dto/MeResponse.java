@@ -1,5 +1,6 @@
 package com.example.own.user.dto;
 
+import com.example.own.attendance.dto.AttendanceSummary;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.PreferredTime;
 import com.example.own.user.domain.Region;
@@ -22,6 +23,7 @@ public record MeResponse(
         List<Region> regions,
         List<SportPreferenceResponse> sports,
         List<PreferredTime> preferredTimes,
+        AttendanceSummary attendance,
         long followerCount,
         long followingCount,
         boolean onboardingCompleted) {

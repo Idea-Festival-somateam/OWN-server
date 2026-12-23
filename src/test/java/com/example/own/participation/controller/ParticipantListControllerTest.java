@@ -213,7 +213,9 @@ class ParticipantListControllerTest {
         String list = mvc.perform(get("/v1/posts/" + postId + "/participants")).andReturn().getResponse().getContentAsString();
         String detail = mvc.perform(get("/v1/posts/" + postId)).andReturn().getResponse().getContentAsString();
 
-        org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<Object>read(detail, "$.participants").toString())
-                .isEqualTo(com.jayway.jsonpath.JsonPath.<Object>read(list, "$").toString());
+        for (String field : List.of("userId", "nickname", "profileImageUrl", "isAuthor")) {
+            org.assertj.core.api.Assertions.assertThat(com.jayway.jsonpath.JsonPath.<Object>read(detail, "$.participants[*]." + field))
+                    .isEqualTo(com.jayway.jsonpath.JsonPath.<Object>read(list, "$[*]." + field));
+        }
     }
 }

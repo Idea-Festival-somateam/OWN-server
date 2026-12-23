@@ -64,7 +64,7 @@ class ParticipationJoinWithProfileTest {
         Instant start = Instant.now().plus(Duration.ofDays(2));
         // 배드민턴 초급~중급만
         Post post = Post.create(authorId, "초급 중급 모임", Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start,
-                start.plus(Duration.ofHours(2)), null, 6, new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null),
+                start.plus(Duration.ofHours(2)), null, 6, new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null),
                 List.of(), "설명", Instant.now());
         postId = posts.saveAndFlush(post).getId();
         em.clear();

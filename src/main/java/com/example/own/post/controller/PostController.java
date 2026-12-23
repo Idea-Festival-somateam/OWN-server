@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.example.own.post.dto.PostDetailResponse;
+import com.example.own.post.dto.PostParticipantResponse;
 import com.example.own.post.dto.PostScheduleRequest;
 import com.example.own.post.dto.PostScheduleResponse;
 import com.example.own.post.dto.PostUpdateRequest;
@@ -115,10 +116,11 @@ public class PostController {
         return removeService.cancel(postId, userId, request == null ? null : request.reason());
     }
 
-    /** 참가자 목록. 로그인 없이 볼 수 있고, 작성자와 확정 참가자의 최소 정보만 준다. */
+    /** 참가자 목록. 로그인 없이 볼 수 있고, 작성자와 확정 참가자의 최소 정보만 준다. 작성자가 보면 출석률도 준다. */
     @GetMapping("/v1/posts/{postId}/participants")
-    public List<PostDetailResponse.Participant> participants(@PathVariable long postId) {
-        return queryService.participants(postId);
+    public List<PostParticipantResponse> participants(@PathVariable long postId,
+                                                      @CurrentUser(required = false) Long userId) {
+        return queryService.participants(postId, userId);
     }
 
     /**

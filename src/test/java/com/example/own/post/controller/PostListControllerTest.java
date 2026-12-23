@@ -187,7 +187,7 @@ class PostListControllerTest {
     @Test
     void 로그인_없이_볼_수_있고_PostSummary_형식으로_준다() throws Exception {
         long id = post("주말 배드민턴 초보 모임").images("https://a/1.jpg", "https://a/2.jpg")
-                .conditions(new PostConditions(Level.ENTRY, Level.BEGINNER, Gender.FEMALE, 20, 29)).save();
+                .conditions(new PostConditions(Level.ENTRY, Level.BEGINNER, Gender.FEMALE, 20, 29, null)).save();
 
         list("")
                 .andExpect(status().isOk())
@@ -493,11 +493,11 @@ class PostListControllerTest {
     @Test
     void 수준을_보내면_그_수준이_참가할_수_있는_모임만_준다_조건_없는_모임_포함() throws Exception {
         long none = post("조건 없음").save();
-        long range = post("초급~중급").conditions(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null)).save();
-        long onlyMin = post("중급 이상").conditions(new PostConditions(Level.INTERMEDIATE, null, null, null, null)).save();
-        long onlyMax = post("초급 이하").conditions(new PostConditions(null, Level.BEGINNER, null, null, null)).save();
-        long advanced = post("고급 이상").conditions(new PostConditions(Level.ADVANCED, null, null, null, null)).save();
-        long onlyGender = post("여성만").conditions(new PostConditions(null, null, Gender.FEMALE, null, null)).save();
+        long range = post("초급~중급").conditions(new PostConditions(Level.BEGINNER, Level.INTERMEDIATE, null, null, null, null)).save();
+        long onlyMin = post("중급 이상").conditions(new PostConditions(Level.INTERMEDIATE, null, null, null, null, null)).save();
+        long onlyMax = post("초급 이하").conditions(new PostConditions(null, Level.BEGINNER, null, null, null, null)).save();
+        long advanced = post("고급 이상").conditions(new PostConditions(Level.ADVANCED, null, null, null, null, null)).save();
+        long onlyGender = post("여성만").conditions(new PostConditions(null, null, Gender.FEMALE, null, null, null)).save();
 
         assertThat(idsOf("level=ENTRY")).containsExactlyInAnyOrder(none, onlyMax, onlyGender);
         assertThat(idsOf("level=BEGINNER")).containsExactlyInAnyOrder(none, range, onlyMax, onlyGender);
@@ -637,7 +637,7 @@ class PostListControllerTest {
         post("저녁 동구 배드민턴").region(GwangjuRegions.DONG_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0)).save();
         post("저녁 북구 축구").region(GwangjuRegions.BUK_GU).sport(Sport.SOCCER).start(kst(3, 19, 0)).save();
         post("저녁 북구 배드민턴 고급").region(GwangjuRegions.BUK_GU).sport(Sport.BADMINTON).start(kst(3, 19, 0))
-                .conditions(new PostConditions(Level.ADVANCED, null, null, null, null)).save();
+                .conditions(new PostConditions(Level.ADVANCED, null, null, null, null, null)).save();
 
         String day = LocalDate.now(ClockConfig.SEOUL).plusDays(3).toString();
         assertThat(idsOf("region=12300&sport=BADMINTON&timeSlot=EVENING&level=BEGINNER&dateFrom=" + day + "&dateTo=" + day

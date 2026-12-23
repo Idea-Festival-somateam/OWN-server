@@ -150,6 +150,7 @@
     create table posts (
         age_max integer,
         age_min integer,
+        attendance_rate_min integer,
         capacity integer not null,
         confirmed_count integer not null,
         deadline_custom bit not null,

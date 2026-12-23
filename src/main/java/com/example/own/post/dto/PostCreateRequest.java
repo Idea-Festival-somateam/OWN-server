@@ -34,10 +34,11 @@ public record PostCreateRequest(
         JoinScope joinScope) {
 
     /** 값이 null이면 그 조건은 없다. */
-    public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax) {
+    public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax,
+                             Integer attendanceRateMin) {
 
         public PostConditions toDomain() {
-            return new PostConditions(levelMin, levelMax, gender, ageMin, ageMax);
+            return new PostConditions(levelMin, levelMax, gender, ageMin, ageMax, attendanceRateMin);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.own.user.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.follow.service.FollowQuery;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
@@ -18,10 +19,12 @@ public class MeService {
 
     private final UserRepository userRepository;
     private final FollowQuery followQuery;
+    private final AttendanceRates attendanceRates;
 
-    public MeService(UserRepository userRepository, FollowQuery followQuery) {
+    public MeService(UserRepository userRepository, FollowQuery followQuery, AttendanceRates attendanceRates) {
         this.userRepository = userRepository;
         this.followQuery = followQuery;
+        this.attendanceRates = attendanceRates;
     }
 
     /**
@@ -46,6 +49,7 @@ public class MeService {
                 List.copyOf(user.getRegions()),
                 sports,
                 List.copyOf(user.getPreferredTimes()),
+                attendanceRates.of(userId),
                 followQuery.countFollowers(userId),
                 followQuery.countFollowings(userId),
                 userRepository.isOnboardingCompleted(userId));

@@ -218,7 +218,7 @@ class AiRecommendationControllerTest {
     void 활동_지역에서_참가할_수_없는_글은_건너뛰고_다른_지역_글로_채운다() throws Exception {
         UserRows.insertRegions(jdbc, me, GwangjuRegions.BUK_GU);
         // 내 배드민턴 수준은 초급. 중급 이상만 받는 글과 내가 쓴 글은 활동 지역 안이어도 후보가 아니다
-        save(host, Sport.BADMINTON, null, 2, new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null),
+        save(host, Sport.BADMINTON, null, 2, new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null, null),
                 GwangjuRegions.BUK_GU);
         save(me, Sport.BADMINTON, null, 3, PostConditions.NONE, GwangjuRegions.BUK_GU);
         long seoul = saveIn(Region.of("11680"), 4);
@@ -267,14 +267,14 @@ class AiRecommendationControllerTest {
     @Test
     void 내가_참가할_수_없는_글은_후보가_아니다() throws Exception {
         // 수준: 내 배드민턴 수준은 초급. 중급 이상만 받는 글은 뺀다
-        save(host, Sport.BADMINTON, null, 3, new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null));
+        save(host, Sport.BADMINTON, null, 3, new PostConditions(Level.INTERMEDIATE, Level.ADVANCED, null, null, null, null));
         // 성별: 나는 여성
-        save(host, Sport.BADMINTON, null, 4, new PostConditions(null, null, com.example.own.user.domain.Gender.MALE, null, null));
+        save(host, Sport.BADMINTON, null, 4, new PostConditions(null, null, com.example.own.user.domain.Gender.MALE, null, null, null));
         // 나이: 나는 20대
-        save(host, Sport.BADMINTON, null, 5, new PostConditions(null, null, null, 40, 50));
+        save(host, Sport.BADMINTON, null, 5, new PostConditions(null, null, null, 40, 50, null));
         // 그 종목 수준을 정하지 않았는데 수준 조건이 있는 글 (테니스 수준 없음)
-        save(host, Sport.TENNIS, null, 6, new PostConditions(Level.ENTRY, Level.BEGINNER, null, null, null));
-        long ok = save(host, Sport.BADMINTON, null, 7, new PostConditions(Level.ENTRY, Level.BEGINNER, null, 20, 39));
+        save(host, Sport.TENNIS, null, 6, new PostConditions(Level.ENTRY, Level.BEGINNER, null, null, null, null));
+        long ok = save(host, Sport.BADMINTON, null, 7, new PostConditions(Level.ENTRY, Level.BEGINNER, null, 20, 39, null));
         claudePicks("답");
 
         ask("추천").andExpect(status().isOk());

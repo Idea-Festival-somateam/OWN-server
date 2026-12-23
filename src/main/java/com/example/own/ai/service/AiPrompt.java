@@ -66,6 +66,9 @@ final class AiPrompt {
         if (c.ageMin() != null || c.ageMax() != null) {
             parts.add("나이 " + (c.ageMin() == null ? "" : c.ageMin()) + "~" + (c.ageMax() == null ? "" : c.ageMax()));
         }
+        if (c.attendanceRateMin() != null) {
+            parts.add("출석률 " + c.attendanceRateMin() + "% 이상");
+        }
         return parts.isEmpty() ? "없음" : String.join(", ", parts);
     }
 

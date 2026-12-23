@@ -1,5 +1,6 @@
 package com.example.own.recommendation.service;
 
+import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.club.service.ClubPostAccess;
 import com.example.own.global.error.BusinessException;
@@ -51,10 +52,12 @@ public class RecommendationService {
     private final PostSummaryAssembler assembler;
     private final Clock clock;
     private final ClubPostAccess clubAccess;
+    private final AttendanceRates attendanceRates;
 
     RecommendationService(PostSearchRepository search, UserRepository users, BlockQuery blocks,
                           PostSummaryAssembler assembler, Clock clock,
-                          ClubPostAccess clubAccess) {
+                          ClubPostAccess clubAccess, AttendanceRates attendanceRates) {
+        this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
         this.search = search;
         this.users = users;
@@ -91,8 +94,9 @@ public class RecommendationService {
                 Set.copyOf(user.getRegions()), levels.keySet(), userId, excludedAuthors, now);
 
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
+        Integer attendanceRate = attendanceRates.of(userId).rate();
         List<Scored> scored = candidates.stream()
-                .filter(post -> JoinCheck.blockedBy(post, applicant(user, levels.get(post.getSport()),
+                .filter(post -> JoinCheck.blockedBy(post, applicant(user, levels.get(post.getSport()), attendanceRate,
                         excludedAuthors.contains(post.getAuthorId()), standing), now).isEmpty())
                 .map(post -> new Scored(post, RecommendationScore.of(post, levels.get(post.getSport()),
                         user.getPreferredTimes())))
@@ -113,10 +117,10 @@ public class RecommendationService {
         return PageResponse.of(content, page, size, scored.size());
     }
 
-    private static JoinApplicant applicant(User user, Level level, boolean blockedWithAuthor,
-                                           ClubPostAccess.Standing standing) {
-        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, blockedWithAuthor,
-                standing.memberClubIds(), standing.kickedClubIds());
+    private static JoinApplicant applicant(User user, Level level, Integer attendanceRate,
+                                           boolean blockedWithAuthor, ClubPostAccess.Standing standing) {
+        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, attendanceRate,
+                blockedWithAuthor, standing.memberClubIds(), standing.kickedClubIds());
     }
 
     private static Comparator<Scored> comparator(RecommendationSort sort) {
