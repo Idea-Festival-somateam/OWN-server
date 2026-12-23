@@ -27,6 +27,14 @@ public interface ClubJoinRequestRepository extends JpaRepository<ClubJoinRequest
             """)
     Page<ClubJoinRequest> findWaiting(@Param("clubId") long clubId, @Param("now") Instant now, Pageable pageable);
 
+    /** 그 사람의 대기 중인 신청을 최근에 신청한 순으로. 기한이 지난 것은 뺀다. */
+    @Query("""
+            select r from ClubJoinRequest r
+            where r.pendingUserId = :userId and r.expiresAt > :now
+            order by r.createdAt desc, r.id desc
+            """)
+    Page<ClubJoinRequest> findMyWaiting(@Param("userId") long userId, @Param("now") Instant now, Pageable pageable);
+
     /** 기한이 지났는데 아직 PENDING인 신청을 오래된 순으로 */
     @Query("""
             select r from ClubJoinRequest r

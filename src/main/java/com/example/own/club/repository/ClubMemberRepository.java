@@ -3,11 +3,16 @@ package com.example.own.club.repository;
 import com.example.own.club.domain.ClubMember;
 import com.example.own.club.domain.ClubRole;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
 
     Optional<ClubMember> findByClubIdAndUserId(long clubId, long userId);
+
+    /** 그 사람이 가입한 클럽을 최근에 가입한 순으로 */
+    Page<ClubMember> findByUserIdOrderByJoinedAtDescIdDesc(long userId, Pageable pageable);
 
     /** 클럽마다 한 명뿐인 역할(LEADER)을 찾을 때만 쓴다. */
     Optional<ClubMember> findByClubIdAndRole(long clubId, ClubRole role);

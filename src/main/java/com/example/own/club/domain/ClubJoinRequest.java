@@ -27,7 +27,11 @@ import java.time.temporal.ChronoUnit;
         uniqueConstraints = @UniqueConstraint(name = ClubJoinRequest.UNIQUE_PENDING,
                 columnNames = {"club_id", "pending_user_id"}),
         // 만료 작업이 기한이 지난 대기 신청을 찾는다
-        indexes = @Index(name = "idx_club_join_requests_status_expires", columnList = "status, expires_at"))
+        indexes = {
+                @Index(name = "idx_club_join_requests_status_expires", columnList = "status, expires_at"),
+                // 내 클럽의 신청 중 목록이 사용자로 찾는다
+                @Index(name = "idx_club_join_requests_pending_user", columnList = "pending_user_id")
+        })
 public class ClubJoinRequest {
 
     public static final String UNIQUE_PENDING = "uk_club_join_requests_club_pending_user";
