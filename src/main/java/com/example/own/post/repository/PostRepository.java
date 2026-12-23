@@ -58,6 +58,15 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             """)
     List<Long> findDueIds(@Param("now") Instant now, Pageable pageable);
 
+    /** 인원이 모자라는지 볼 시간이 된 글 (PRD v2 BR-86). 잠그지 않고 읽는 후보다. */
+    @Query("""
+            select p.id from Post p
+            where p.status in (com.example.own.post.domain.PostStatus.OPEN, com.example.own.post.domain.PostStatus.CLOSED)
+              and p.shortageCheckAt <= :now
+            order by p.id
+            """)
+    List<Long> findShortageCheckIds(@Param("now") Instant now, Pageable pageable);
+
     /** 모집글들의 첫 번째 사진 (목록의 thumbnailUrl). 사진이 없는 글은 나오지 않는다. 결과는 [글 번호, 사진 주소]다. */
     @Query("select p.id, img from Post p join p.imageUrls img where p.id in :ids and index(img) = 0")
     List<Object[]> findThumbnails(@Param("ids") Collection<Long> ids);
