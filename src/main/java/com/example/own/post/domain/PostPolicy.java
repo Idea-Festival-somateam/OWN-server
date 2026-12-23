@@ -70,6 +70,16 @@ public final class PostPolicy {
         }
     }
 
+    /** 모집 연장 검사 (PRD v2 BR-87). 새 마감은 지금 마감과 현재보다 뒤이고 시작 시간 이전(같아도 된다)이어야 한다. */
+    public static void validateExtension(Instant now, Instant startAt, Instant currentDeadlineAt, Instant deadlineAt) {
+        if (!deadlineAt.isAfter(currentDeadlineAt) || !deadlineAt.isAfter(now)) {
+            throw invalidSchedule("deadlineAt", "DEADLINE_NOT_LATER");
+        }
+        if (deadlineAt.isAfter(startAt)) {
+            throw invalidSchedule("deadlineAt", "DEADLINE_AFTER_START");
+        }
+    }
+
     /** 정원은 작성자 포함 2~50명 (BR-01). */
     public static void validateCapacity(int capacity) {
         if (capacity < MIN_CAPACITY || capacity > MAX_CAPACITY) {

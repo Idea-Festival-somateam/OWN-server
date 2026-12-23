@@ -13,8 +13,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 자동 홍보 보내기 (PRD v2 BR-93). 인원 부족 알림(BR-86)을 보낼 때 한 번 부른다. 알림 조건은 부르는 쪽이 판단한다.
- * 아직 부르는 곳이 없다. 인원 부족 알림(이슈 #146)이 생기면 거기서 부른다.
+ * 자동 홍보 보내기 (PRD v2 BR-93). 인원 부족 알림(BR-86)이 나가면 {@link AutoPromotionTrigger}가 한 번 부른다.
  */
 @Service
 public class AutoPromotionService {

@@ -27,6 +27,7 @@ public record NotificationSettingsRequest(
         Boolean ownLevelChanged,
         Boolean moderation,
         Boolean timeoutRelease,
+        Boolean postShortage,
         Boolean autoPromotionSent,
         Boolean promotedPost,
         Boolean clubPromotion,

@@ -172,6 +172,7 @@
         participation_cancelled bit not null,
         post_cancelled bit not null,
         post_closed bit not null,
+        post_shortage bit not null,
         promoted_post bit not null,
         timeout_release bit not null,
         video_analysis bit not null,
@@ -191,7 +192,7 @@
         user_id bigint not null,
         title varchar(50) not null,
         body varchar(255) not null,
-        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','PROMOTED_POST','PROMOTION_SENT','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT','VIDEO_ANALYSIS_FINISHED') not null,
+        type enum ('ALLIANCE_ACCEPTED','ALLIANCE_ENDED','ALLIANCE_REQUESTED','ATTENDANCE_NO_SHOW','ATTENDANCE_REQUESTED','CLUB_JOIN_APPROVED','CLUB_JOIN_REJECTED','CLUB_JOIN_REQUESTED','CLUB_KICKED','CLUB_PROMOTED','CLUB_ROLE_CHANGED','MESSAGE_REQUEST_ACCEPTED','MESSAGE_REQUEST_RECEIVED','MODERATION_WARNED','MVP_SELECTED','OWN_LEVEL_CHANGED','PARTICIPATION_CANCELLED','PARTICIPATION_CONFIRMED','POST_CANCELLED','POST_CLOSED','POST_SHORTAGE','PROMOTED_POST','PROMOTION_SENT','REVIEW_OPENED','SCHEDULE_CHANGED','TIMEOUT_RELEASE_DECIDED','TIMEOUT_RELEASE_REQUESTED','USER_TIMED_OUT','VIDEO_ANALYSIS_FINISHED') not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -249,6 +250,7 @@
         capacity integer not null,
         confirmed_count integer not null,
         deadline_custom bit not null,
+        shortage_done bit default 0 not null,
         start_hour integer not null,
         region varchar(5) not null,
         author_id bigint not null,
@@ -257,6 +259,7 @@
         deadline_at datetime(6) not null,
         end_at datetime(6) not null,
         id bigint not null auto_increment,
+        shortage_check_at datetime(6),
         start_at datetime(6) not null,
         sport_other varchar(20),
         title varchar(40) not null,

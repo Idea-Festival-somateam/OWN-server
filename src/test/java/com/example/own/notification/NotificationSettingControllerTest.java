@@ -35,7 +35,7 @@ class NotificationSettingControllerTest {
              "participationCancelled":true,"postClosed":true,"messageRequest":true,"chatBanner":true,"alliance":true,
              "clubJoinRequest":true,"clubJoinResult":true,"clubKicked":true,"clubRoleChanged":true,
              "attendanceRequested":true,"attendanceNoShow":true,"gameReview":true,"ownLevelChanged":true,
-             "moderation":true,"timeoutRelease":true,"autoPromotionSent":true,"promotedPost":true,"clubPromotion":true,"videoAnalysis":true}""";
+             "moderation":true,"timeoutRelease":true,"autoPromotionSent":true,"postShortage":true,"promotedPost":true,"clubPromotion":true,"videoAnalysis":true}""";
 
     @Autowired
     WebApplicationContext context;
@@ -71,7 +71,7 @@ class NotificationSettingControllerTest {
                  "participationCancelled":false,"postClosed":true,"messageRequest":false,"chatBanner":false,"alliance":false,
                  "clubJoinRequest":false,"clubJoinResult":false,"clubKicked":true,"clubRoleChanged":true,
                  "attendanceRequested":true,"attendanceNoShow":true,"gameReview":false,"ownLevelChanged":false,
-                 "moderation":true,"timeoutRelease":false,"autoPromotionSent":false,"promotedPost":false,"clubPromotion":false,"videoAnalysis":false}""";
+                 "moderation":true,"timeoutRelease":false,"autoPromotionSent":false,"postShortage":false,"promotedPost":false,"clubPromotion":false,"videoAnalysis":false}""";
 
         put(meId, body).andExpect(status().isOk()).andExpect(content().json(body, true));
         get(meId).andExpect(content().json(body, true));
@@ -89,6 +89,7 @@ class NotificationSettingControllerTest {
         assertThat(row.get("game_review")).isEqualTo(false);
         assertThat(row.get("own_level_changed")).isEqualTo(false);
         assertThat(row.get("timeout_release")).isEqualTo(false);
+        assertThat(row.get("post_shortage")).isEqualTo(false);
     }
 
     @Test
@@ -101,7 +102,8 @@ class NotificationSettingControllerTest {
                 .replace("\"clubJoinResult\":true", "\"clubJoinResult\":false")
                 .replace("\"gameReview\":true", "\"gameReview\":false")
                 .replace("\"ownLevelChanged\":true", "\"ownLevelChanged\":false")
-                .replace("\"timeoutRelease\":true", "\"timeoutRelease\":false");
+                .replace("\"timeoutRelease\":true", "\"timeoutRelease\":false")
+                .replace("\"postShortage\":true", "\"postShortage\":false");
         put(meId, off).andExpect(status().isOk());
         put(meId, old).andExpect(status().isOk()).andExpect(content().json(off, true));
     }

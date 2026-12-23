@@ -3,7 +3,9 @@ package com.example.own.promotion.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +18,7 @@ import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.post.service.PostShortageService;
 import com.example.own.promotion.domain.PromotionAudience;
 import com.example.own.promotion.domain.PromotionDraft;
 import com.example.own.support.ClubRows;
@@ -34,8 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -49,6 +54,13 @@ class AutoPromotionServiceTest {
 
     @Autowired
     PromotionService promotions;
+
+    @Autowired
+    PostShortageService shortages;
+
+    @Autowired
+    @Qualifier(AutoPromotionExecutorConfig.NAME)
+    ThreadPoolTaskExecutor executor;
 
     @Autowired
     PostRepository posts;
@@ -120,6 +132,33 @@ class AutoPromotionServiceTest {
         assertThat(message.getValue().aiGenerated()).isTrue();
 
         assertThat(sendIfEnabled()).as("한 번만 보낸다").isFalse();
+    }
+
+    @Test
+    void 인원_부족_알림이_나가면_자동_홍보를_한_번_보낸다() {
+        promotions.changeAuto(postId, author, true);
+        makeShortageDue();
+
+        assertThat(shortages.process(Instant.now())).isEqualTo(1);
+
+        verify(notifications, timeout(10_000)).send(argThat(m -> m.type() == NotificationType.PROMOTION_SENT));
+        verify(notifications).send(argThat(m -> m.type() == NotificationType.POST_SHORTAGE));
+        assertThat(received()).containsExactly(follower);
+        assertThat(shortages.process(Instant.now())).isZero();
+    }
+
+    @Test
+    void 인원_부족_알림이_나간_뒤에_켜면_자동으로_보내지_않는다() throws Exception {
+        makeShortageDue();
+        shortages.process(Instant.now());
+        awaitTrigger();
+
+        promotions.changeAuto(postId, author, true);
+        shortages.process(Instant.now());
+        awaitTrigger();
+
+        verify(writer, never()).write(any());
+        assertThat(received()).isEmpty();
     }
 
     @Test
@@ -238,6 +277,19 @@ class AutoPromotionServiceTest {
         long id = posts.saveAndFlush(post).getId();
         postIds.add(id);
         return id;
+    }
+
+    private void makeShortageDue() {
+        jdbc.update("update posts set shortage_done = 0, shortage_check_at = '2026-01-01 00:00:00' where id = ?", postId);
+    }
+
+    /** 맡겨 둔 자동 홍보가 끝날 때까지 기다린다 */
+    private void awaitTrigger() throws InterruptedException {
+        long end = System.currentTimeMillis() + 10_000;
+        while (executor.getActiveCount() > 0 || executor.getQueueSize() > 0) {
+            assertThat(System.currentTimeMillis()).isLessThan(end);
+            Thread.sleep(20);
+        }
     }
 
     private boolean sendIfEnabled() {
