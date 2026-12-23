@@ -23,6 +23,9 @@ import com.example.own.moderation.repository.FlaggedContentRepository;
 import com.example.own.moderation.repository.ModeratedMessageRepository;
 import com.example.own.moderation.service.ContentModerator;
 import com.example.own.moderation.service.StrikeRecorder;
+import com.example.own.notification.domain.NotificationType;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.support.UserRows;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -33,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -78,6 +82,9 @@ class InternalModerationControllerTest {
     @MockitoBean
     EventPublisher events;
 
+    @MockitoBean
+    NotificationSender notifications;
+
     MockMvc mvc;
     long user;
     long other;
@@ -114,6 +121,23 @@ class InternalModerationControllerTest {
 
         assertThat(strikes(user)).isEqualTo(1);
         assertThat(contents()).isEqualTo(3);
+    }
+
+    /** PRD v2 BR-85, BR-108. 원문은 알림에 넣지 않는다 */
+    @Test
+    void 한_번의_검사에서_여러_개가_걸리면_알림은_하나이고_항목을_합친다() throws Exception {
+        when(moderator.inspect(anyList())).thenReturn(List.of(List.of(ModerationCategory.PERSONAL_INFO),
+                List.of(ModerationCategory.INSULT), List.of()));
+
+        moderate(message(1, user, BAD), message(2, user, BAD), message(3, other, "안녕")).andExpect(status().isOk());
+
+        assertThat(Mockito.mockingDetails(notifications).getInvocations()).singleElement().satisfies(call -> {
+            NotificationMessage message = call.getArgument(0);
+            assertThat(message.userId()).isEqualTo(user);
+            assertThat(message.type()).isEqualTo(NotificationType.MODERATION_WARNED);
+            assertThat(message.body()).startsWith("단체 채팅이").contains("항목: 욕설·모욕, 개인정보·사적 접근.")
+                    .doesNotContain(BAD);
+        });
     }
 
     @Test

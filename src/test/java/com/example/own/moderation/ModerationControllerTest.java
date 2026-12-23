@@ -1,6 +1,7 @@
 package com.example.own.moderation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
@@ -22,6 +23,9 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.internal.security.InternalTokenFilter;
 import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.moderation.service.StrikeRecorder;
+import com.example.own.notification.domain.NotificationType;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.post.domain.JoinScope;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
@@ -33,12 +37,15 @@ import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -76,6 +83,9 @@ class ModerationControllerTest {
     @MockitoBean
     EventPublisher events;
 
+    @MockitoBean
+    NotificationSender notifications;
+
     MockMvc mvc;
     long user;
     long leader;
@@ -96,6 +106,62 @@ class ModerationControllerTest {
         ClubRows.addMember(jdbc, clubId, user, ClubRole.MEMBER);
         ClubRows.addMember(jdbc, clubId, staff, ClubRole.STAFF);
         ClubRows.addMember(jdbc, otherClubId, user, ClubRole.MEMBER);
+    }
+
+    // --- 알림 (BR-108) ---
+
+    @Test
+    void 경고와_타임아웃_알림에는_항목과_끝나는_시간만_있고_원문은_없다() {
+        flag();
+        flag();
+
+        assertThat(sent()).extracting(NotificationMessage::userId, NotificationMessage::type)
+                .containsExactly(tuple(user, NotificationType.MODERATION_WARNED),
+                        tuple(user, NotificationType.USER_TIMED_OUT));
+        assertThat(sent()).allSatisfy(message -> {
+            assertThat(message.title() + message.body()).doesNotContain(SECRET);
+            assertThat(message.body()).contains("참가자 댓글이").contains("항목: 욕설·모욕, 비하.");
+            assertThat(message.postId()).isNull();
+            assertThat(message.clubId()).isNull();
+        });
+        String until = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Seoul"))
+                .format(last("timeout_until"));
+        assertThat(sent().getLast().body()).contains(until + "까지 댓글과 채팅을 쓸 수 없어요");
+    }
+
+    @Test
+    void 해제_요청은_그_클럽의_클럽장만_받고_글과_원문은_없다() throws Exception {
+        timeout();
+        Mockito.clearInvocations(notifications);
+
+        request(clubId, user).andExpect(status().isCreated());
+        request(clubId, user).andExpect(status().isConflict());
+
+        assertThat(sent()).singleElement().satisfies(message -> {
+            assertThat(message.userId()).isEqualTo(leader);
+            assertThat(message.type()).isEqualTo(NotificationType.TIMEOUT_RELEASE_REQUESTED);
+            assertThat(message.clubId()).isEqualTo(clubId);
+            assertThat(message.body()).isEqualTo("스매시님이 우리클럽에서 타임아웃을 풀어 달라고 요청했어요.");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"release, 타임아웃이 풀렸어요", "keep, 타임아웃이 그대로예요"})
+    void 클럽장이_고르면_요청한_사람이_결과를_받는다(String decision, String title) throws Exception {
+        timeout();
+        request(clubId, user);
+        long requestId = requestId(clubId);
+        Mockito.clearInvocations(notifications);
+
+        decide(clubId, requestId, leader, decision).andExpect(status().is2xxSuccessful());
+        decide(clubId, requestId, leader, decision).andExpect(status().is4xxClientError());
+
+        assertThat(sent()).singleElement().satisfies(message -> {
+            assertThat(message.userId()).isEqualTo(user);
+            assertThat(message.type()).isEqualTo(NotificationType.TIMEOUT_RELEASE_DECIDED);
+            assertThat(message.clubId()).isEqualTo(clubId);
+            assertThat(message.title()).isEqualTo(title);
+        });
     }
 
     // --- 횟수와 타임아웃 ---
@@ -389,6 +455,11 @@ class ModerationControllerTest {
     }
 
     // --- 도우미 ---
+
+    private List<NotificationMessage> sent() {
+        return Mockito.mockingDetails(notifications).getInvocations().stream()
+                .map(call -> (NotificationMessage) call.getArgument(0)).toList();
+    }
 
     private void flag() {
         recorder.recordComment(user, SECRET, List.of(ModerationCategory.INSULT, ModerationCategory.HATE));

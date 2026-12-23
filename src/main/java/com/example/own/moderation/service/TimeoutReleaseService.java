@@ -1,5 +1,6 @@
 package com.example.own.moderation.service;
 
+import com.example.own.club.domain.Club;
 import com.example.own.club.domain.ClubMember;
 import com.example.own.club.domain.ClubRole;
 import com.example.own.club.repository.ClubMemberRepository;
@@ -18,6 +19,8 @@ import com.example.own.moderation.dto.ReleaseRequestItemResponse;
 import com.example.own.moderation.dto.ReleaseRequestResponse;
 import com.example.own.moderation.repository.ModerationStrikeRepository;
 import com.example.own.moderation.repository.TimeoutReleaseRequestRepository;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
@@ -46,11 +49,14 @@ public class TimeoutReleaseService {
     private final TimeoutReleaseRequestRepository requests;
     private final FlaggedContents contents;
     private final EventPublisher events;
+    private final NotificationSender notifications;
     private final Clock clock;
 
     TimeoutReleaseService(ClubRepository clubs, ClubMemberRepository members, UserRepository users,
                           ModerationStrikeRepository strikes, TimeoutReleaseRequestRepository requests,
-                          FlaggedContents contents, EventPublisher events, Clock clock) {
+                          FlaggedContents contents, EventPublisher events, NotificationSender notifications,
+                          Clock clock) {
+        this.notifications = notifications;
         this.clubs = clubs;
         this.members = members;
         this.users = users;
@@ -64,14 +70,14 @@ public class TimeoutReleaseService {
     /** 타임아웃 한 번에 클럽마다 한 번. '그대로'로 끝났어도 다시 보낼 수 없다. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReleaseRequestResponse request(long clubId, long userId, String message) {
-        lock(clubId);
+        Club club = lock(clubId);
         ClubMember member = members.findByClubIdAndUserId(clubId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_CLUB_MEMBER));
         if (member.getRole() == ClubRole.LEADER) {
             throw new BusinessException(ErrorCode.CANNOT_TARGET_LEADER);
         }
         // 그 사이에 새 타임아웃을 받으면 새 것에 보낸 요청이 되게 한다
-        users.findByIdForUpdate(userId);
+        String nickname = users.findByIdForUpdate(userId).map(User::getNickname).orElse("");
         Instant now = clock.instant();
         ModerationStrike timeout = strikes.findFirstByUserIdOrderByIdDesc(userId)
                 .filter(strike -> strike.isTimeoutActive(now))
@@ -79,8 +85,10 @@ public class TimeoutReleaseService {
         if (requests.existsByStrikeIdAndClubId(timeout.getId(), clubId)) {
             throw new BusinessException(ErrorCode.RELEASE_REQUEST_ALREADY_SENT);
         }
-        // 클럽장에게 보내는 TIMEOUT_RELEASE_REQUESTED 알림은 #145에서 더한다
-        return ReleaseRequestResponse.of(requests.save(new TimeoutReleaseRequest(timeout, clubId, message, now)), now);
+        TimeoutReleaseRequest saved = requests.save(new TimeoutReleaseRequest(timeout, clubId, message, now));
+        members.findByClubIdAndRole(clubId, ClubRole.LEADER).ifPresent(leader -> notifications.send(
+                NotificationMessage.timeoutReleaseRequested(leader.getUserId(), clubId, club.getName(), nickname)));
+        return ReleaseRequestResponse.of(saved, now);
     }
 
     /** 대기 중인 요청을 먼저 보낸 순으로 */
@@ -115,7 +123,7 @@ public class TimeoutReleaseService {
     /** @param decision RELEASED(풀기) 또는 KEPT(그대로). 풀어도 걸린 횟수는 그대로다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReleaseDecisionResponse decide(long clubId, long requestId, long userId, ReleaseRequestStatus decision) {
-        lock(clubId);
+        Club club = lock(clubId);
         requireLeader(clubId, userId);
         TimeoutReleaseRequest request = requests.findForUpdate(requestId, clubId)
                 .orElseThrow(TimeoutReleaseService::notFound);
@@ -127,15 +135,17 @@ public class TimeoutReleaseService {
             throw new BusinessException(ErrorCode.CANNOT_TARGET_LEADER);
         }
         request.decide(decision);
-        // 요청한 사람에게 보내는 TIMEOUT_RELEASE_DECIDED 알림은 #145에서 더한다
-        if (decision == ReleaseRequestStatus.RELEASED) {
+        boolean released = decision == ReleaseRequestStatus.RELEASED;
+        if (released) {
             events.publish(new EventPayload.UserTimeoutChanged(request.getUserId()));
         }
+        notifications.send(NotificationMessage.timeoutReleaseDecided(request.getUserId(), clubId, club.getName(),
+                released));
         return new ReleaseDecisionResponse(requestId, decision);
     }
 
-    private void lock(long clubId) {
-        clubs.findByIdForUpdate(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
+    private Club lock(long clubId) {
+        return clubs.findByIdForUpdate(clubId).orElseThrow(() -> new BusinessException(ErrorCode.CLUB_NOT_FOUND));
     }
 
     private void requireClub(long clubId) {

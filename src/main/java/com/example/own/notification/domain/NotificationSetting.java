@@ -55,6 +55,10 @@ public class NotificationSetting {
     @Column(name = "own_level_changed", nullable = false)
     private boolean ownLevelChanged;
 
+    /** 타임아웃 해제 요청(클럽장)과 결과(요청한 사람) */
+    @Column(name = "timeout_release", nullable = false)
+    private boolean timeoutRelease;
+
     protected NotificationSetting() {
     }
 
@@ -72,6 +76,7 @@ public class NotificationSetting {
         setting.clubJoinResult = true;
         setting.gameReview = true;
         setting.ownLevelChanged = true;
+        setting.timeoutRelease = true;
         return setting;
     }
 
@@ -87,6 +92,7 @@ public class NotificationSetting {
         this.clubJoinResult = orKeep(request.clubJoinResult(), clubJoinResult);
         this.gameReview = orKeep(request.gameReview(), gameReview);
         this.ownLevelChanged = orKeep(request.ownLevelChanged(), ownLevelChanged);
+        this.timeoutRelease = orKeep(request.timeoutRelease(), timeoutRelease);
     }
 
     private static boolean orKeep(Boolean requested, boolean saved) {
@@ -97,7 +103,7 @@ public class NotificationSetting {
     public boolean allows(NotificationType type) {
         return switch (type) {
             case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED, ATTENDANCE_REQUESTED,
-                 ATTENDANCE_NO_SHOW -> true;
+                 ATTENDANCE_NO_SHOW, MODERATION_WARNED, USER_TIMED_OUT -> true;
             case POST_CANCELLED -> postCancelled;
             case PARTICIPATION_CANCELLED -> participationCancelled;
             case POST_CLOSED -> postClosed;
@@ -107,6 +113,7 @@ public class NotificationSetting {
             case CLUB_JOIN_APPROVED, CLUB_JOIN_REJECTED -> clubJoinResult;
             case REVIEW_OPENED, MVP_SELECTED -> gameReview;
             case OWN_LEVEL_CHANGED -> ownLevelChanged;
+            case TIMEOUT_RELEASE_REQUESTED, TIMEOUT_RELEASE_DECIDED -> timeoutRelease;
         };
     }
 
@@ -152,5 +159,9 @@ public class NotificationSetting {
 
     public boolean isOwnLevelChanged() {
         return ownLevelChanged;
+    }
+
+    public boolean isTimeoutRelease() {
+        return timeoutRelease;
     }
 }

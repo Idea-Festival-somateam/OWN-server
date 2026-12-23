@@ -10,6 +10,8 @@ import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 
 import com.example.own.club.domain.ClubRole;
+import com.example.own.moderation.domain.FlaggedSource;
+import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.repository.NotificationRepository;
 import com.example.own.post.domain.ClosedReason;
@@ -23,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -325,6 +328,8 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.reviewOpened(receiverId, 7, 42, "배드민턴", Instant.now()));
         sender.send(NotificationMessage.mvpSelected(receiverId, 7, 42, "배드민턴"));
         sender.send(NotificationMessage.ownLevelChanged(receiverId, Sport.BADMINTON, Level.ENTRY, Level.BEGINNER));
+        sender.send(NotificationMessage.timeoutReleaseRequested(receiverId, 7, "북구셔틀콕", "스매시"));
+        sender.send(NotificationMessage.timeoutReleaseDecided(receiverId, 7, "북구셔틀콕", true));
 
         assertThat(notifications()).isEmpty();
     }
@@ -339,10 +344,14 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.clubRoleChanged(receiverId, 7, "북구셔틀콕", ClubRole.STAFF));
         sender.send(NotificationMessage.attendanceRequested(receiverId, 7, 42, "배드민턴", Instant.now(), false, false));
         sender.send(NotificationMessage.noShow(receiverId, 7, 42, "배드민턴", Instant.now()));
+        sender.send(NotificationMessage.moderationWarned(receiverId, FlaggedSource.COMMENT,
+                Set.of(ModerationCategory.INSULT)));
+        sender.send(NotificationMessage.userTimedOut(receiverId, FlaggedSource.COMMENT,
+                Set.of(ModerationCategory.INSULT), Instant.now()));
 
         assertThat(notifications()).extracting(row -> row.get("type")).containsExactlyInAnyOrder(
                 "PARTICIPATION_CONFIRMED", "SCHEDULE_CHANGED", "CLUB_KICKED", "CLUB_ROLE_CHANGED",
-                "ATTENDANCE_REQUESTED", "ATTENDANCE_NO_SHOW");
+                "ATTENDANCE_REQUESTED", "ATTENDANCE_NO_SHOW", "MODERATION_WARNED", "USER_TIMED_OUT");
     }
 
     @Test

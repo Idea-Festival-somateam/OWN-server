@@ -44,19 +44,27 @@ public enum NotificationType {
     /** 평가가 끝나고 MVP로 뽑힘 → 본인 */
     MVP_SELECTED,
     /** OWN 등급이 오르거나 내림 → 본인 */
-    OWN_LEVEL_CHANGED;
+    OWN_LEVEL_CHANGED,
+    /** 댓글이나 단체 채팅이 걸려 경고 → 본인. 필수 알림 */
+    MODERATION_WARNED,
+    /** 댓글이나 단체 채팅이 걸려 타임아웃 → 본인. 필수 알림 */
+    USER_TIMED_OUT,
+    /** 타임아웃 해제 요청이 옴 → 클럽장 */
+    TIMEOUT_RELEASE_REQUESTED,
+    /** 클럽장이 해제 요청에 '풀기'나 '그대로'를 고름 → 요청한 사람 */
+    TIMEOUT_RELEASE_DECIDED;
 
     /** 끌 수 없는 필수 알림인지 (PRD BR-26, PRD v2 BR-108) */
     public boolean isRequired() {
         return switch (this) {
             case PARTICIPATION_CONFIRMED, SCHEDULE_CHANGED, CLUB_KICKED, CLUB_ROLE_CHANGED, ATTENDANCE_REQUESTED,
-                 ATTENDANCE_NO_SHOW -> true;
+                 ATTENDANCE_NO_SHOW, MODERATION_WARNED, USER_TIMED_OUT -> true;
             default -> false;
         };
     }
 
     /** 모집글, 메시지 요청, 클럽 어디에도 연결하지 않는 알림인지. 앱은 내 화면으로 간다 */
     public boolean hasNoTarget() {
-        return this == OWN_LEVEL_CHANGED;
+        return this == OWN_LEVEL_CHANGED || this == MODERATION_WARNED || this == USER_TIMED_OUT;
     }
 }
