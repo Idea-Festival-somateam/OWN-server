@@ -1,6 +1,7 @@
 package com.example.own.review.service;
 
 import com.example.own.attendance.domain.AttendancePolicy;
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.review.dto.SportRecordResponse;
 import com.example.own.review.repository.GameReviewRepository;
 import com.example.own.review.repository.GameReviewRepository.Received;
@@ -32,8 +33,10 @@ public class SportRecordQuery {
     private final GameReviewRepository reviews;
     private final MvpVoteRepository votes;
     private final Clock clock;
+    private final OwnLevels ownLevels;
 
-    SportRecordQuery(GameReviewRepository reviews, MvpVoteRepository votes, Clock clock) {
+    SportRecordQuery(GameReviewRepository reviews, MvpVoteRepository votes, Clock clock, OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.reviews = reviews;
         this.votes = votes;
         this.clock = clock;
@@ -95,8 +98,10 @@ public class SportRecordQuery {
         List<Key> keys = new ArrayList<>(levels.keySet());
         received.keySet().stream().filter(key -> !keys.contains(key)).forEach(keys::add);
         mvpCounts.keySet().stream().filter(key -> !keys.contains(key)).forEach(keys::add);
+        // 경기 결과가 반영된 종목은 그 등급, 아니면 본인 수준이다. 관심 종목에서 지워도 반영된 등급은 남는다
+        Map<Sport, Level> applied = ownLevels.appliedOf(user.getId());
         return keys.stream()
-                .map(key -> record(key, names.get(key), levels.get(key), received.getOrDefault(key, List.of()),
+                .map(key -> record(key, names.get(key), applied.getOrDefault(key.sport(), levels.get(key)), received.getOrDefault(key, List.of()),
                         mvpCounts.getOrDefault(key, 0)))
                 .toList();
     }

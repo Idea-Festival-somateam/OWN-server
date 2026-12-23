@@ -3,6 +3,7 @@ package com.example.own.post.domain;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.global.error.ErrorResponse.Detail;
+import com.example.own.user.domain.Level;
 import java.time.Instant;
 import java.time.Period;
 import java.util.List;
@@ -72,8 +73,10 @@ public final class JoinCheck {
             if (applicant.level() == null) {
                 return Optional.of(new JoinBlock(ErrorCode.LEVEL_NOT_SET));
             }
-            if ((c.levelMin() != null && applicant.level().compareTo(c.levelMin()) < 0)
-                    || (c.levelMax() != null && applicant.level().compareTo(c.levelMax()) > 0)) {
+            // 기준이 OWN 등급이어도 본인 수준을 정한 적은 있어야 한다 (PRD v2 BR-106)
+            Level level = applicant.levelFor(c.levelBasis());
+            if ((c.levelMin() != null && level.compareTo(c.levelMin()) < 0)
+                    || (c.levelMax() != null && level.compareTo(c.levelMax()) > 0)) {
                 return Optional.of(notMet("level", "OUT_OF_RANGE"));
             }
         }

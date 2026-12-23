@@ -284,6 +284,23 @@ class PostCreateControllerTest {
     }
 
     @Test
+    void 수준_조건의_기준을_고를_수_있고_처음_값은_SELF다() throws Exception {
+        create(body()).andExpect(jsonPath("$.conditions.levelBasis").value("SELF"));
+        create(body().replace("\"ageMax\": null", "\"ageMax\": null, \"levelBasis\": \"OWN_LEVEL\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.conditions.levelBasis").value("OWN_LEVEL"));
+    }
+
+    @Test
+    void 기타_종목에는_OWN_등급_기준을_쓸_수_없다() throws Exception {
+        assertRejected(create(body()
+                .replace("\"sport\": \"BADMINTON\"", "\"sport\": \"OTHER\"")
+                .replace("\"sportOther\": null", "\"sportOther\": \"스쿼시\"")
+                .replace("\"ageMax\": null", "\"ageMax\": null, \"levelBasis\": \"OWN_LEVEL\"")),
+                400, "INVALID_CONDITION");
+    }
+
+    @Test
     void 나이_범위가_거꾸로면_INVALID_CONDITION() throws Exception {
         assertRejected(create(body().replace("\"ageMin\": null, \"ageMax\": null",
                 "\"ageMin\": 30, \"ageMax\": 20")), 400, "INVALID_CONDITION");

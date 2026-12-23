@@ -1,5 +1,7 @@
 package com.example.own.participation.service;
 
+import com.example.own.user.domain.Level;
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.block.service.BlockQuery;
@@ -44,6 +46,7 @@ import com.example.own.club.service.ClubPostAccess;
 @Service
 public class ParticipationJoinService {
 
+    private final OwnLevels ownLevels;
     private final PostRepository posts;
     private final UserRepository users;
     private final ParticipationRepository participations;
@@ -69,7 +72,9 @@ public class ParticipationJoinService {
             Clock clock,
             ClubPostAccess clubAccess,
             AttendanceRecords attendanceRecords,
-            AttendanceRates attendanceRates) {
+            AttendanceRates attendanceRates,
+            OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.attendanceRecords = attendanceRecords;
         this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
@@ -117,12 +122,13 @@ public class ParticipationJoinService {
         }
 
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
+        Level selfLevel = sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null);
         JoinApplicant applicant = new JoinApplicant(
                 userId,
                 user.getGender(),
                 user.getBirthDate(),
-                sportLevels.levelOf(userId, post.getSport(), post.getSportOther())
-                        .orElse(null),
+                selfLevel,
+                ownLevels.of(userId, post.getSport(), selfLevel),
                 attendanceRates.of(userId).rate(),
                 blockQuery.isBlockedBetween(userId, post.getAuthorId()),
                 standing.memberClubIds(), standing.kickedClubIds());

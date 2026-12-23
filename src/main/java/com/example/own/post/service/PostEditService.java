@@ -51,7 +51,7 @@ public class PostEditService {
             PostPolicy.validateCapacityChange(request.capacity(), post.getConfirmedCount());
         }
         if (conditions != null) {
-            PostPolicy.validateConditions(conditions);
+            PostPolicy.validateConditions(conditions, post.getSport());
         }
         if (request.imageUrls() != null) {
             postImageUrls.validateEdit(userId, post.getImageUrls(), request.imageUrls());

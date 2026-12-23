@@ -319,6 +319,29 @@ class ReviewControllerTest {
                 .andExpect(jsonPath("$.sportRecords[0].levelComparison.higher").value(1));
     }
 
+    @Test
+    void 반영된_OWN_등급은_본인_수준과_따로_프로필과_평가_화면과_참가_조건에_쓰인다() throws Exception {
+        sql("insert into own_levels (user_id, sport, level, recent) values (?, 'BADMINTON', 'ADVANCED', '')", mate);
+
+        sheet(author).andExpect(jsonPath("$.targets[0].ownLevel").value("ADVANCED"));
+        profile(mate)
+                .andExpect(jsonPath("$.sports[0].level").value("BEGINNER"))
+                .andExpect(jsonPath("$.sportRecords[0].ownLevel").value("ADVANCED"));
+
+        sql("""
+                update posts set club_id = null, join_scope = null, status = 'OPEN', level_min = 'ADVANCED',
+                       level_basis = 'OWN_LEVEL', start_at = ?, end_at = ?, deadline_at = ?
+                where id = ?
+                """, Timestamp.from(Instant.now().plus(Duration.ofDays(1))),
+                Timestamp.from(Instant.now().plus(Duration.ofDays(2))),
+                Timestamp.from(Instant.now().plus(Duration.ofDays(1))), postId);
+        sql("delete from participations where post_id = ? and user_id = ?", postId, mate);
+
+        mvc.perform(as(get("/v1/posts/" + postId), mate)).andExpect(jsonPath("$.joinable.available").value(true));
+        sql("update posts set level_basis = 'SELF' where id = ?", postId);
+        mvc.perform(as(get("/v1/posts/" + postId), mate)).andExpect(jsonPath("$.joinable.available").value(false));
+    }
+
     // --- 도우미 ---
 
     /** 끝난 클럽 경기: 작성자, 멤버, 외부 참가자는 출석, 한 명은 노쇼. 출석은 recordedAgo 전에 기록했다. */

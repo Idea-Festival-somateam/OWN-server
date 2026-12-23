@@ -86,7 +86,11 @@ public final class PostPolicy {
     }
 
     /** 수준 범위와 나이 범위는 최소가 최대보다 클 수 없다. 한쪽만 있어도 된다 (BR-02). 출석률은 정한 값만 된다 (PRD v2 BR-69). */
-    public static void validateConditions(PostConditions conditions) {
+    public static void validateConditions(PostConditions conditions, Sport sport) {
+        // 기타 종목에는 OWN 등급이 없다 (PRD v2 BR-102, BR-106)
+        if (sport == Sport.OTHER && conditions.levelBasis() == LevelBasis.OWN_LEVEL) {
+            throw new BusinessException(ErrorCode.INVALID_CONDITION);
+        }
         if (conditions.levelMin() != null && conditions.levelMax() != null
                 && conditions.levelMin().compareTo(conditions.levelMax()) > 0) {
             throw new BusinessException(ErrorCode.INVALID_CONDITION);

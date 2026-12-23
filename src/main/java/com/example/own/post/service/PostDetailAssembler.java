@@ -1,5 +1,7 @@
 package com.example.own.post.service;
 
+import com.example.own.user.domain.Level;
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.global.error.BusinessException;
@@ -33,6 +35,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PostDetailAssembler {
 
+    private final OwnLevels ownLevels;
     private final UserRepository users;
     private final ParticipationRepository participations;
     private final SportLevels sportLevels;
@@ -43,7 +46,9 @@ public class PostDetailAssembler {
 
     PostDetailAssembler(UserRepository users, ParticipationRepository participations, SportLevels sportLevels,
                         BlockQuery blockQuery, ClubRepository clubs, ClubPostAccess clubAccess,
-                        AttendanceRates attendanceRates) {
+                        AttendanceRates attendanceRates,
+            OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.attendanceRates = attendanceRates;
         this.clubs = clubs;
         this.clubAccess = clubAccess;
@@ -70,8 +75,9 @@ public class PostDetailAssembler {
             boolean isConfirmed = confirmed.stream().anyMatch(p -> p.getUserId().equals(viewer.getId()));
             myParticipation = myParticipation(post, viewer, isConfirmed);
             ClubPostAccess.Standing standing = clubAccess.standingOf(viewer.getId());
+            Level selfLevel = sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null);
             JoinApplicant applicant = new JoinApplicant(viewer.getId(), viewer.getGender(), viewer.getBirthDate(),
-                    sportLevels.levelOf(viewer.getId(), post.getSport(), post.getSportOther()).orElse(null),
+                    selfLevel, ownLevels.of(viewer.getId(), post.getSport(), selfLevel),
                     attendanceRates.of(viewer.getId()).rate(),
                     blockQuery.isBlockedBetween(viewer.getId(), post.getAuthorId()),
                     standing.memberClubIds(), standing.kickedClubIds());

@@ -1,5 +1,8 @@
 package com.example.own.ai.service;
 
+import com.example.own.user.domain.Sport;
+import com.example.own.user.domain.Level;
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.club.service.ClubPostAccess;
@@ -43,6 +46,7 @@ public class AiCandidateFinder {
     static final int BATCH = 100;
     static final int MAX_SCAN = 1000;
 
+    private final OwnLevels ownLevels;
     private final PostSearchRepository search;
     private final PostRepository posts;
     private final UserRepository users;
@@ -55,7 +59,9 @@ public class AiCandidateFinder {
 
     AiCandidateFinder(PostSearchRepository search, PostRepository posts, UserRepository users, BlockQuery blocks, SportLevels sportLevels,
                       PostSummaryAssembler assembler, Clock clock, ClubPostAccess clubAccess,
-                      AttendanceRates attendanceRates) {
+                      AttendanceRates attendanceRates,
+            OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
         this.search = search;
@@ -87,11 +93,13 @@ public class AiCandidateFinder {
         long userId = user.getId();
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         Integer attendanceRate = attendanceRates.of(userId).rate();
+        Map<Sport, Level> applied = ownLevels.appliedOf(userId);
         for (int offset = 0; offset < MAX_SCAN && found.size() < MAX_CANDIDATES; offset += BATCH) {
             List<Post> batch = search.openPostsByStart(userId, regions, scope, excludedAuthors, now, offset, BATCH);
             for (Post post : batch) {
+                Level selfLevel = sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null);
                 JoinApplicant applicant = new JoinApplicant(userId, user.getGender(), user.getBirthDate(),
-                        sportLevels.levelOf(userId, post.getSport(), post.getSportOther()).orElse(null),
+                        selfLevel, applied.getOrDefault(post.getSport(), selfLevel),
                         attendanceRate, excludedAuthors.contains(post.getAuthorId()),
                         standing.memberClubIds(), standing.kickedClubIds());
                 if (JoinCheck.blockedBy(post, applicant, now).isEmpty()) {

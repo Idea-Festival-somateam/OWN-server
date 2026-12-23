@@ -2,6 +2,7 @@ package com.example.own.review.service;
 
 import com.example.own.block.service.BlockQuery;
 import com.example.own.global.config.ClockConfig;
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.post.domain.Post;
@@ -44,9 +45,11 @@ public class ReviewService {
     private final GameRecords games;
     private final BlockQuery blocks;
     private final Clock clock;
+    private final OwnLevels ownLevels;
 
     ReviewService(PostRepository posts, UserRepository users, GameReviewRepository reviews, MvpVoteRepository votes,
-                  GameRecords games, BlockQuery blocks, Clock clock) {
+                  GameRecords games, BlockQuery blocks, Clock clock, OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.posts = posts;
         this.users = users;
         this.reviews = reviews;
@@ -75,9 +78,10 @@ public class ReviewService {
                 .filter(targetIds::contains)
                 .filter(game::attended)
                 .orElse(null);
+        Map<Long, Level> applied = ownLevels.appliedOf(targetIds, game.post().getSport());
         List<ReviewTargetResponse> targets = targetIds.stream()
                 .filter(byId::containsKey)
-                .map(id -> target(game, byId.get(id), mine.get(id)))
+                .map(id -> target(game, byId.get(id), mine.get(id), ownLevel(game.post(), byId.get(id), applied.get(id))))
                 .toList();
         return new ReviewSheetResponse(postId, game.post().getSport(), game.post().getSportOther(),
                 ClockConfig.toSeoul(game.openedAt()), ClockConfig.toSeoul(game.deadline()),
@@ -93,7 +97,7 @@ public class ReviewService {
         if (scored && !game.attended(targetId)) {
             throw new BusinessException(ErrorCode.REVIEW_TARGET_ABSENT);
         }
-        if (request.levelComparison() != null && ownLevel(game.post(), target) == null) {
+        if (request.levelComparison() != null && currentOwnLevel(game.post(), target) == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
         GameReview review = reviews.findByPostIdAndReviewerIdAndTargetId(postId, userId, targetId)
@@ -106,11 +110,11 @@ public class ReviewService {
         }
         if (!review.isEmpty()) {
             reviews.save(review);
-            return target(game, target, review);
+            return target(game, target, review, currentOwnLevel(game.post(), target));
         }
         // 저장한 적이 없으면 아무 일도 없다
         reviews.delete(review);
-        return target(game, target, null);
+        return target(game, target, null, currentOwnLevel(game.post(), target));
     }
 
     /** 내가 쓴 댓글만 지운다. 기한이 지나도 되고, 없어도 성공이다 (BR-73). */
@@ -178,7 +182,7 @@ public class ReviewService {
     }
 
     /** 불참한 사람에게는 댓글만 보여 준다. 그 전에 남긴 점수는 결과에서도 빠진다 (BR-59, BR-64). */
-    private static ReviewTargetResponse target(Game game, User user, GameReview review) {
+    private static ReviewTargetResponse target(Game game, User user, GameReview review, Level ownLevel) {
         boolean attended = game.attended(user.getId());
         ReviewTargetResponse.Mine mine = null;
         if (review != null && (attended || review.getComment() != null)) {
@@ -186,16 +190,25 @@ public class ReviewService {
                     attended ? review.getPerformance() : null, review.getComment());
         }
         return new ReviewTargetResponse(user.getId(), user.getNickname(), user.getProfileImageUrl(),
-                game.statuses().get(user.getId()), ownLevel(game.post(), user), mine);
+                game.statuses().get(user.getId()), ownLevel, mine);
+    }
+
+    private Level currentOwnLevel(Post post, User user) {
+        return ownLevel(post, user,
+                ownLevels.appliedOf(List.of(user.getId()), post.getSport()).get(user.getId()));
     }
 
     /**
-     * 그 종목의 OWN 등급. OWN 등급은 본인이 정한 수준에서 시작하고(BR-103), 결과를 반영해 바꾸는 것은 #140에서 더한다.
-     * 기타 종목이거나 수준을 정하지 않았으면 null이다.
+     * 그 종목의 OWN 등급 (BR-103). 기타 종목이거나 본인 수준을 정한 적이 없으면 null이다.
+     *
+     * @param applied 경기 결과가 반영된 등급. 없으면 null
      */
-    private static Level ownLevel(Post post, User user) {
+    private static Level ownLevel(Post post, User user, Level applied) {
         if (post.getSport() == Sport.OTHER) {
             return null;
+        }
+        if (applied != null) {
+            return applied;
         }
         return user.getSports().stream()
                 .filter(preference -> preference.getSport() == post.getSport())

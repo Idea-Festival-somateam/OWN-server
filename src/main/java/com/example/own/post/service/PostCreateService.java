@@ -66,7 +66,7 @@ public class PostCreateService {
 
         PostPolicy.validateSchedule(now, startAt, endAt, deadlineAt);
         PostPolicy.validateCapacity(request.capacity());
-        PostPolicy.validateConditions(conditions);
+        PostPolicy.validateConditions(conditions, request.sport());
         postImageUrls.validate(authorId, imageUrls);
         String sportOther = PostPolicy.validateSportOther(request.sport(), request.sportOther());
 
