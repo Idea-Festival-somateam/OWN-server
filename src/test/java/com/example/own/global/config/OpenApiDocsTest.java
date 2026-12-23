@@ -44,7 +44,8 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/v1/me'].get.parameters").doesNotExist())
                 .andExpect(jsonPath("$.paths['/v1/users/{userId}'].get.parameters[?(@.name=='viewerId')]").isEmpty())
                 .andExpect(jsonPath("$.paths['/v1/me/profile-image'].post.requestBody.content['multipart/form-data']").exists())
-                .andExpect(jsonPath("$.paths['/v1/posts/images'].post.requestBody.content['multipart/form-data']").exists());
+                .andExpect(jsonPath("$.paths['/v1/posts/images'].post.requestBody.content['multipart/form-data']").exists())
+                .andExpect(jsonPath("$.paths['/v1/clubs/images'].post.requestBody.content['multipart/form-data']").exists());
     }
 
     @Test

@@ -38,11 +38,11 @@ public class OpenApiConfig {
         return openApi -> openApi.getPaths().keySet().removeIf(path -> !path.startsWith("/v1/"));
     }
 
-    /** 사진 올리기 두 API는 multipart/form-data(필드 file)다. 문서에 JSON으로 나오지 않게 고친다. */
+    /** 사진 올리기 API는 multipart/form-data(필드 file)다. 문서에 JSON으로 나오지 않게 고친다. */
     @Bean
     OpenApiCustomizer multipartUploads() {
         return openApi -> {
-            for (String path : new String[] {"/v1/me/profile-image", "/v1/posts/images"}) {
+            for (String path : new String[] {"/v1/me/profile-image", "/v1/posts/images", "/v1/clubs/images"}) {
                 PathItem item = openApi.getPaths().get(path);
                 if (item == null || item.getPost() == null) {
                     continue;
