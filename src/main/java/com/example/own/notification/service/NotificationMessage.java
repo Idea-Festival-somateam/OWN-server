@@ -2,6 +2,8 @@ package com.example.own.notification.service;
 
 import com.example.own.global.config.ClockConfig;
 import com.example.own.club.domain.ClubRole;
+import com.example.own.moderation.domain.FlaggedSource;
+import com.example.own.moderation.domain.ModerationCategory;
 import com.example.own.notification.domain.Notification;
 import com.example.own.notification.domain.NotificationType;
 import com.example.own.post.domain.ClosedReason;
@@ -12,6 +14,8 @@ import java.time.OffsetDateTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 만들 알림 하나: 받는 사람, 종류, 문구, 연결할 모집글이나 메시지 요청이나 클럽. 경기 기록 알림은 모집글과 클럽을 같이 담는다.
@@ -204,6 +208,58 @@ public record NotificationMessage(long userId, NotificationType type, String tit
                 up ? "OWN 등급이 올랐어요" : "OWN 등급이 내려갔어요",
                 sport.displayName() + " OWN 등급이 " + levelName(before) + "에서 " + levelName(after) + "으로 "
                         + (up ? "올랐어요." : "내려갔어요."), null, null, null);
+    }
+
+    /**
+     * 댓글이나 단체 채팅이 걸려 경고를 받음 → 본인 (PRD v2 BR-79, BR-108). 걸린 글 원문은 넣지 않는다 (BR-85).
+     *
+     * @param categories 걸린 항목. 하나 이상
+     */
+    public static NotificationMessage moderationWarned(long userId, FlaggedSource source,
+                                                       Set<ModerationCategory> categories) {
+        return new NotificationMessage(userId, NotificationType.MODERATION_WARNED, "경고를 받았어요",
+                sourceName(source) + " 걸려서 경고를 받았어요. 항목: " + categoryNames(categories)
+                        + ". 또 걸리면 한동안 댓글과 채팅을 쓸 수 없어요.", null, null, null);
+    }
+
+    /** 타임아웃을 받음 → 본인 (PRD v2 BR-80, BR-108). 걸린 글 원문은 넣지 않는다 (BR-85). */
+    public static NotificationMessage userTimedOut(long userId, FlaggedSource source,
+                                                   Set<ModerationCategory> categories, Instant until) {
+        return new NotificationMessage(userId, NotificationType.USER_TIMED_OUT, "댓글과 채팅이 막혔어요",
+                sourceName(source) + " 걸려서 " + shortDateTime(until) + "까지 댓글과 채팅을 쓸 수 없어요. 항목: "
+                        + categoryNames(categories) + ".", null, null, null);
+    }
+
+    /** 타임아웃 해제 요청이 옴 → 클럽장 (PRD v2 BR-83, BR-108). */
+    public static NotificationMessage timeoutReleaseRequested(long leaderId, long clubId, String clubName,
+                                                              String requesterNickname) {
+        return club(leaderId, NotificationType.TIMEOUT_RELEASE_REQUESTED, "타임아웃 해제 요청이 왔어요",
+                requesterNickname + "님이 " + clubName + "에서 타임아웃을 풀어 달라고 요청했어요.", clubId);
+    }
+
+    /** 클럽장이 해제 요청을 처리함 → 요청한 사람 (PRD v2 BR-83, BR-108). */
+    public static NotificationMessage timeoutReleaseDecided(long requesterId, long clubId, String clubName,
+                                                            boolean released) {
+        return club(requesterId, NotificationType.TIMEOUT_RELEASE_DECIDED,
+                released ? "타임아웃이 풀렸어요" : "타임아웃이 그대로예요",
+                released ? clubName + "에서 다시 댓글과 채팅을 쓸 수 있어요."
+                        : clubName + " 클럽장이 타임아웃을 그대로 두기로 했어요.", clubId);
+    }
+
+    private static String sourceName(FlaggedSource source) {
+        return switch (source) {
+            case COMMENT -> "참가자 댓글이";
+            case GROUP_CHAT -> "단체 채팅이";
+        };
+    }
+
+    private static String categoryNames(Set<ModerationCategory> categories) {
+        return categories.stream().sorted().map(category -> switch (category) {
+            case INSULT -> "욕설·모욕";
+            case HATE -> "비하";
+            case SEXUAL -> "성적인 내용";
+            case PERSONAL_INFO -> "개인정보·사적 접근";
+        }).collect(Collectors.joining(", "));
     }
 
     private static String levelName(Level level) {

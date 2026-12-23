@@ -11,12 +11,16 @@ import com.example.own.moderation.repository.FlaggedContentRepository;
 import com.example.own.moderation.repository.ModeratedMessageRepository;
 import com.example.own.moderation.repository.ModerationStrikeRepository;
 import com.example.own.moderation.repository.TimeoutReleaseRequestRepository;
+import com.example.own.notification.service.NotificationMessage;
+import com.example.own.notification.service.NotificationSender;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -37,11 +41,13 @@ public class StrikeRecorder {
     private final ModeratedMessageRepository messages;
     private final TimeoutReleaseRequestRepository releaseRequests;
     private final EventPublisher events;
+    private final NotificationSender notifications;
     private final Clock clock;
 
     StrikeRecorder(UserRepository users, ModerationStrikeRepository strikes, FlaggedContentRepository contents,
                    ModeratedMessageRepository messages, TimeoutReleaseRequestRepository releaseRequests,
-                   EventPublisher events, Clock clock) {
+                   EventPublisher events, NotificationSender notifications, Clock clock) {
+        this.notifications = notifications;
         this.users = users;
         this.strikes = strikes;
         this.contents = contents;
@@ -70,7 +76,7 @@ public class StrikeRecorder {
         if (users.findByIdForUpdate(userId).isEmpty()) {
             return;
         }
-        ModerationStrike strike = strike(userId, last(userId), clock.instant());
+        ModerationStrike strike = strike(userId, last(userId), clock.instant(), FlaggedSource.COMMENT, categories);
         contents.save(new FlaggedContent(strike, FlaggedSource.COMMENT, comment, categories));
     }
 
@@ -111,7 +117,8 @@ public class StrikeRecorder {
         if (counted.isEmpty()) {
             return;
         }
-        ModerationStrike strike = strike(userId, last, now);
+        ModerationStrike strike = strike(userId, last, now, FlaggedSource.GROUP_CHAT,
+                counted.stream().flatMap(message -> message.categories().stream()).toList());
         counted.forEach(message -> contents.save(new FlaggedContent(strike, FlaggedSource.GROUP_CHAT,
                 message.content(), message.categories())));
     }
@@ -120,12 +127,17 @@ public class StrikeRecorder {
         return strikes.findFirstByUserIdOrderByIdDesc(userId).orElse(null);
     }
 
-    private ModerationStrike strike(long userId, ModerationStrike last, Instant now) {
+    /** 횟수를 하나 올리고 본인에게 알린다. 알림에는 걸린 항목만 넣고 원문은 넣지 않는다 (BR-85, BR-108). */
+    private ModerationStrike strike(long userId, ModerationStrike last, Instant now, FlaggedSource source,
+                                    List<ModerationCategory> categories) {
+        Set<ModerationCategory> flagged = EnumSet.copyOf(categories);
         ModerationStrike strike = strikes.save(ModerationStrike.next(userId, last, now));
-        // 본인에게 보내는 MODERATION_WARNED, USER_TIMED_OUT 알림은 #145에서 더한다
-        if (strike.getTimeoutUntil() != null) {
+        if (strike.getTimeoutUntil() == null) {
+            notifications.send(NotificationMessage.moderationWarned(userId, source, flagged));
+        } else {
             releaseRequests.expireAllOfUser(userId);
             events.publish(new EventPayload.UserTimeoutChanged(userId));
+            notifications.send(NotificationMessage.userTimedOut(userId, source, flagged, strike.getTimeoutUntil()));
         }
         return strike;
     }

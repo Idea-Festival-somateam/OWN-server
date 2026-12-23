@@ -24,12 +24,14 @@ public record NotificationSettingsRequest(
         Boolean attendanceRequested,
         Boolean attendanceNoShow,
         Boolean gameReview,
-        Boolean ownLevelChanged) {
+        Boolean ownLevelChanged,
+        Boolean moderation,
+        Boolean timeoutRelease) {
 
     /** 끌 수 없는 알림을 끄려고 했는지 */
     public boolean turnsOffRequired() {
         return Stream.of(participationConfirmed, scheduleChanged, clubKicked, clubRoleChanged, attendanceRequested,
-                        attendanceNoShow)
+                        attendanceNoShow, moderation)
                 .anyMatch(Boolean.FALSE::equals);
     }
 }
