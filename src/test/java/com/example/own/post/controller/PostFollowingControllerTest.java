@@ -14,8 +14,8 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -76,7 +76,7 @@ class PostFollowingControllerTest {
 
     private long save(String title, long author, Instant createdAt) {
         Instant start = kst(3, 10);
-        Post post = Post.create(author, title, Sport.BADMINTON, null, Region.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
+        Post post = Post.create(author, title, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
                 null, 6, PostConditions.NONE, List.of(), "설명", createdAt);
         long id = posts.saveAndFlush(post).getId();
         em.clear();

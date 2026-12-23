@@ -13,8 +13,8 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
@@ -70,7 +70,7 @@ class PostPopularHostedControllerTest {
 
     /** 사흘 뒤 시작이 기본이다. confirmed는 작성자를 포함한 확정 인원이다. */
     private long save(String title, long author, int capacity, int confirmed, Instant start) {
-        Post post = Post.create(author, title, Sport.BADMINTON, null, Region.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
+        Post post = Post.create(author, title, Sport.BADMINTON, null, GwangjuRegions.BUK_GU, "장소", start, start.plus(Duration.ofHours(2)),
                 null, capacity, PostConditions.NONE, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.flush();

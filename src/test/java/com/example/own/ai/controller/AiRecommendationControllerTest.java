@@ -17,9 +17,9 @@ import com.example.own.global.security.jwt.JwtTokenProvider;
 import com.example.own.post.domain.Post;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.post.repository.PostRepository;
+import com.example.own.support.GwangjuRegions;
 import com.example.own.support.UserRows;
 import com.example.own.user.domain.Level;
-import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import com.example.own.user.domain.SportPreference;
 import jakarta.persistence.EntityManager;
@@ -84,7 +84,7 @@ class AiRecommendationControllerTest {
 
     private long save(long author, Sport sport, String sportOther, int daysAhead, PostConditions conditions) {
         Instant start = kst(daysAhead);
-        Post post = Post.create(author, "글" + daysAhead, sport, sportOther, Region.BUK_GU, "장소", start,
+        Post post = Post.create(author, "글" + daysAhead, sport, sportOther, GwangjuRegions.BUK_GU, "장소", start,
                 start.plus(Duration.ofHours(2)), null, 6, conditions, List.of(), "설명", Instant.now());
         long id = posts.saveAndFlush(post).getId();
         em.clear();
