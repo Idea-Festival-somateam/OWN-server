@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,21 +53,24 @@ public class GeminiAiRecommender implements AiRecommender {
     private final String apiKey;
     private final String model;
     private final Duration timeout;
+    private final Clock clock;
     private final String baseUrl;
     private final HttpClient http;
 
     @Autowired
     GeminiAiRecommender(@Value("${own.ai.api-key:}") String apiKey,
                         @Value("${own.ai.model:gemini-3.8-flash}") String model,
-                        @Value("${own.ai.timeout:30s}") Duration timeout) {
-        this(apiKey, model, timeout, DEFAULT_BASE_URL);
+                        @Value("${own.ai.timeout:30s}") Duration timeout,
+                        Clock clock) {
+        this(apiKey, model, timeout, clock, DEFAULT_BASE_URL);
     }
 
     /** @param baseUrl 테스트에서 가짜 서버를 가리킬 때 바꾼다 */
-    GeminiAiRecommender(String apiKey, String model, Duration timeout, String baseUrl) {
+    GeminiAiRecommender(String apiKey, String model, Duration timeout, Clock clock, String baseUrl) {
         this.apiKey = apiKey;
         this.model = model;
         this.timeout = timeout;
+        this.clock = clock;
         this.baseUrl = baseUrl;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(timeout.compareTo(Duration.ofSeconds(10)) < 0 ? timeout : Duration.ofSeconds(10))
@@ -106,7 +110,7 @@ public class GeminiAiRecommender implements AiRecommender {
         Map<String, Object> body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", AiPrompt.SYSTEM))),
                 "contents", List.of(Map.of("role", "user",
-                        "parts", List.of(Map.of("text", AiPrompt.user(message, candidates))))),
+                        "parts", List.of(Map.of("text", AiPrompt.user(message, candidates, clock.instant()))))),
                 "generationConfig", Map.of(
                         "responseMimeType", "application/json",
                         "responseSchema", schema,

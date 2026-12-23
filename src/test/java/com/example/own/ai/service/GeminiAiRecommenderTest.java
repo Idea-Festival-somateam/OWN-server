@@ -12,8 +12,10 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,6 +25,8 @@ import org.junit.jupiter.api.Test;
 
 /** 진짜 Gemini 대신 가짜 HTTP 서버를 세워서 성공과 모든 실패(FR-AI-03)를 확인한다. */
 class GeminiAiRecommenderTest {
+
+    static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-23T11:00:00Z"), ZoneOffset.UTC);
 
     HttpServer server;
     final AtomicInteger calls = new AtomicInteger();
@@ -70,7 +74,7 @@ class GeminiAiRecommenderTest {
     }
 
     private GeminiAiRecommender recommender(Duration timeout) {
-        return new GeminiAiRecommender("test-key-123", "gemini-test", timeout,
+        return new GeminiAiRecommender("test-key-123", "gemini-test", timeout, CLOCK,
                 "http://127.0.0.1:" + server.getAddress().getPort());
     }
 
@@ -118,7 +122,7 @@ class GeminiAiRecommenderTest {
         assertThat(requestQuery.get()).isNull();
         assertThat(requestPath.get()).doesNotContain("test-key-123");
         assertThat(requestBody.get()).contains("systemInstruction", "\"responseMimeType\":\"application/json\"",
-                "responseSchema", "[postId=5]", "달리기 하고 싶어요", "\"role\":\"user\"");
+                "responseSchema", "2026년 12월 23일(수) 20:00", "[postId=5]", "달리기 하고 싶어요", "\"role\":\"user\"");
     }
 
     @Test
@@ -177,7 +181,7 @@ class GeminiAiRecommenderTest {
 
     @Test
     void 연결할_수_없으면_AI_UNAVAILABLE() {
-        GeminiAiRecommender down = new GeminiAiRecommender("k", "gemini-test", Duration.ofSeconds(2),
+        GeminiAiRecommender down = new GeminiAiRecommender("k", "gemini-test", Duration.ofSeconds(2), CLOCK,
                 "http://127.0.0.1:1");
 
         assertThatThrownBy(() -> down.choose("추천", candidates())).isInstanceOfSatisfying(BusinessException.class,
@@ -241,7 +245,7 @@ class GeminiAiRecommenderTest {
 
     @Test
     void API_키가_비어_있으면_호출하지_않고_AI_UNAVAILABLE() {
-        GeminiAiRecommender noKey = new GeminiAiRecommender(" ".strip(), "gemini-test", Duration.ofSeconds(5),
+        GeminiAiRecommender noKey = new GeminiAiRecommender(" ".strip(), "gemini-test", Duration.ofSeconds(5), CLOCK,
                 "http://127.0.0.1:" + server.getAddress().getPort());
 
         assertThatThrownBy(() -> noKey.choose("추천", candidates())).isInstanceOfSatisfying(BusinessException.class,
