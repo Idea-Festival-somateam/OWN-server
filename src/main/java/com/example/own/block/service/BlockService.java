@@ -11,6 +11,7 @@ import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
 import com.example.own.global.paging.CursorResponse;
 import com.example.own.global.paging.IdCursor;
+import com.example.own.global.persistence.DeadlockRetry;
 import com.example.own.user.domain.User;
 import com.example.own.user.repository.UserRepository;
 import java.time.Clock;
@@ -94,11 +95,11 @@ public class BlockService {
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         try {
             // 차단 저장과 user.blocked(Outbox)를 한 트랜잭션으로. 유니크 제약에 걸리면 둘 다 되돌아간다
-            Block saved = tx.execute(status -> {
+            Block saved = DeadlockRetry.run(() -> tx.execute(status -> {
                 Block block = blockRepository.saveAndFlush(new Block(blocker, target, now));
                 eventPublisher.publish(new EventPayload.UserBlocked(blockerId, targetId));
                 return block;
-            });
+            }));
             return new BlockResponse(target.getId(), target.getNickname(), target.getProfileImageUrl(),
                     ClockConfig.toSeoul(saved.getBlockedAt()));
         } catch (DataIntegrityViolationException e) {
@@ -128,10 +129,13 @@ public class BlockService {
      * 차단을 푼다. 차단하지 않은 상대(없는 사용자, 자기 자신 포함)여도 아무 일 없이 끝난다.
      * 실제로 지운 차단이 있을 때만 user.unblocked를 보낸다. 같은 해제가 동시에 와도 지우는 요청은 하나라 이벤트도 하나다.
      */
-    @Transactional
     public void unblock(long blockerId, long targetId) {
-        if (blockRepository.deleteBlock(blockerId, targetId) > 0) {
-            eventPublisher.publish(new EventPayload.UserUnblocked(blockerId, targetId));
-        }
+        DeadlockRetry.run(() -> tx.execute(status -> {
+            int deleted = blockRepository.deleteBlock(blockerId, targetId);
+            if (deleted > 0) {
+                eventPublisher.publish(new EventPayload.UserUnblocked(blockerId, targetId));
+            }
+            return deleted;
+        }));
     }
 }
