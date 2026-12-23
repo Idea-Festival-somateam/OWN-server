@@ -1,6 +1,8 @@
 package com.example.own.participation.service;
 
+import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.block.service.BlockQuery;
+import com.example.own.club.domain.ClubRole;
 import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
@@ -51,6 +53,7 @@ public class ParticipationJoinService {
     private final NotificationSender notificationSender;
     private final Clock clock;
     private final ClubPostAccess clubAccess;
+    private final AttendanceRecords attendanceRecords;
 
     ParticipationJoinService(
             PostRepository posts,
@@ -62,7 +65,9 @@ public class ParticipationJoinService {
             ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
             Clock clock,
-            ClubPostAccess clubAccess) {
+            ClubPostAccess clubAccess,
+            AttendanceRecords attendanceRecords) {
+        this.attendanceRecords = attendanceRecords;
         this.clubAccess = clubAccess;
         this.posts = posts;
         this.users = users;
@@ -128,6 +133,12 @@ public class ParticipationJoinService {
 
         Participation saved = participations.saveAndFlush(
                 Participation.confirm(postId, userId, now));
+
+        // 클럽장이 참가하면 출석은 클럽장이 기록한다
+        if (post.getClubId() != null
+                && clubAccess.roleOf(post.getClubId(), userId).filter(role -> role == ClubRole.LEADER).isPresent()) {
+            attendanceRecords.leaderJoined(postId);
+        }
 
         // 마이페이지 활동 내역 기록 (FR-MY-03)
         activityRecorder.record(userId, ActivityType.JOINED, postId, now);

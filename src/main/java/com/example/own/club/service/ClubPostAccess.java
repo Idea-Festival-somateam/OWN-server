@@ -1,14 +1,18 @@
 package com.example.own.club.service;
 
 import com.example.own.club.domain.Club;
+import com.example.own.club.domain.ClubMember;
 import com.example.own.club.domain.ClubRole;
 import com.example.own.club.repository.ClubKickedMemberRepository;
 import com.example.own.club.repository.ClubMemberRepository;
 import com.example.own.club.repository.ClubRepository;
 import com.example.own.global.error.BusinessException;
 import com.example.own.global.error.ErrorCode;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -59,6 +63,17 @@ public class ClubPostAccess {
     /** @return 지금 역할. 멤버가 아니면 비어 있다 */
     public Optional<ClubRole> roleOf(long clubId, long userId) {
         return members.findByClubIdAndUserId(clubId, userId).map(member -> member.getRole());
+    }
+
+    /** @return 클럽장의 사용자 번호. 해체된 클럽이면 비어 있다 */
+    public Optional<Long> leaderOf(long clubId) {
+        return members.findByClubIdAndRole(clubId, ClubRole.LEADER).map(ClubMember::getUserId);
+    }
+
+    /** @return 주어진 사람 중 지금 멤버인 사람의 멤버 번호. 나갔다가 다시 가입하면 번호가 바뀐다 */
+    public Map<Long, Long> memberIdsOf(long clubId, Collection<Long> userIds) {
+        return members.findByClubIdAndUserIdIn(clubId, userIds).stream()
+                .collect(Collectors.toMap(ClubMember::getUserId, ClubMember::getId));
     }
 
     public Standing standingOf(long userId) {

@@ -1,6 +1,7 @@
 
 package com.example.own.post.service;
 
+import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.event.EventPayload;
 import com.example.own.event.EventPublisher;
 import com.example.own.global.error.BusinessException;
@@ -31,6 +32,7 @@ public class PostRemoveService {
     private final NotificationSender notificationSender;
     private final Clock clock;
     private final PostManagers managers;
+    private final AttendanceRecords attendanceRecords;
 
     PostRemoveService(
             PostRepository posts,
@@ -40,7 +42,9 @@ public class PostRemoveService {
             ActivityRecorder activityRecorder,
             NotificationSender notificationSender,
             Clock clock,
-            PostManagers managers) {
+            PostManagers managers,
+            AttendanceRecords attendanceRecords) {
+        this.attendanceRecords = attendanceRecords;
         this.managers = managers;
         this.posts = posts;
         this.participations = participations;
@@ -70,6 +74,7 @@ public class PostRemoveService {
         }
 
         posts.delete(post);
+        attendanceRecords.postDeleted(postId);
         activityRecorder.forgetPost(postId);
         events.publish(new EventPayload.PostDeleted(postId));
     }

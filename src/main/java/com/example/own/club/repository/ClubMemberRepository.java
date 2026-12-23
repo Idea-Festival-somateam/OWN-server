@@ -2,6 +2,8 @@ package com.example.own.club.repository;
 
 import com.example.own.club.domain.ClubMember;
 import com.example.own.club.domain.ClubRole;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.jpa.repository.Modifying;
@@ -14,6 +16,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
 
     Optional<ClubMember> findByClubIdAndUserId(long clubId, long userId);
+
+    /** 주어진 사람 중 그 클럽의 멤버 */
+    List<ClubMember> findByClubIdAndUserIdIn(long clubId, Collection<Long> userIds);
 
     /** 그 사람이 가입한 클럽을 최근에 가입한 순으로 */
     Page<ClubMember> findByUserIdOrderByJoinedAtDescIdDesc(long userId, Pageable pageable);
