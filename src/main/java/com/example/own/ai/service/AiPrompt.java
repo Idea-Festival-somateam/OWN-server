@@ -1,5 +1,6 @@
 package com.example.own.ai.service;
 
+import com.example.own.post.domain.LevelBasis;
 import com.example.own.global.config.ClockConfig;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.user.domain.Sport;
@@ -57,7 +58,7 @@ final class AiPrompt {
     private static String conditions(PostConditions c) {
         List<String> parts = new java.util.ArrayList<>();
         if (c.levelMin() != null || c.levelMax() != null) {
-            parts.add("수준 " + (c.levelMin() == null ? "제한 없음" : c.levelMin().name()) + "~"
+            parts.add((c.levelBasis() == LevelBasis.OWN_LEVEL ? "OWN 등급 " : "수준 ") + (c.levelMin() == null ? "제한 없음" : c.levelMin().name()) + "~"
                     + (c.levelMax() == null ? "제한 없음" : c.levelMax().name()));
         }
         if (c.gender() != null) {

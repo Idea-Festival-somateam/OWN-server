@@ -147,6 +147,21 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table own_level_games (
+        applied_at datetime(6) not null,
+        post_id bigint not null,
+        primary key (post_id)
+    ) engine=InnoDB;
+
+    create table own_levels (
+        recent varchar(5) not null,
+        id bigint not null auto_increment,
+        user_id bigint not null,
+        level enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE') not null,
+        sport enum ('BADMINTON','BASEBALL','BASKETBALL','BOWLING','CLIMBING','CYCLING','FITNESS','FUTSAL','HIKING','OTHER','RUNNING','SOCCER','SWIMMING','TABLE_TENNIS','TENNIS','VOLLEYBALL') not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table participations (
         cancelled_at datetime(6),
         confirmed_user_id bigint,
@@ -188,6 +203,7 @@
         description varchar(1000) not null,
         closed_reason enum ('CAPACITY','DEADLINE'),
         join_scope enum ('ANYONE','MEMBERS_ONLY'),
+        level_basis enum ('OWN_LEVEL','SELF') default 'SELF' not null,
         level_max enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         level_min enum ('ADVANCED','BEGINNER','ENTRY','INTERMEDIATE'),
         required_gender enum ('FEMALE','MALE'),
@@ -315,6 +331,9 @@
 
     alter table outbox_event 
        add constraint UKc7pmgf9c7t5nt657in8sec87v unique (event_id);
+
+    alter table own_levels 
+       add constraint uk_own_levels_user_sport unique (user_id, sport);
 
     create index idx_participations_post_user 
        on participations (post_id, user_id);

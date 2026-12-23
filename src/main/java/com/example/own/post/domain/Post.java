@@ -1,5 +1,6 @@
 package com.example.own.post.domain;
 
+import org.hibernate.annotations.ColumnDefault;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
@@ -117,6 +118,12 @@ public class Post {
     @Column(name = "level_max", length = 20)
     private Level levelMax;
 
+    /** 수준 조건을 무엇과 비교하는지. 수준 조건이 없으면 SELF다 (PRD v2 BR-106) */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "level_basis", nullable = false, length = 20)
+    @ColumnDefault("'SELF'")
+    private LevelBasis levelBasis = LevelBasis.SELF;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "required_gender", length = 10)
     private Gender requiredGender;
@@ -172,6 +179,7 @@ public class Post {
         post.status = PostStatus.OPEN;
         post.levelMin = conditions.levelMin();
         post.levelMax = conditions.levelMax();
+        post.levelBasis = basisOf(conditions);
         post.requiredGender = conditions.gender();
         post.ageMin = conditions.ageMin();
         post.ageMax = conditions.ageMax();
@@ -180,6 +188,11 @@ public class Post {
         post.imageUrls = new ArrayList<>(imageUrls);
         post.createdAt = now;
         return post;
+    }
+
+    private static LevelBasis basisOf(PostConditions conditions) {
+        boolean noLevel = conditions.levelMin() == null && conditions.levelMax() == null;
+        return noLevel ? LevelBasis.SELF : conditions.levelBasis();
     }
 
     /** 클럽 이름으로 쓰는 글로 만든다. 저장하기 전에만 부른다. */
@@ -208,6 +221,7 @@ public class Post {
     public void changeConditions(PostConditions conditions) {
         this.levelMin = conditions.levelMin();
         this.levelMax = conditions.levelMax();
+        this.levelBasis = basisOf(conditions);
         this.requiredGender = conditions.gender();
         this.ageMin = conditions.ageMin();
         this.ageMax = conditions.ageMax();
@@ -483,7 +497,7 @@ public class Post {
     }
 
     public PostConditions getConditions() {
-        return new PostConditions(levelMin, levelMax, requiredGender, ageMin, ageMax, attendanceRateMin);
+        return new PostConditions(levelMin, levelMax, requiredGender, ageMin, ageMax, levelBasis, attendanceRateMin);
     }
 
     public String getDescription() {

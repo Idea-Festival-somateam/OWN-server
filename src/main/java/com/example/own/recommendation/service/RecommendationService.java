@@ -1,5 +1,6 @@
 package com.example.own.recommendation.service;
 
+import com.example.own.grade.service.OwnLevels;
 import com.example.own.attendance.service.AttendanceRates;
 import com.example.own.block.service.BlockQuery;
 import com.example.own.club.service.ClubPostAccess;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecommendationService {
 
+    private final OwnLevels ownLevels;
     private final PostSearchRepository search;
     private final UserRepository users;
     private final BlockQuery blocks;
@@ -56,7 +58,9 @@ public class RecommendationService {
 
     RecommendationService(PostSearchRepository search, UserRepository users, BlockQuery blocks,
                           PostSummaryAssembler assembler, Clock clock,
-                          ClubPostAccess clubAccess, AttendanceRates attendanceRates) {
+                          ClubPostAccess clubAccess, AttendanceRates attendanceRates,
+            OwnLevels ownLevels) {
+        this.ownLevels = ownLevels;
         this.attendanceRates = attendanceRates;
         this.clubAccess = clubAccess;
         this.search = search;
@@ -95,10 +99,14 @@ public class RecommendationService {
 
         ClubPostAccess.Standing standing = clubAccess.standingOf(userId);
         Integer attendanceRate = attendanceRates.of(userId).rate();
+        Map<Sport, Level> applied = ownLevels.appliedOf(userId);
         List<Scored> scored = candidates.stream()
-                .filter(post -> JoinCheck.blockedBy(post, applicant(user, levels.get(post.getSport()), attendanceRate,
-                        excludedAuthors.contains(post.getAuthorId()), standing), now).isEmpty())
-                .map(post -> new Scored(post, RecommendationScore.of(post, levels.get(post.getSport()),
+                .map(post -> Map.entry(post, applicant(user, levels.get(post.getSport()),
+                        applied.getOrDefault(post.getSport(), levels.get(post.getSport())), attendanceRate,
+                        excludedAuthors.contains(post.getAuthorId()), standing)))
+                .filter(entry -> JoinCheck.blockedBy(entry.getKey(), entry.getValue(), now).isEmpty())
+                .map(entry -> new Scored(entry.getKey(), RecommendationScore.of(entry.getKey(),
+                        entry.getValue().levelFor(entry.getKey().getConditions().levelBasis()),
                         user.getPreferredTimes())))
                 .sorted(comparator(sort))
                 .toList();
@@ -117,9 +125,9 @@ public class RecommendationService {
         return PageResponse.of(content, page, size, scored.size());
     }
 
-    private static JoinApplicant applicant(User user, Level level, Integer attendanceRate,
+    private static JoinApplicant applicant(User user, Level level, Level ownLevel, Integer attendanceRate,
                                            boolean blockedWithAuthor, ClubPostAccess.Standing standing) {
-        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, attendanceRate,
+        return new JoinApplicant(user.getId(), user.getGender(), user.getBirthDate(), level, ownLevel, attendanceRate,
                 blockedWithAuthor, standing.memberClubIds(), standing.kickedClubIds());
     }
 

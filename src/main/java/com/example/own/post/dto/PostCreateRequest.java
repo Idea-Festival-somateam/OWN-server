@@ -1,6 +1,7 @@
 package com.example.own.post.dto;
 
 import com.example.own.post.domain.JoinScope;
+import com.example.own.post.domain.LevelBasis;
 import com.example.own.post.domain.PostConditions;
 import com.example.own.user.domain.Gender;
 import com.example.own.user.domain.Level;
@@ -35,10 +36,10 @@ public record PostCreateRequest(
 
     /** 값이 null이면 그 조건은 없다. */
     public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax,
-                             Integer attendanceRateMin) {
+                             LevelBasis levelBasis, Integer attendanceRateMin) {
 
         public PostConditions toDomain() {
-            return new PostConditions(levelMin, levelMax, gender, ageMin, ageMax, attendanceRateMin);
+            return new PostConditions(levelMin, levelMax, gender, ageMin, ageMax, levelBasis, attendanceRateMin);
         }
     }
 

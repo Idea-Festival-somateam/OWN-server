@@ -35,16 +35,16 @@ class JoinCheckTest {
     }
 
     private static JoinApplicant applicant(long userId) {
-        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, false, Set.of(), Set.of());
+        return new JoinApplicant(userId, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, null, false, Set.of(), Set.of());
     }
 
     /** 작성자와 차단 관계인 회원 */
     private static JoinApplicant blockedApplicant() {
-        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, true, Set.of(), Set.of());
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, null, true, Set.of(), Set.of());
     }
 
     private static JoinApplicant applicant(Gender gender, LocalDate birthDate, Level level) {
-        return new JoinApplicant(12, gender, birthDate, level, null, false, Set.of(), Set.of());
+        return new JoinApplicant(12, gender, birthDate, level, null, null, false, Set.of(), Set.of());
     }
 
     private static Optional<ErrorCode> code(Optional<JoinBlock> block) {
@@ -290,7 +290,33 @@ class JoinCheckTest {
                 .containsExactly(new Detail("age", "OUT_OF_RANGE"));
     }
 
+    @Test
+    void 기준이_OWN_등급이면_등급으로_비교한다_PRD_v2_BR_106() {
+        PostConditions conditions = new PostConditions(Level.INTERMEDIATE, null, null, null, null,
+                LevelBasis.OWN_LEVEL, null);
+
+        assertThat(JoinCheck.blockedBy(post(conditions), leveled(Level.BEGINNER, Level.INTERMEDIATE), NOW)).isEmpty();
+        assertThat(code(JoinCheck.blockedBy(post(conditions), leveled(Level.ADVANCED, Level.BEGINNER), NOW)))
+                .contains(ErrorCode.CONDITION_NOT_MET);
+        // 등급이 있어도 본인 수준을 정하지 않았으면 먼저 입력받는다
+        assertThat(code(JoinCheck.blockedBy(post(conditions), leveled(null, Level.ADVANCED), NOW)))
+                .contains(ErrorCode.LEVEL_NOT_SET);
+    }
+
+    @Test
+    void 기준이_본인_수준이면_OWN_등급은_보지_않는다() {
+        PostConditions conditions = new PostConditions(Level.INTERMEDIATE, null, null, null, null, null);
+
+        assertThat(code(JoinCheck.blockedBy(post(conditions), leveled(Level.BEGINNER, Level.ADVANCED), NOW)))
+                .contains(ErrorCode.CONDITION_NOT_MET);
+    }
+
+    private static JoinApplicant leveled(Level self, Level own) {
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), self, own, null, false,
+                Set.of(), Set.of());
+    }
+
     private static JoinApplicant withRate(Integer rate) {
-        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, rate, false, Set.of(), Set.of());
+        return new JoinApplicant(12, Gender.FEMALE, LocalDate.of(2000, 1, 1), null, null, rate, false, Set.of(), Set.of());
     }
 }

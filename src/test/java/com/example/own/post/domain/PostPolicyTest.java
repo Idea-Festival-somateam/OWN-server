@@ -97,33 +97,33 @@ class PostPolicyTest {
 
     @Test
     void 조건이_없거나_한쪽만_있어도_통과한다() {
-        assertThatCode(() -> PostPolicy.validateConditions(PostConditions.NONE)).doesNotThrowAnyException();
-        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(Level.BEGINNER, null, null, null, null, null)))
+        assertThatCode(() -> PostPolicy.validateConditions(PostConditions.NONE, Sport.BADMINTON)).doesNotThrowAnyException();
+        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(Level.BEGINNER, null, null, null, null, null), Sport.BADMINTON))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(null, null, Gender.FEMALE, 20, null, null)))
+        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(null, null, Gender.FEMALE, 20, null, null), Sport.BADMINTON))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(Level.BEGINNER, Level.BEGINNER, null, 20, 20, null)))
+        assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(Level.BEGINNER, Level.BEGINNER, null, 20, 20, null), Sport.BADMINTON))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void 수준_최소가_최대보다_높으면_INVALID_CONDITION() {
         assertThatThrownBy(() -> PostPolicy.validateConditions(
-                new PostConditions(Level.INTERMEDIATE, Level.BEGINNER, null, null, null, null)))
+                new PostConditions(Level.INTERMEDIATE, Level.BEGINNER, null, null, null, null), Sport.BADMINTON))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_CONDITION));
     }
 
     @Test
     void 나이_최소가_최대보다_크면_INVALID_CONDITION() {
-        assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, 30, 20, null)))
+        assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, 30, 20, null), Sport.BADMINTON))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_CONDITION));
     }
 
     @Test
     void 나이가_음수면_INVALID_CONDITION() {
-        assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, -1, null, null)))
+        assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, -1, null, null), Sport.BADMINTON))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_CONDITION));
     }
@@ -168,11 +168,11 @@ class PostPolicyTest {
     @Test
     void 출석률_조건은_50_70_90만_된다() {
         for (int rate : new int[] {50, 70, 90}) {
-            assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, null, null, rate)))
+            assertThatCode(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, null, null, rate), Sport.BADMINTON))
                     .doesNotThrowAnyException();
         }
         for (int rate : new int[] {-50, 0, 49, 60, 100}) {
-            assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, null, null, rate)))
+            assertThatThrownBy(() -> PostPolicy.validateConditions(new PostConditions(null, null, null, null, null, rate), Sport.BADMINTON))
                     .isInstanceOfSatisfying(BusinessException.class,
                             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_CONDITION));
         }
