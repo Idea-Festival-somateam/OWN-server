@@ -24,7 +24,30 @@ public final class AttendancePolicy {
     /** 기록이 이보다 적으면 출석률을 보여주지 않고, 참가 조건도 통과시킨다 */
     public static final int RATE_MIN_RECORDS = 5;
 
+    /** 방장은 시작하기 이만큼 전부터 QR을 만들 수 있다 */
+    public static final Duration QR_OPENS_BEFORE_START = Duration.ofMinutes(30);
+
+    /** 시작하고 이만큼 지나도 QR이 없으면 참가자가 방장이 안 왔다고 알릴 수 있다 */
+    public static final Duration HOST_ABSENT_AFTER_START = Duration.ofMinutes(15);
+
+    /** 방장이 QR을 만들 수 있는 거리 (m) */
+    public static final double QR_MAX_DISTANCE_METERS = 300;
+
     private AttendancePolicy() {
+    }
+
+    /** 참가자 n명 중 절반 이상 */
+    public static int hostAbsentReportsNeeded(int participants) {
+        return Math.max(1, (participants + 1) / 2);
+    }
+
+    /** 두 좌표 사이의 거리 (m). 하버사인 공식 */
+    public static double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
+        double latitude = Math.toRadians(lat2 - lat1);
+        double longitude = Math.toRadians(lng2 - lng1);
+        double a = Math.pow(Math.sin(latitude / 2), 2) + Math.cos(Math.toRadians(lat1))
+                * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(longitude / 2), 2);
+        return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(a)));
     }
 
     public static Instant recordDeadline(Instant endAt) {

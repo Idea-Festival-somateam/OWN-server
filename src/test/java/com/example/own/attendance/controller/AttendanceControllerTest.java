@@ -117,20 +117,32 @@ class AttendanceControllerTest {
     }
 
     @Test
-    void 개인_모집글과_취소된_글에는_기록이_없다() throws Exception {
-        long personal = create(leader, "");
-        end(personal, Duration.ofHours(1));
+    void 취소된_글에는_기록이_없다() throws Exception {
         long cancelled = clubPost(leader, member);
         mvc.perform(as(post("/v1/posts/" + cancelled + "/cancel"), leader)).andExpect(status().isOk());
         end(cancelled, Duration.ofHours(1));
 
-        for (long postId : new long[] {personal, cancelled}) {
-            rejected(view(postId, leader), 409, "NO_GAME_RECORD");
-            rejected(record(postId, leader, item(leader, "PRESENT")), 409, "NO_GAME_RECORD");
-            rejected(assign(postId, leader, member), 409, "NO_GAME_RECORD");
-            rejected(dismiss(postId, leader), 409, "NO_GAME_RECORD");
-        }
+        rejected(view(cancelled, leader), 409, "NO_GAME_RECORD");
+        rejected(record(cancelled, leader, item(leader, "PRESENT")), 409, "NO_GAME_RECORD");
+        rejected(assign(cancelled, leader, member), 409, "NO_GAME_RECORD");
+        rejected(dismiss(cancelled, leader), 409, "NO_GAME_RECORD");
         assertThat(count("select count(*) from attendances")).isZero();
+    }
+
+    @Test
+    void 개인_모집글은_방장이_고치고_대리인은_없으며_참가자만_본다() throws Exception {
+        long personal = create(leader, "");
+        join(personal, member);
+        end(personal, Duration.ofHours(1));
+
+        rejected(view(personal, outsider), 403, "FORBIDDEN");
+        view(personal, member).andExpect(status().isOk()).andExpect(jsonPath("$.canRecord").value(false));
+        rejected(record(personal, member, item(leader, "PRESENT"), item(member, "PRESENT")),
+                403, "NOT_ATTENDANCE_RECORDER");
+        rejected(assign(personal, leader, member), 409, "NO_GAME_RECORD");
+        record(personal, leader, item(leader, "PRESENT"), item(member, "LATE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participants[1].status").value("LATE"));
     }
 
     // --- 기록 ---
@@ -212,7 +224,7 @@ class AttendanceControllerTest {
 
         em.flush();
         assertThat(count("select count(*) from attendances")).isZero();
-        assertThat(count("select count(*) from attendance_sheets")).isZero();
+        assertThat(count("select count(*) from attendance_sheets where recorded_at is not null")).isZero();
     }
 
     @Test
@@ -227,16 +239,15 @@ class AttendanceControllerTest {
     }
 
     @Test
-    void 기한이_지났는데_자동_처리_전이면_전원_출석으로_보인다() throws Exception {
+    void QR을_띄우지_않은_모임은_출석을_기록할_수_없다() throws Exception {
         long postId = clubPost(leader, member);
-        end(postId, Duration.ofHours(49));
+        end(postId, Duration.ofHours(1));
+        sql("delete from attendance_sheets where post_id = ?", postId);
 
-        String body = view(postId, member)
-                .andExpect(jsonPath("$.autoRecorded").value(true))
-                .andExpect(jsonPath("$.participants[*].status").value(everyItem(is("PRESENT"))))
-                .andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<String>read(body, "$.recordedAt"))
-                .isEqualTo(JsonPath.<String>read(body, "$.recordDeadlineAt"));
+        view(postId, leader).andExpect(jsonPath("$.canRecord").value(false));
+        rejected(record(postId, leader, item(leader, "PRESENT"), item(member, "PRESENT")),
+                409, "ATTENDANCE_QR_NOT_OPENED");
+        assertThat(count("select count(*) from attendances")).isZero();
     }
 
     // --- 대리인 ---
@@ -476,6 +487,13 @@ class AttendanceControllerTest {
     private void end(long postId, Duration before) {
         sql("update posts set start_at = ?, deadline_at = ?, end_at = ? where id = ?",
                 ago(before.plusHours(2)), ago(before.plusHours(2)), ago(before), postId);
+        // 끝난 모임은 방장이 QR을 띄웠던 것으로 둔다
+        if (jdbc.update("update attendance_sheets set qr_token = 't', qr_opened_at = ? where post_id = ?",
+                ago(before.plusHours(2)), postId) == 0) {
+            sql("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at) values (?, false, 't', ?)",
+                    postId, ago(before.plusHours(2)));
+        }
+        em.clear();
     }
 
     /** 시간대까지 넣어야 H2가 서버의 시간대로 잘못 읽지 않는다. */

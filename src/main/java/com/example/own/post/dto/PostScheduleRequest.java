@@ -1,6 +1,8 @@
 package com.example.own.post.dto;
 
 import com.example.own.user.domain.Region;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -16,5 +18,13 @@ public record PostScheduleRequest(
         OffsetDateTime deadlineAt,
         @NotNull Region region,
         @NotBlank @Size(max = 100) String place,
-        Boolean reopen) {
+        Boolean reopen,
+        @DecimalMin("-90") @DecimalMax("90") Double latitude,
+        @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+
+    /** 좌표 없이 바꾼다. */
+    public PostScheduleRequest(OffsetDateTime startAt, OffsetDateTime endAt, OffsetDateTime deadlineAt, Region region,
+                               String place, Boolean reopen) {
+        this(startAt, endAt, deadlineAt, region, place, reopen, null, null);
+    }
 }

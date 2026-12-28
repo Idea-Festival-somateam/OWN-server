@@ -8,6 +8,8 @@ import com.example.own.user.domain.Level;
 import com.example.own.user.domain.Region;
 import com.example.own.user.domain.Sport;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,7 +34,18 @@ public record PostCreateRequest(
         List<String> imageUrls,
         @NotBlank @Size(max = 1000) String description,
         Long clubId,
-        JoinScope joinScope) {
+        JoinScope joinScope,
+        @DecimalMin("-90") @DecimalMax("90") Double latitude,
+        @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+
+    /** 좌표 없이 만든다. */
+    public PostCreateRequest(String title, Sport sport, String sportOther, Region region, String place,
+                             OffsetDateTime startAt, OffsetDateTime endAt, OffsetDateTime deadlineAt, Integer capacity,
+                             Conditions conditions, List<String> imageUrls, String description, Long clubId,
+                             JoinScope joinScope) {
+        this(title, sport, sportOther, region, place, startAt, endAt, deadlineAt, capacity, conditions, imageUrls,
+                description, clubId, joinScope, null, null);
+    }
 
     /** 값이 null이면 그 조건은 없다. */
     public record Conditions(Level levelMin, Level levelMax, Gender gender, Integer ageMin, Integer ageMax,

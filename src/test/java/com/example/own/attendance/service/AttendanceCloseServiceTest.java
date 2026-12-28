@@ -95,68 +95,77 @@ class AttendanceCloseServiceTest {
         return jdbc.queryForList("select status from attendances where post_id = ? order by user_id", String.class, postId);
     }
 
+    /** 방장이 QR을 띄워 자기 출석만 있는 상태 */
+    private void openQr(long postId) {
+        jdbc.update("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at) values (?, false, 't', ?)",
+                postId, "2026-12-01 00:00:00");
+        jdbc.update("insert into attendances (post_id, user_id, status) values (?, ?, 'PRESENT')", postId, leader);
+    }
+
     @Test
-    void 기록이_없으면_48시간_뒤에_전원_출석이_되고_두_번_돌아도_한_번만_처리한다() {
-        long due = save(Duration.ofHours(48), true);
-        long waiting = save(Duration.ofHours(48).minusSeconds(1), true);
+    void 끝난_모임은_안_찍은_사람을_노쇼로_마감하고_두_번_돌아도_한_번만_처리한다() {
+        long due = save(Duration.ZERO, true);
+        openQr(due);
+        long running = save(Duration.ofSeconds(-1), true);
+        openQr(running);
 
         assertThat(service.process(NOW)).isEqualTo(1);
         assertThat(service.process(NOW)).isZero();
 
-        assertThat(statuses(due)).containsExactly("PRESENT", "PRESENT");
+        assertThat(statuses(due)).containsExactly("PRESENT", "NO_SHOW");
         assertThat(jdbc.queryForObject("select auto_recorded from attendance_sheets where post_id = ?",
                 Boolean.class, due)).isTrue();
-        assertThat(statuses(waiting)).isEmpty();
+        assertThat(statuses(running)).containsExactly("PRESENT");
     }
 
     @Test
-    void 대리인만_정해_두고_기록하지_않은_모임도_처리한다() {
-        long postId = save(Duration.ofHours(50), true);
-        jdbc.update("insert into attendance_sheets (post_id, auto_recorded, deputy_user_id) values (?, false, ?)",
-                postId, member);
+    void 개인_모집글도_마감한다() {
+        long personal = save(Duration.ofHours(1), false);
+        openQr(personal);
 
         assertThat(service.process(NOW)).isEqualTo(1);
 
-        assertThat(statuses(postId)).containsExactly("PRESENT", "PRESENT");
-        assertThat(jdbc.queryForObject("select count(*) from attendance_sheets", Integer.class)).isEqualTo(1);
+        assertThat(statuses(personal)).containsExactly("PRESENT", "NO_SHOW");
     }
 
     @Test
-    void 이미_기록한_모임은_바꾸지_않는다() {
-        long postId = save(Duration.ofHours(50), true);
-        jdbc.update("insert into attendance_sheets (post_id, auto_recorded, recorded_at) values (?, false, ?)",
-                postId, "2026-12-09 00:00:00");
-        jdbc.update("insert into attendances (post_id, user_id, status) values (?, ?, 'NO_SHOW')", postId, member);
-
-        assertThat(service.process(NOW)).isZero();
-        // 찾은 뒤에 먼저 기록된 경우
-        assertThat(closer.close(postId, NOW)).isFalse();
-
-        assertThat(statuses(postId)).containsExactly("NO_SHOW");
-    }
-
-    @Test
-    void 개인_모집글과_취소된_글에는_출석이_생기지_않는다() {
-        long personal = save(Duration.ofHours(50), false);
+    void QR을_띄우지_않은_모임과_취소된_글에는_출석이_생기지_않는다() {
+        long noQr = save(Duration.ofHours(50), true);
         long cancelled = save(Duration.ofHours(50), true);
+        openQr(cancelled);
+        jdbc.update("delete from attendances");
         jdbc.update("update posts set status = 'CANCELLED' where id = ?", cancelled);
 
         assertThat(service.process(NOW)).isZero();
-        assertThat(closer.close(personal, NOW)).isFalse();
+        assertThat(closer.close(noQr, NOW)).isFalse();
         assertThat(closer.close(cancelled, NOW)).isFalse();
 
         assertThat(jdbc.queryForObject("select count(*) from attendances", Integer.class)).isZero();
     }
 
     @Test
+    void 이미_기록한_모임은_바꾸지_않는다() {
+        long postId = save(Duration.ofHours(1), true);
+        openQr(postId);
+        jdbc.update("update attendance_sheets set recorded_at = ? where post_id = ?", "2026-12-09 00:00:00", postId);
+
+        assertThat(service.process(NOW)).isZero();
+        assertThat(closer.close(postId, NOW)).isFalse();
+
+        assertThat(statuses(postId)).containsExactly("PRESENT");
+    }
+
+    @Test
     void 한_모임이_실패해도_나머지는_처리하고_실패한_것은_다음에_다시_처리한다() {
-        long failing = save(Duration.ofHours(60), true);
-        long other = save(Duration.ofHours(50), true);
+        long failing = save(Duration.ofHours(3), true);
+        openQr(failing);
+        long other = save(Duration.ofHours(2), true);
+        openQr(other);
         doThrow(new IllegalStateException("일부러 낸 실패")).when(posts).findByIdForUpdate(failing);
 
         assertThat(service.process(NOW)).isEqualTo(1);
         assertThat(statuses(other)).hasSize(2);
-        assertThat(statuses(failing)).isEmpty();
+        assertThat(statuses(failing)).hasSize(1);
 
         reset(posts);
         assertThat(service.process(NOW)).isEqualTo(1);

@@ -3,13 +3,21 @@ package com.example.own.attendance.repository;
 import com.example.own.attendance.domain.Attendance;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     List<Attendance> findByPostId(long postId);
+
+    Optional<Attendance> findByPostIdAndUserId(long postId, long userId);
+
+    @Modifying
+    @Query("delete from Attendance a where a.postId = :postId")
+    void deleteByPostId(@Param("postId") long postId);
 
     /**
      * 사람마다 최근 기록만 센다. 연락 후 불참은 뺀 뒤에 최근 기록을 고른다 (PRD v2 BR-66).
@@ -27,7 +35,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
                          row_number() over (partition by a.userId order by p.endAt desc, p.id desc) as recentNo
                   from Attendance a join Post p on p.id = a.postId
                   where a.userId in :userIds
-                    and a.status <> com.example.own.attendance.domain.AttendanceStatus.EXCUSED) r
+                    and a.status <> com.example.own.attendance.domain.AttendanceStatus.EXCUSED
+                    and p.status <> com.example.own.post.domain.PostStatus.CANCELLED) r
             where r.recentNo <= :limit
             group by r.userId
             """)

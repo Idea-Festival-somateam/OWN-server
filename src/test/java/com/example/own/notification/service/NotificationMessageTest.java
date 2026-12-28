@@ -147,7 +147,7 @@ class NotificationMessageTest {
         assertThat(requested.body()).isEqualTo("정기 모임이 끝났어요. 12/15(화) 16:00까지 출석을 기록해 주세요.");
         assertThat(NotificationMessage.attendanceRequested(12, 7, 42, "정기 모임", deadline, true, true).body())
                 .isEqualTo("정기 모임의 출석을 아직 기록하지 않았어요. 12/15(화) 16:00까지 대리인을 정해 출석을 기록해 주세요.");
-        assertThat(NotificationMessage.noShow(12, 7, 42, "정기 모임", deadline).body())
+        assertThat(NotificationMessage.noShow(12, 7L, 42, "정기 모임", deadline).body())
                 .isEqualTo("정기 모임에 노쇼로 기록됐어요. 잘못됐다면 12/15(화) 16:00 전에 클럽에 고쳐 달라고 해 주세요.");
         assertThat(up.body()).isEqualTo("배드민턴 OWN 등급이 초급에서 중급으로 올랐어요.");
         assertThat(up.postId()).isNull();

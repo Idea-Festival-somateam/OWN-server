@@ -60,13 +60,17 @@ public class AttendanceService {
         this.clock = clock;
     }
 
-    /** 경기 참가자와 클럽 멤버만 본다. 모임이 끝나기 전에도 볼 수 있다. */
+    /** 참가자(클럽 모임은 클럽 멤버도)만 본다. 모임이 끝나기 전에도 볼 수 있다. */
     @Transactional(readOnly = true)
     public AttendanceResponse get(long postId, long userId) {
         Game game = load(posts.findById(postId).orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND)));
-        if (!game.participants().contains(userId)
-                && clubs.roleOf(game.post().getClubId(), userId).isEmpty()) {
-            throw new BusinessException(ErrorCode.NOT_CLUB_MEMBER);
+        if (!game.participants().contains(userId)) {
+            if (game.post().getClubId() == null) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
+            if (clubs.roleOf(game.post().getClubId(), userId).isEmpty()) {
+                throw new BusinessException(ErrorCode.NOT_CLUB_MEMBER);
+            }
         }
         return assembler.assemble(game.post(), game.participants(), game.sheet(), game.roles(), userId,
                 clock.instant());
@@ -84,6 +88,10 @@ public class AttendanceService {
             throw new BusinessException(ErrorCode.POST_NOT_ENDED);
         }
         requireBeforeDeadline(game.post(), now);
+        // 출석은 QR로만 인정한다. 여기서는 QR을 띄운 모임의 잘못된 기록만 고친다
+        if (game.sheet() == null || !game.sheet().isQrOpened()) {
+            throw new BusinessException(ErrorCode.ATTENDANCE_QR_NOT_OPENED);
+        }
 
         Map<Long, AttendanceStatus> statuses = new HashMap<>();
         records.forEach(item -> statuses.put(item.userId(), item.status()));
@@ -124,6 +132,7 @@ public class AttendanceService {
     public AttendanceResponse assignDeputy(long postId, long userId, long deputyId) {
         Game game = lock(postId);
         Instant now = clock.instant();
+        requireClubPost(game);
         requireLeader(game, userId);
         requireBeforeDeadline(game.post(), now);
         if (!game.roles().leaderAbsent()) {
@@ -150,6 +159,7 @@ public class AttendanceService {
     public AttendanceResponse removeDeputy(long postId, long userId) {
         Game game = lock(postId);
         Instant now = clock.instant();
+        requireClubPost(game);
         requireLeader(game, userId);
         requireBeforeDeadline(game.post(), now);
         if (game.sheet() != null) {
@@ -169,6 +179,12 @@ public class AttendanceService {
 
     private AttendanceSheet sheetOf(Game game) {
         return game.sheet() != null ? game.sheet() : sheets.save(new AttendanceSheet(game.post().getId()));
+    }
+
+    private static void requireClubPost(Game game) {
+        if (game.post().getClubId() == null) {
+            throw new BusinessException(ErrorCode.NO_GAME_RECORD);
+        }
     }
 
     private static void requireLeader(Game game, long userId) {
@@ -191,7 +207,7 @@ public class AttendanceService {
     }
 
     private Game load(Post post) {
-        if (post.getClubId() == null || post.getStatus() == PostStatus.CANCELLED) {
+        if (post.getStatus() == PostStatus.CANCELLED) {
             throw new BusinessException(ErrorCode.NO_GAME_RECORD);
         }
         Participants participants = gameParticipants.of(post);

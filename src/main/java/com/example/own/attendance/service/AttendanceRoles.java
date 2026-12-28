@@ -21,6 +21,10 @@ class AttendanceRoles {
     }
 
     Roles of(Post post, Participants participants, AttendanceSheet sheet) {
+        // 개인 모임은 방장(작성자)이 기록한다. 대리인은 없다
+        if (post.getClubId() == null) {
+            return new Roles(post.getAuthorId(), false, null, Map.of());
+        }
         Long leaderId = clubs.leaderOf(post.getClubId()).orElse(null);
         Map<Long, Long> memberIds = clubs.memberIdsOf(post.getClubId(), participants.userIds());
         boolean leaderAbsent = leaderId != null && !participants.contains(leaderId);

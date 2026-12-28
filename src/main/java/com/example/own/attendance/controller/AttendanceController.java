@@ -3,12 +3,17 @@ package com.example.own.attendance.controller;
 import com.example.own.attendance.dto.AttendanceDeputyRequest;
 import com.example.own.attendance.dto.AttendanceRecordRequest;
 import com.example.own.attendance.dto.AttendanceResponse;
+import com.example.own.attendance.dto.CheckInRequest;
+import com.example.own.attendance.dto.QrOpenRequest;
+import com.example.own.attendance.dto.QrResponse;
+import com.example.own.attendance.service.AttendanceQrService;
 import com.example.own.attendance.service.AttendanceService;
 import com.example.own.global.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,9 +25,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttendanceController {
 
     private final AttendanceService service;
+    private final AttendanceQrService qr;
 
-    AttendanceController(AttendanceService service) {
+    AttendanceController(AttendanceService service, AttendanceQrService qr) {
         this.service = service;
+        this.qr = qr;
+    }
+
+    /** 방장이 출석 QR 만들기 */
+    @PostMapping("/qr")
+    public QrResponse openQr(@PathVariable long postId, @CurrentUser Long userId,
+                             @Valid @RequestBody QrOpenRequest request) {
+        return qr.open(postId, userId, request.latitude(), request.longitude());
+    }
+
+    /** 참가자가 QR 찍기 */
+    @PostMapping("/check-in")
+    public AttendanceResponse checkIn(@PathVariable long postId, @CurrentUser Long userId,
+                                      @Valid @RequestBody CheckInRequest request) {
+        return qr.checkIn(postId, userId, request.token());
+    }
+
+    /** "방장이 안 왔어요" */
+    @PostMapping("/host-absent")
+    public AttendanceResponse reportHostAbsent(@PathVariable long postId, @CurrentUser Long userId) {
+        return qr.reportHostAbsent(postId, userId);
     }
 
     /** 출석 보기 */

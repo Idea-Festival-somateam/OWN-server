@@ -81,6 +81,13 @@ public class Post {
     @Column(nullable = false, length = 100)
     private String place;
 
+    /** 장소의 좌표. QR 출석의 300m 판정에 쓴다. 좌표 없이 쓴 글은 null */
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
+
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
 
@@ -229,6 +236,21 @@ public class Post {
         if (description != null) {
             this.description = description;
         }
+    }
+
+    /** 장소의 좌표를 둔다. 둘 중 하나라도 없으면 좌표가 없는 것으로 둔다 */
+    public void locate(Double latitude, Double longitude) {
+        boolean located = latitude != null && longitude != null;
+        this.latitude = located ? latitude : null;
+        this.longitude = located ? longitude : null;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
     }
 
     /**
