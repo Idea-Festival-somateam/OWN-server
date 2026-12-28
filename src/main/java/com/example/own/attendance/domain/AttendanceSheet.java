@@ -61,11 +61,55 @@ public class AttendanceSheet {
     @Column(name = "mvp_notified_at")
     private Instant mvpNotifiedAt;
 
+    /** 방장이 만든 QR에 담는 값. 아직 만들지 않았으면 null */
+    @Column(name = "qr_token", length = 40)
+    private String qrToken;
+
+    /** 방장이 QR을 처음 만든 시간 */
+    @Column(name = "qr_opened_at")
+    private Instant qrOpenedAt;
+
+    /** 참가자 절반 이상이 방장이 안 왔다고 알려 처리한 시간 */
+    @Column(name = "host_absent_at")
+    private Instant hostAbsentAt;
+
     protected AttendanceSheet() {
     }
 
     public AttendanceSheet(long postId) {
         this.postId = postId;
+    }
+
+    /** 처음이면 QR 값을 정하고, 다시 만들면 같은 값을 준다 */
+    public String openQr(String token, Instant now) {
+        if (qrToken == null) {
+            qrToken = token;
+            qrOpenedAt = now.truncatedTo(ChronoUnit.MICROS);
+        }
+        return qrToken;
+    }
+
+    public boolean isQrOpened() {
+        return qrOpenedAt != null;
+    }
+
+    public boolean matchesQr(String token) {
+        return qrToken != null && qrToken.equals(token);
+    }
+
+    public void markHostAbsent(Instant now) {
+        hostAbsentAt = now.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public boolean isHostAbsent() {
+        return hostAbsentAt != null;
+    }
+
+    /** 일정이나 장소가 바뀌었다. 대리인은 그대로 둔다 */
+    public void resetQr() {
+        qrToken = null;
+        qrOpenedAt = null;
+        hostAbsentAt = null;
     }
 
     public boolean isRecorded() {

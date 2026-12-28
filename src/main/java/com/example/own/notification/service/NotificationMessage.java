@@ -254,12 +254,18 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         return game(userId, NotificationType.ATTENDANCE_REQUESTED, "출석을 기록해 주세요", body, clubId, postId);
     }
 
-    /** 노쇼로 기록됨 → 본인. 고칠 수 있는 기한을 같이 알린다 (PRD v2 BR-55, BR-108). */
-    public static NotificationMessage noShow(long userId, long clubId, long postId, String postTitle,
+    /** 노쇼로 기록됨 → 본인. 고칠 수 있는 기한을 같이 알린다 (PRD v2 BR-55, BR-108). 개인 모임은 clubId가 null이다 */
+    public static NotificationMessage noShow(long userId, Long clubId, long postId, String postTitle,
                                              Instant deadline) {
         return game(userId, NotificationType.ATTENDANCE_NO_SHOW, "노쇼로 기록됐어요",
-                postTitle + "에 노쇼로 기록됐어요. 잘못됐다면 " + shortDateTime(deadline)
-                        + " 전에 클럽에 고쳐 달라고 해 주세요.", clubId, postId);
+                postTitle + "에 노쇼로 기록됐어요. 잘못됐다면 " + shortDateTime(deadline) + " 전에 "
+                        + (clubId == null ? "방장" : "클럽") + "에 고쳐 달라고 해 주세요.", clubId, postId);
+    }
+
+    /** 참가자 절반 이상이 방장이 안 왔다고 알렸다 → 방장 */
+    public static NotificationMessage hostAbsent(long userId, Long clubId, long postId, String postTitle) {
+        return game(userId, NotificationType.ATTENDANCE_NO_SHOW, "노쇼로 기록됐어요",
+                postTitle + "에 방장이 오지 않았다고 참가자 절반 이상이 알려서 노쇼로 기록됐어요.", clubId, postId);
     }
 
     /** 활약 평가가 열림 → 출석한 참가자 (PRD v2 BR-59, BR-108). */
@@ -345,7 +351,7 @@ public record NotificationMessage(long userId, NotificationType type, String tit
         };
     }
 
-    private static NotificationMessage game(long userId, NotificationType type, String title, String body, long clubId,
+    private static NotificationMessage game(long userId, NotificationType type, String title, String body, Long clubId,
                                             long postId) {
         return new NotificationMessage(userId, type, title, body, postId, null, clubId);
     }

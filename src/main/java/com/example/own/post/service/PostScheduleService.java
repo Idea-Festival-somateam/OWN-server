@@ -18,6 +18,7 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.own.attendance.service.AttendanceRecords;
 import com.example.own.club.service.ClubPostAccess;
 
 @Service
@@ -30,6 +31,7 @@ public class PostScheduleService {
     private final Clock clock;
     private final PostManagers managers;
     private final ClubPostAccess clubAccess;
+    private final AttendanceRecords attendanceRecords;
 
     PostScheduleService(
             PostRepository posts,
@@ -38,7 +40,9 @@ public class PostScheduleService {
             NotificationSender notificationSender,
             Clock clock,
             PostManagers managers,
-            ClubPostAccess clubAccess) {
+            ClubPostAccess clubAccess,
+            AttendanceRecords attendanceRecords) {
+        this.attendanceRecords = attendanceRecords;
         this.clubAccess = clubAccess;
         this.managers = managers;
         this.posts = posts;
@@ -96,6 +100,18 @@ public class PostScheduleService {
                 Post.effectiveDeadline(startAt, deadlineAt), now)
                 && request.reopen() == null) {
             throw new BusinessException(ErrorCode.REOPEN_DECISION_REQUIRED);
+        }
+
+        // 좌표를 안 보냈어도 장소가 그대로면 저장해 둔 좌표를 지키고, 장소가 바뀌면 옛 좌표는 지운다
+        boolean samePlace = post.getRegion() == request.region() && post.getPlace().equals(request.place().strip());
+        boolean sameTime = post.getStartAt().equals(startAt) && post.getEndAt().equals(endAt);
+        if (request.latitude() != null || request.longitude() != null || !samePlace) {
+            post.locate(request.latitude(), request.longitude());
+        }
+        // 시간이나 장소가 바뀌면 그 전에 띄운 QR 출석은 처음부터 다시 한다
+        // 시작한 뒤에는 그대로 둔다. 일정을 바꿔 방장 노쇼를 지우지 못하게 한다
+        if ((!samePlace || !sameTime) && !post.hasStarted(now)) {
+            attendanceRecords.rescheduled(postId);
         }
 
         boolean reopened = post.changeSchedule(

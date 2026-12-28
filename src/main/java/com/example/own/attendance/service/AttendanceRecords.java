@@ -2,7 +2,9 @@ package com.example.own.attendance.service;
 
 import com.example.own.attendance.domain.AttendancePolicy;
 import com.example.own.attendance.domain.AttendanceSheet;
+import com.example.own.attendance.repository.AttendanceRepository;
 import com.example.own.attendance.repository.AttendanceSheetRepository;
+import com.example.own.attendance.repository.HostAbsentReportRepository;
 import com.example.own.club.service.ClubPostAccess;
 import com.example.own.post.domain.Post;
 import java.time.Instant;
@@ -14,12 +16,17 @@ import org.springframework.stereotype.Component;
 public class AttendanceRecords {
 
     private final AttendanceSheetRepository sheets;
+    private final AttendanceRepository attendances;
+    private final HostAbsentReportRepository reports;
     private final GameParticipants gameParticipants;
     private final ClubPostAccess clubs;
     private final AttendanceNotifier notifier;
 
     AttendanceRecords(AttendanceSheetRepository sheets, GameParticipants gameParticipants, ClubPostAccess clubs,
-                      AttendanceNotifier notifier) {
+                      AttendanceNotifier notifier, AttendanceRepository attendances,
+                      HostAbsentReportRepository reports) {
+        this.attendances = attendances;
+        this.reports = reports;
         this.sheets = sheets;
         this.gameParticipants = gameParticipants;
         this.clubs = clubs;
@@ -51,8 +58,17 @@ public class AttendanceRecords {
         }
     }
 
-    /** 모집글이 삭제됐다. 시작 전에만 지울 수 있어서 남은 것은 대리인뿐이다. */
+    /** 모집글이 삭제됐다. 시작 전에만 지울 수 있어서 남은 것은 대리인과 방장이 미리 띄운 QR뿐이다. */
     public void postDeleted(long postId) {
+        attendances.deleteByPostId(postId);
+        reports.deleteByPostId(postId);
         sheets.deleteByPostId(postId);
+    }
+
+    /** 일정이나 장소가 바뀌었다. 미리 띄운 QR과 그걸로 찍은 출석은 버린다. 모집글 행을 잠근 뒤에 부른다. */
+    public void rescheduled(long postId) {
+        attendances.deleteByPostId(postId);
+        reports.deleteByPostId(postId);
+        sheets.findByPostId(postId).ifPresent(AttendanceSheet::resetQr);
     }
 }

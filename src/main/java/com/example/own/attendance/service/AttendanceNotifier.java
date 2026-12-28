@@ -22,7 +22,8 @@ class AttendanceNotifier {
     /** 출석을 처음 저장해서 평가가 열렸다. 자동 처리가 많이 늦어 평가 기한도 지났으면 보내지 않는다. */
     void reviewOpened(Post post, AttendanceSheet sheet, Collection<Long> attendedIds, Instant now) {
         Instant deadline = sheet.getRecordedAt().plus(AttendancePolicy.REVIEW_PERIOD);
-        if (now.isBefore(deadline)) {
+        // 활약 평가는 클럽 모임에만 있다
+        if (post.getClubId() != null && now.isBefore(deadline)) {
             attendedIds.forEach(userId -> notifications.send(NotificationMessage.reviewOpened(
                     userId, post.getClubId(), post.getId(), post.getTitle(), deadline)));
         }
@@ -31,6 +32,11 @@ class AttendanceNotifier {
     void noShow(Post post, Collection<Long> userIds) {
         userIds.forEach(userId -> notifications.send(NotificationMessage.noShow(userId, post.getClubId(), post.getId(),
                 post.getTitle(), AttendancePolicy.recordDeadline(post.getEndAt()))));
+    }
+
+    void hostAbsent(Post post) {
+        notifications.send(NotificationMessage.hostAbsent(post.getAuthorId(), post.getClubId(), post.getId(),
+                post.getTitle()));
     }
 
     void deputyChanged(Post post, long userId, boolean assigned) {

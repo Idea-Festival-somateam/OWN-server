@@ -120,7 +120,10 @@ class AttendanceConcurrencyTest {
                                    deadline_at, deadline_custom, capacity, confirmed_count, status, description, created_at)
                 values (?, ?, 'ANYONE', '출석동시', 'BADMINTON', '12300', '체육관', ?, 10, ?, ?, false, 6, 1, 'ENDED', '설명', ?)
                 """, author, clubId, start, end, start, start);
-        return jdbc.queryForObject("select max(id) from posts where club_id = ?", Long.class, clubId);
+        long postId = jdbc.queryForObject("select max(id) from posts where club_id = ?", Long.class, clubId);
+        jdbc.update("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at) values (?, false, 't', ?)",
+                postId, start);
+        return postId;
     }
 
     /** @return 실패한 작업의 예외 */

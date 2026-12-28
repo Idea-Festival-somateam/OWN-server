@@ -78,6 +78,7 @@ public class PostCreateService {
         if (club != null) {
             draft.forClub(club.getId(), request.joinScope());
         }
+        draft.locate(request.latitude(), request.longitude());
         Post post = posts.save(draft);
         // 커밋된 뒤에만 나간다. Nest가 받아서 단체 채팅방을 만든다 (BR-21).
         activityRecorder.record(authorId, ActivityType.POST_CREATED, post.getId(), now);

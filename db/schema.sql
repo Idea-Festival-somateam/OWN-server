@@ -18,12 +18,15 @@
         deputy_member_id bigint,
         deputy_participation_id bigint,
         deputy_user_id bigint,
+        host_absent_at datetime(6),
         id bigint not null auto_increment,
         mvp_notified_at datetime(6),
         post_id bigint not null,
+        qr_opened_at datetime(6),
         recorded_at datetime(6),
         reminded_at datetime(6),
         requested_at datetime(6),
+        qr_token varchar(40),
         primary key (id)
     ) engine=InnoDB;
 
@@ -132,6 +135,13 @@
         target_id bigint not null,
         comment varchar(100),
         level_comparison enum ('HIGHER','LOWER','SAME'),
+        primary key (id)
+    ) engine=InnoDB;
+
+    create table host_absent_reports (
+        id bigint not null auto_increment,
+        post_id bigint not null,
+        user_id bigint not null,
         primary key (id)
     ) engine=InnoDB;
 
@@ -250,6 +260,8 @@
         capacity integer not null,
         confirmed_count integer not null,
         deadline_custom bit not null,
+        latitude float(53),
+        longitude float(53),
         shortage_done bit default 0 not null,
         start_hour integer not null,
         region varchar(5) not null,
@@ -454,6 +466,9 @@
 
     alter table game_reviews 
        add constraint uk_game_reviews_post_reviewer_target unique (post_id, reviewer_id, target_id);
+
+    alter table host_absent_reports 
+       add constraint uk_host_absent_reports_post_user unique (post_id, user_id);
 
     create index idx_moderated_messages_checked_at 
        on moderated_messages (checked_at);

@@ -344,7 +344,7 @@ class NotificationSenderTest {
         sender.send(NotificationMessage.clubKicked(receiverId, 7, "북구셔틀콕", 0));
         sender.send(NotificationMessage.clubRoleChanged(receiverId, 7, "북구셔틀콕", ClubRole.STAFF));
         sender.send(NotificationMessage.attendanceRequested(receiverId, 7, 42, "배드민턴", Instant.now(), false, false));
-        sender.send(NotificationMessage.noShow(receiverId, 7, 42, "배드민턴", Instant.now()));
+        sender.send(NotificationMessage.noShow(receiverId, 7L, 42, "배드민턴", Instant.now()));
         sender.send(NotificationMessage.moderationWarned(receiverId, FlaggedSource.COMMENT,
                 Set.of(ModerationCategory.INSULT)));
         sender.send(NotificationMessage.userTimedOut(receiverId, FlaggedSource.COMMENT,

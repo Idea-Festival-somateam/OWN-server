@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.own.attendance.service.AttendanceCloseService;
-import com.example.own.attendance.service.AttendanceRequestService;
 import com.example.own.club.domain.ClubJoinType;
 import com.example.own.club.domain.ClubRole;
 import com.example.own.event.EventPublisher;
@@ -75,9 +74,6 @@ class GameNotificationTest {
     ParticipationRepository participations;
 
     @Autowired
-    AttendanceRequestService requestService;
-
-    @Autowired
     AttendanceCloseService closeService;
 
     @Autowired
@@ -114,77 +110,6 @@ class GameNotificationTest {
         ClubRows.addMember(jdbc, club, member, ClubRole.MEMBER);
     }
 
-    // --- 출석 기록 요청 ---
-
-    @Test
-    void 모임이_끝나면_참가한_클럽장에게_한_번_기한_12시간_전에_한_번_더_알린다() {
-        long postId = game(leader, member);
-
-        requestAt(endAt.minusSeconds(1));
-        assertThat(sent(postId)).isEmpty();
-
-        requestAt(endAt);
-        requestAt(endAt.plus(HOUR));
-        assertThat(sent(postId)).extracting(NotificationMessage::userId, NotificationMessage::type)
-                .containsExactly(tuple(leader, NotificationType.ATTENDANCE_REQUESTED));
-        assertThat(sent(postId).getFirst().clubId()).isEqualTo(club);
-
-        requestAt(endAt.plus(Duration.ofHours(36)).minusSeconds(1));
-        assertThat(sent(postId)).hasSize(1);
-        requestAt(endAt.plus(Duration.ofHours(36)));
-        requestAt(endAt.plus(Duration.ofHours(37)));
-        assertThat(sent(postId)).hasSize(2);
-        assertThat(sent(postId).getLast().body()).contains("아직 기록하지 않았어요");
-    }
-
-    @Test
-    void 클럽장이_참가하지_않았으면_대리인이_받고_대리인도_없으면_클럽장이_받는다() throws Exception {
-        long withDeputy = game(staff, member);
-        assign(withDeputy, member).andExpect(status().isOk());
-        long without = game(staff, member);
-        Mockito.clearInvocations(notifications);
-
-        requestAt(endAt);
-
-        assertThat(sent(withDeputy)).singleElement().satisfies(message -> {
-            assertThat(message.userId()).isEqualTo(member);
-            assertThat(message.body()).doesNotContain("대리인");
-        });
-        assertThat(sent(without)).singleElement().satisfies(message -> {
-            assertThat(message.userId()).isEqualTo(leader);
-            assertThat(message.body()).contains("대리인을 정해");
-        });
-    }
-
-    @Test
-    void 첫_알림을_놓쳤으면_하나만_보내고_기한이_지났으면_보내지_않는다() {
-        long late = game(leader, member);
-        requestAt(endAt.plus(Duration.ofHours(40)));
-        requestAt(endAt.plus(Duration.ofHours(41)));
-        assertThat(sent(late)).hasSize(1);
-
-        long over = game(leader, member);
-        requestAt(endAt.plus(Duration.ofHours(48)));
-        assertThat(sent(over)).isEmpty();
-    }
-
-    @Test
-    void 이미_기록했거나_개인_모집글이거나_취소된_글이면_요청하지_않는다() throws Exception {
-        long recorded = game(leader, member);
-        record(recorded, "PRESENT", "PRESENT").andExpect(status().isOk());
-        long personal = save(leader, null, member);
-        long cancelled = game(leader, member);
-        jdbc.update("update posts set status = 'CANCELLED' where id = ?", cancelled);
-        em.clear();
-        Mockito.clearInvocations(notifications);
-
-        requestAt(endAt.plus(Duration.ofHours(40)));
-
-        for (long postId : new long[] {recorded, personal, cancelled}) {
-            assertThat(sent(postId)).isEmpty();
-        }
-    }
-
     // --- 출석 기록 ---
 
     @Test
@@ -214,15 +139,18 @@ class GameNotificationTest {
     }
 
     @Test
-    void 전원_출석으로_처리돼도_모두에게_평가를_알린다() {
+    void 모임이_끝나면_안_찍은_사람에게_노쇼가_찍은_사람에게_평가가_간다() {
         long postId = game(leader, member);
         em.flush();
+        jdbc.update("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at) values (?, false, 't', ?)",
+                postId, utc(endAt.minus(HOUR)));
+        jdbc.update("insert into attendances (post_id, user_id, status) values (?, ?, 'PRESENT')", postId, leader);
 
-        closeService.process(endAt.plus(Duration.ofHours(48)));
+        closeService.process(endAt);
 
         assertThat(sent(postId)).extracting(NotificationMessage::userId, NotificationMessage::type)
                 .containsExactlyInAnyOrder(tuple(leader, NotificationType.REVIEW_OPENED),
-                        tuple(member, NotificationType.REVIEW_OPENED));
+                        tuple(member, NotificationType.ATTENDANCE_NO_SHOW));
     }
 
     // --- 대리인 ---
@@ -342,13 +270,9 @@ class GameNotificationTest {
         return postId;
     }
 
-    private void requestAt(Instant now) {
-        em.flush();
-        requestService.process(now);
-    }
-
     /** 참가자(작성자가 처음, 그다음은 신청한 순서)의 출석을 클럽장이 저장한다 */
     private ResultActions record(long postId, String... statuses) throws Exception {
+        openQr(postId);
         List<Long> ids = jdbc.queryForList("select user_id from participations where post_id = ? order by id",
                 Long.class, postId);
         StringBuilder records = new StringBuilder(item(leader, statuses[0]));
@@ -357,6 +281,16 @@ class GameNotificationTest {
         }
         return as(leader, put("/v1/posts/{id}/attendance", postId).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"records\": [" + records + "]}"));
+    }
+
+    private void openQr(long postId) {
+        em.flush();
+        if (jdbc.update("update attendance_sheets set qr_token = 't', qr_opened_at = current_timestamp where post_id = ?",
+                postId) == 0) {
+            jdbc.update("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at)"
+                    + " values (?, false, 't', current_timestamp)", postId);
+        }
+        em.clear();
     }
 
     private static String item(long userId, String status) {

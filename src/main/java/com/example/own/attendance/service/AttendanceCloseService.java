@@ -1,6 +1,5 @@
 package com.example.own.attendance.service;
 
-import com.example.own.attendance.domain.AttendancePolicy;
 import com.example.own.attendance.repository.AttendanceSheetRepository;
 import java.time.Instant;
 import org.slf4j.Logger;
@@ -8,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
-/** 모임이 끝나고 48시간 동안 기록하지 않은 출석을 전원 출석으로 처리한다 (PRD v2 BR-56). */
+/** 끝난 모임의 QR 출석을 마감한다. 찍지 않은 참가자는 노쇼가 된다. */
 @Service
 public class AttendanceCloseService {
 
@@ -27,12 +26,11 @@ public class AttendanceCloseService {
 
     /**
      * @param now 서버 시간 (Clock 빈에서 구해 넘긴다)
-     * @return 전원 출석으로 처리한 모임의 수
+     * @return 마감한 모임의 수
      */
     public int process(Instant now) {
         int closed = 0;
-        for (long postId : sheets.findUnrecordedPostIds(now.minus(AttendancePolicy.RECORD_PERIOD),
-                PageRequest.of(0, BATCH_SIZE))) {
+        for (long postId : sheets.findPostIdsToClose(now, PageRequest.of(0, BATCH_SIZE))) {
             try {
                 if (closer.close(postId, now)) {
                     closed++;

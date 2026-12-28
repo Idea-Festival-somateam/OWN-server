@@ -280,6 +280,12 @@ class AttendanceRateControllerTest {
     }
 
     private void saveAttendance(long postId, String status) throws Exception {
+        // 출석을 고치려면 방장이 QR을 띄웠던 모임이어야 한다
+        em.flush();
+        if (jdbc.queryForObject("select count(*) from attendance_sheets where post_id = ?", Integer.class, postId) == 0) {
+            sql("insert into attendance_sheets (post_id, auto_recorded, qr_token, qr_opened_at)"
+                    + " values (?, false, 't', current_timestamp)", postId);
+        }
         send(put("/v1/posts/" + postId + "/attendance"), host, """
                 {"records": [{"userId": %d, "status": "PRESENT"}, {"userId": %d, "status": "%s"}]}
                 """.formatted(host, user, status)).andExpect(status().isOk());
